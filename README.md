@@ -57,6 +57,10 @@ func main() {
 ```
 
 ### Multi Client with a WinRM Connection
+> **Warning:** WinRM defaults to Basic authentication over HTTP, which sends the credentials in clear text.
+> Set `UseTLS` in production. NTLM (`UseNTLM`) and client certificates (`ClientCert`, `ClientKey`) are also supported,
+> see the documentation of `winrm.Config`.
+
 ```go
 package main
 

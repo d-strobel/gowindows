@@ -27,6 +27,10 @@ func (suite *WinRMUnitTestSuite) TestValidate() {
 					Timeout:  0,
 				},
 			},
+			{
+				"Host + ClientCert + ClientKey + UseTLS",
+				&Config{Host: "test", ClientCert: "cert", ClientKey: "key", UseTLS: true},
+			},
 		}
 
 		for _, tc := range tcs {
@@ -54,6 +58,22 @@ func (suite *WinRMUnitTestSuite) TestValidate() {
 					Host:     "test",
 					Password: "test",
 				},
+			},
+			{
+				"ClientCert without ClientKey",
+				&Config{Host: "test", ClientCert: "cert", UseTLS: true},
+			},
+			{
+				"ClientKey without ClientCert",
+				&Config{Host: "test", Username: "test", Password: "test", ClientKey: "key", UseTLS: true},
+			},
+			{
+				"ClientCert without UseTLS",
+				&Config{Host: "test", ClientCert: "cert", ClientKey: "key"},
+			},
+			{
+				"ClientCert + UseNTLM",
+				&Config{Host: "test", ClientCert: "cert", ClientKey: "key", UseTLS: true, UseNTLM: true},
 			},
 		}
 

@@ -47,19 +47,36 @@ func NewConnection(config *Config) (*Connection, error) {
 		config.Port,
 		config.UseTLS,
 		config.Insecure,
-		nil, // CA certificate
-		nil, // Client Certificate
-		nil, // Client Key
+		[]byte(config.CACert),
+		[]byte(config.ClientCert),
+		[]byte(config.ClientKey),
 		config.Timeout,
 	)
 
 	// Create a new WinRM client.
-	client, err := winrm.NewClient(winRMEndpoint, config.Username, config.Password)
+	// Copy the default parameters to not modify the global variable of the library.
+	params := *winrm.DefaultParameters
+	params.TransportDecorator = transportDecorator(config)
+
+	client, err := winrm.NewClientWithParameters(winRMEndpoint, config.Username, config.Password, &params)
 	if err != nil {
 		return nil, err
 	}
 
 	return &Connection{Client: client}, nil
+}
+
+// transportDecorator returns the transport for the configured authentication method.
+// Nil selects the library default, which is Basic authentication.
+func transportDecorator(config *Config) func() winrm.Transporter {
+	switch {
+	case config.ClientCert != "":
+		return func() winrm.Transporter { return &certTransport{} }
+	case config.UseNTLM:
+		return func() winrm.Transporter { return &winrm.ClientNTLM{} }
+	default:
+		return nil
+	}
 }
 
 // Close closes the WinRM connection.

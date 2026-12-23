@@ -126,6 +126,42 @@ func (suite *WinRMAccTestSuite) TestNewConnection() {
 					Insecure: true,
 				},
 			},
+			{
+				"NTLM + http",
+				&winrm.Config{
+					Host:     suite.host,
+					Username: suite.username,
+					Password: suite.password,
+					Port:     suite.httpPort,
+					UseTLS:   false,
+					Insecure: true,
+					UseNTLM:  true,
+				},
+			},
+			{
+				"NTLM + https",
+				&winrm.Config{
+					Host:     suite.host,
+					Username: suite.username,
+					Password: suite.password,
+					Port:     suite.httpsPort,
+					UseTLS:   true,
+					Insecure: true,
+					UseNTLM:  true,
+				},
+			},
+			{
+				"NTLM + Domain Host + http",
+				&winrm.Config{
+					Host:     suite.adHost,
+					Username: suite.adUsername,
+					Password: suite.adPassword,
+					Port:     suite.adHttpPort,
+					UseTLS:   false,
+					Insecure: true,
+					UseNTLM:  true,
+				},
+			},
 		}
 		for _, tc := range tcs {
 			suite.T().Logf("test case: %s", tc.description)
