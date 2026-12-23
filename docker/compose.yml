@@ -1,0 +1,98 @@
+# Windows test machines for the acceptance tests, based on https://github.com/dockur/windows.
+# Requires a Linux host with KVM (/dev/kvm). The first start downloads and installs Windows,
+# which takes a while. Watch the progress in the web viewer (ports 8006 and 8007).
+#
+# Ports and credentials must match test.env.
+#
+# Port values are quoted on purpose: unquoted "1222:22" is parsed as a base-60 number by
+# YAML 1.1 parsers (e.g. podman-compose).
+#
+# USER_PORTS is needed when dockur falls back to user-mode networking (e.g. rootless podman),
+# otherwise only RDP and the web viewer are forwarded to the VM.
+#
+# Health: healthcheck.sh checks SSH, WinRM and (AD only) LDAP on protocol level.
+# The first installation takes a while, so failures within start_period don't count.
+
+x-healthcheck: &healthcheck
+  interval: 30s
+  timeout: 20s
+  retries: 3
+  start_period: 2h
+
+services:
+  # Windows Server 2022 Core, standalone.
+  win2022sc:
+    image: dockurr/windows
+    container_name: gowindows-win2022sc
+    environment:
+      VERSION: "2022"
+      EDITION: "core"
+      HOST: "WIN2022SC"
+      USERNAME: "vagrant"
+      PASSWORD: "vagrant"
+      USER_PORTS: "22,5985,5986"
+    devices:
+      - /dev/kvm
+      - /dev/net/tun
+    cap_add:
+      - NET_ADMIN
+    ports:
+      - "8006:8006"   # web viewer (installation progress)
+      - "1222:22"     # ssh
+      - "15985:5985"  # winrm http
+      - "15986:5986"  # winrm https
+    volumes:
+      - ./oem:/oem
+      - ./healthcheck.sh:/healthcheck.sh:ro
+      - win2022sc:/storage
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "bash", "/healthcheck.sh"]
+    stop_grace_period: 2m
+
+  # Windows Server 2022 Core, domain controller of the forest "vagrant.local" (NetBIOS "VAGRANT").
+  # Same base setup as win2022sc, then promoted by oem-ad/ad.ps1 (reboots once more).
+  #
+  # TODO(kerberos): Not verified yet, check in a new session. With the former Vagrant AD box,
+  # Kerberos authentication never worked on a local machine and always returned invalid
+  # Kerberos responses. Things to check:
+  #   - the client must reach the KDC (port 88) and resolve the domain via the DC's DNS (port 53),
+  #     both are not forwarded here yet
+  #   - SPN / hostname: Kerberos needs the FQDN (win2022ad.vagrant.local), not 127.0.0.1 or a
+  #     forwarded port
+  #   - clock skew between client and DC must be < 5 minutes
+  #   - the WinRM connection itself does not support Kerberos yet (see TODO F-10)
+  win2022ad:
+    image: dockurr/windows
+    container_name: gowindows-win2022ad
+    environment:
+      VERSION: "2022"
+      EDITION: "core"
+      HOST: "WIN2022AD"
+      USERNAME: "vagrant"
+      PASSWORD: "vagrant"
+      USER_PORTS: "22,389,5985,5986"  # 389: LDAP, used by the healthcheck
+    devices:
+      - /dev/kvm
+      - /dev/net/tun
+    cap_add:
+      - NET_ADMIN
+    ports:
+      - "8007:8006"   # web viewer (installation progress)
+      - "2222:22"     # ssh
+      - "25985:5985"  # winrm http
+      - "25986:5986"  # winrm https
+    volumes:
+      - ./oem-ad:/oem
+      - ./oem/setup.ps1:/oem/setup.ps1:ro
+      - ./oem/authorized_keys:/oem/authorized_keys:ro
+      - ./healthcheck.sh:/healthcheck.sh:ro
+      - win2022ad:/storage
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "bash", "/healthcheck.sh", "ad"]
+    stop_grace_period: 2m
+
+volumes:
+  win2022sc:
+  win2022ad:

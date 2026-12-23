@@ -8,7 +8,7 @@ WARN_COLOR=\033[33;01m
 ifneq ("$(wildcard .env)","")
 	include .env
 else
-	include ./vagrant/vagrant.env
+	include ./docker/test.env
 endif
 
 # Format code
@@ -28,17 +28,20 @@ generate: dependencies
 	@printf "$(OK_COLOR)==> Go generate$(NO_COLOR)\n"
 	@go generate
 
-# Setup requirements
-.PHONY: vagrant-up
-vagrant-up:
-	@printf "$(OK_COLOR)==> Setup vagrant machines$(NO_COLOR)\n"
-	@$(MAKE) -C vagrant vagrant-up
+# Compose command, e.g. "make docker-up COMPOSE='podman compose'"
+COMPOSE ?= docker compose
 
-# Remove requirements
-.PHONY: vagrant-down
-vagrant-down:
-	@printf "$(OK_COLOR)==> Remove vagrant machines$(NO_COLOR)\n"
-	@$(MAKE) -C vagrant vagrant-down
+# Start the Windows test machines with dockur/windows (requires KVM)
+.PHONY: docker-up
+docker-up:
+	@printf "$(OK_COLOR)==> Start Windows test machines (progress: http://127.0.0.1:8006 and :8007)$(NO_COLOR)\n"
+	@$(COMPOSE) -f docker/compose.yml up -d
+
+# Remove the Windows test machines including their disks
+.PHONY: docker-down
+docker-down:
+	@printf "$(OK_COLOR)==> Remove Windows test machines$(NO_COLOR)\n"
+	@$(COMPOSE) -f docker/compose.yml down --volumes
 
 # Unit tests
 .PHONY: test

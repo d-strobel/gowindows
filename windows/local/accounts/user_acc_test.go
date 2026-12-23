@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/d-strobel/gowindows/parsing"
 	"github.com/d-strobel/gowindows/windows/local/accounts"
 )
 
@@ -16,27 +15,14 @@ func (suite *LocalAccTestSuite) TestUser1Read() {
 	defer cancel()
 
 	for _, c := range suite.clients {
-		params := accounts.UserReadParams{
-			Name: "Administrator",
-		}
-		u, err := c.UserRead(ctx, params)
+		u, err := c.UserRead(ctx, accounts.UserReadParams{Name: "Administrator"})
 		suite.Require().NoError(err)
-		suite.Equal(accounts.User{
-			AccountExpires:         parsing.DotnetTime{},
-			Description:            "Built-in account for administering the computer/domain",
-			Enabled:                true,
-			FullName:               "",
-			PasswordChangeableDate: parsing.DotnetTime{Time: time.Date(2023, time.November, 30, 21, 25, 5, 0, time.UTC)},
-			PasswordExpires:        parsing.DotnetTime{},
-			UserMayChangePassword:  true,
-			PasswordRequired:       true,
-			PasswordLastSet:        parsing.DotnetTime{Time: time.Date(2023, time.November, 30, 21, 25, 5, 0, time.UTC)},
-			LastLogon:              parsing.DotnetTime{},
-			Name:                   "Administrator",
-			SID: accounts.SID{
-				Value: "S-1-5-21-153895498-367353507-3704405138-500",
-			},
-		}, u)
+		suite.Equal("Administrator", u.Name)
+		suite.Equal("Built-in account for administering the computer/domain", u.Description)
+		suite.True(u.PasswordRequired)
+		suite.False(u.PasswordLastSet.IsZero())
+		// The built-in Administrator always has the well-known RID 500.
+		suite.Regexp(`^S-1-5-21-[\d-]+-500$`, u.SID.Value)
 	}
 }
 
@@ -45,46 +31,39 @@ func (suite *LocalAccTestSuite) TestUser2List() {
 	defer cancel()
 
 	for _, c := range suite.clients {
-		u, err := c.UserList(ctx)
+		users, err := c.UserList(ctx)
 		suite.Require().NoError(err)
-		suite.Contains(u, accounts.User{
-			AccountExpires:         parsing.DotnetTime{},
-			Description:            "Built-in account for administering the computer/domain",
-			Enabled:                true,
-			FullName:               "",
-			PasswordChangeableDate: parsing.DotnetTime{Time: time.Date(2023, time.November, 30, 21, 25, 5, 0, time.UTC)},
-			PasswordExpires:        parsing.DotnetTime{},
-			UserMayChangePassword:  true,
-			PasswordRequired:       true,
-			PasswordLastSet:        parsing.DotnetTime{Time: time.Date(2023, time.November, 30, 21, 25, 5, 0, time.UTC)},
-			LastLogon:              parsing.DotnetTime{},
-			Name:                   "Administrator",
-			SID: accounts.SID{
-				Value: "S-1-5-21-153895498-367353507-3704405138-500",
-			},
-		})
-		suite.Contains(u, accounts.User{
-			AccountExpires:         parsing.DotnetTime{},
-			Description:            "Built-in account for guest access to the computer/domain",
-			Enabled:                false,
-			FullName:               "",
-			PasswordChangeableDate: parsing.DotnetTime{},
-			PasswordExpires:        parsing.DotnetTime{},
-			UserMayChangePassword:  false,
-			PasswordRequired:       false,
-			PasswordLastSet:        parsing.DotnetTime{},
-			LastLogon:              parsing.DotnetTime{},
-			Name:                   "Guest",
-			SID: accounts.SID{
-				Value: "S-1-5-21-153895498-367353507-3704405138-501",
-			},
-		})
+
+		byName := make(map[string]accounts.User, len(users))
+		for _, u := range users {
+			byName[u.Name] = u
+		}
+
+		admin, ok := byName["Administrator"]
+		suite.Require().True(ok, "Administrator not in list")
+		suite.Regexp(`^S-1-5-21-[\d-]+-500$`, admin.SID.Value)
+
+		guest, ok := byName["Guest"]
+		suite.Require().True(ok, "Guest not in list")
+		suite.False(guest.Enabled)
+		suite.Regexp(`^S-1-5-21-[\d-]+-501$`, guest.SID.Value)
+
+		_, ok = byName[suite.username]
+		suite.True(ok, "test user %q not in list", suite.username)
+
+		// The list must return the same data as a single read.
+		read, err := c.UserRead(ctx, accounts.UserReadParams{Name: "Administrator"})
+		suite.Require().NoError(err)
+		suite.Equal(read, admin)
 	}
 }
 
 func (suite *LocalAccTestSuite) TestUser3Create() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+
+	// Must lie in the future, otherwise the account is created without an expiry date.
+	accountExpires := time.Now().UTC().AddDate(1, 0, 0).Truncate(time.Hour)
 
 	for i, c := range suite.clients {
 		params := accounts.UserCreateParams{
@@ -93,18 +72,18 @@ func (suite *LocalAccTestSuite) TestUser3Create() {
 			FullName:             fmt.Sprintf("Full-Test-User-%d", i),
 			Password:             "Start123!!!",
 			PasswordNeverExpires: true,
-			AccountExpires:       time.Date(2025, time.November, 10, 16, 0, 0, 0, time.UTC),
+			AccountExpires:       accountExpires,
 			Enabled:              true,
 		}
-		g, err := c.UserCreate(ctx, params)
-		suite.NoError(err)
-		suite.Equal(accounts.User{Name: fmt.Sprintf("Test-User-%d", i)}.Name, g.Name)
-		suite.Equal(accounts.User{Description: "This is a test user"}.Description, g.Description)
-		suite.Equal(accounts.User{FullName: fmt.Sprintf("Full-Test-User-%d", i)}.FullName, g.FullName)
-		suite.Equal(accounts.User{PasswordExpires: parsing.DotnetTime{}}.PasswordExpires, g.PasswordExpires)
-		suite.Equal(accounts.User{AccountExpires: parsing.DotnetTime{Time: time.Date(2025, time.November, 10, 16, 0, 0, 0, time.UTC)}}.AccountExpires, g.AccountExpires)
-		suite.Equal(accounts.User{UserMayChangePassword: false}.UserMayChangePassword, g.UserMayChangePassword)
-		suite.Equal(accounts.User{Enabled: true}.Enabled, g.Enabled)
+		u, err := c.UserCreate(ctx, params)
+		suite.Require().NoError(err)
+		suite.Equal(params.Name, u.Name)
+		suite.Equal(params.Description, u.Description)
+		suite.Equal(params.FullName, u.FullName)
+		suite.True(u.PasswordExpires.IsZero())
+		suite.Equal(accountExpires, u.AccountExpires.Time)
+		suite.False(u.UserMayChangePassword)
+		suite.True(u.Enabled)
 	}
 }
 
@@ -112,17 +91,26 @@ func (suite *LocalAccTestSuite) TestUser4Update() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
+	accountExpires := time.Now().UTC().AddDate(2, 0, 0).Truncate(time.Hour)
+
 	for i, c := range suite.clients {
 		params := accounts.UserUpdateParams{
 			Name:           fmt.Sprintf("Test-User-%d", i),
 			Description:    "Updated - This is a test user",
 			FullName:       fmt.Sprintf("Updated-Full-Test-User-%d", i),
 			Password:       "Start123!!!3",
-			AccountExpires: time.Date(2026, time.November, 10, 16, 0, 0, 0, time.UTC),
+			AccountExpires: accountExpires,
 			Enabled:        false,
 		}
 		err := c.UserUpdate(ctx, params)
-		suite.NoError(err)
+		suite.Require().NoError(err)
+
+		u, err := c.UserRead(ctx, accounts.UserReadParams{Name: params.Name})
+		suite.Require().NoError(err)
+		suite.Equal(params.Description, u.Description)
+		suite.Equal(params.FullName, u.FullName)
+		suite.Equal(accountExpires, u.AccountExpires.Time)
+		suite.False(u.Enabled)
 	}
 }
 

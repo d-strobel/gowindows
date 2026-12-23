@@ -110,23 +110,34 @@ make test
 ```
 
 ### Acceptance test
-Prerequisites:
-* [Hashicorp Vagrant](https://www.vagrantup.com/)
-* [Oracle VirtualBox](https://www.virtualbox.org/)
+The test machines run with [dockur/windows](https://github.com/dockur/windows), see `docker/compose.yml`:
+* `win2022sc`: Windows Server 2022 Core
+* `win2022ad`: Windows Server 2022 Core as domain controller of `vagrant.local`
 
-Boot the Vagrant machines:
+Prerequisites:
+* Docker or Podman on a Linux host with KVM (`/dev/kvm`)
+
+Start the machines. The first start downloads and installs Windows,
+follow the progress at http://127.0.0.1:8006 and http://127.0.0.1:8007:
 ```bash
-make vagrant-up
+make docker-up                          # Docker
+make docker-up COMPOSE="podman compose" # Podman
 ```
 
-Run acceptance tests:
+Run acceptance tests (connection settings are read from `docker/test.env`):
 ```bash
 make testacc
 ```
 
-Destroy the Vagrant machines:
+When running inside a dev container, the machines are not reachable on `127.0.0.1`.
+Create a `.env` file, which is used instead of `docker/test.env`:
 ```bash
-make vagrant-down
+sed 's/=127.0.0.1/=host.containers.internal/' docker/test.env > .env
+```
+
+Remove the machines including their disks:
+```bash
+make docker-down
 ```
 
 ## Third-Party libraries
