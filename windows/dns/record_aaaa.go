@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/d-strobel/gowindows/parsing"
 	"net/netip"
 	"strings"
 	"time"
@@ -69,8 +70,8 @@ func (params RecordAAAAReadParams) pwshCommand() string {
 	cmd := []string{"$r=Get-DnsServerResourceRecord -RRType 'AAAA' -Node"}
 
 	// Add parameters
-	cmd = append(cmd, fmt.Sprintf("-Name '%s'", params.Name))
-	cmd = append(cmd, fmt.Sprintf("-ZoneName '%s'", params.Zone))
+	cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
+	cmd = append(cmd, fmt.Sprintf("-ZoneName %s", parsing.QuotePwshString(params.Zone)))
 
 	// Ensure output is always an array.
 	cmd = append(cmd, ";if($r.Count -ge 2){ConvertTo-Json $r -Compress}else{ConvertTo-Json @($r) -Compress}")
@@ -127,8 +128,8 @@ func (params RecordAAAACreateParams) pwshCommand() string {
 	cmd := []string{"$r=Add-DnsServerResourceRecordAAAA -AllowUpdateAny:$false -CreatePtr:$false -AgeRecord:$false -Confirm:$false -PassThru"}
 
 	// Add parameters
-	cmd = append(cmd, fmt.Sprintf("-Name '%s'", params.Name))
-	cmd = append(cmd, fmt.Sprintf("-ZoneName '%s'", params.Zone))
+	cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
+	cmd = append(cmd, fmt.Sprintf("-ZoneName %s", parsing.QuotePwshString(params.Zone)))
 
 	// Set default TTL if not provided.
 	// New-TimeSpan only allows int32 values.
@@ -141,7 +142,7 @@ func (params RecordAAAACreateParams) pwshCommand() string {
 
 	// Add addresses with single quotes and join them with commas.
 	for _, address := range params.Addresses {
-		addressList = append(addressList, fmt.Sprintf("'%s'", address.String()))
+		addressList = append(addressList, parsing.QuotePwshString(address.String()))
 	}
 	cmd = append(cmd, fmt.Sprintf("-IPv6Address @(%s)", strings.Join(addressList, ",")))
 
@@ -215,10 +216,10 @@ func (params RecordAAAAUpdateParams) pwshCommand() string {
 	cmd := []string{"$nr=@();Get-DnsServerResourceRecord -RRType 'AAAA' -Node"}
 
 	// Add parameters and logic for handling the TTL update.
-	cmd = append(cmd, fmt.Sprintf("-Name '%s'", params.Name))
-	cmd = append(cmd, fmt.Sprintf("-ZoneName '%s'", params.Zone))
+	cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
+	cmd = append(cmd, fmt.Sprintf("-ZoneName %s", parsing.QuotePwshString(params.Zone)))
 	cmd = append(cmd, fmt.Sprintf("| ForEach-Object{$r=$_;$n=[ciminstance]::new($r);$n.TimeToLive=New-TimeSpan -Seconds %d", seconds))
-	cmd = append(cmd, fmt.Sprintf(";$nr+=Set-DnsServerResourceRecord -OldInputObject $r -NewInputObject $n -ZoneName '%s' -PassThru}", params.Zone))
+	cmd = append(cmd, fmt.Sprintf(";$nr+=Set-DnsServerResourceRecord -OldInputObject $r -NewInputObject $n -ZoneName %s -PassThru}", parsing.QuotePwshString(params.Zone)))
 	cmd = append(cmd, ";if($nr.Count -ge 2){ConvertTo-Json $nr -Compress}else{ConvertTo-Json @($nr) -Compress}")
 
 	// Return the full command.
@@ -262,7 +263,7 @@ type RecordAAAADeleteParams struct {
 // pwshCommand returns the PowerShell command to delete an AAAA-Record.
 func (params RecordAAAADeleteParams) pwshCommand() string {
 	// Base command
-	return fmt.Sprintf("Remove-DnsServerResourceRecord -RRType 'AAAA' -Force -Name '%s' -ZoneName '%s'", params.Name, params.Zone)
+	return fmt.Sprintf("Remove-DnsServerResourceRecord -RRType 'AAAA' -Force -Name %s -ZoneName %s", parsing.QuotePwshString(params.Name), parsing.QuotePwshString(params.Zone))
 }
 
 // RecordAAAADelete deletes an AAAA-Record.

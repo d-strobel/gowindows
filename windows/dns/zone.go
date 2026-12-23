@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/d-strobel/gowindows/parsing"
 	"strings"
 
 	"github.com/d-strobel/gowindows/winerror"
@@ -46,7 +47,7 @@ func (params ZoneReadParams) pwshCommand() string {
 	cmd := []string{"Get-DnsServerZone"}
 
 	// Add parameters
-	cmd = append(cmd, fmt.Sprintf("-Name '%s'", params.Name))
+	cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
 
 	cmd = append(cmd, "| ConvertTo-Json -Compress")
 	return strings.Join(cmd, " ")

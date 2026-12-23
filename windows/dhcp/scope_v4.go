@@ -39,7 +39,7 @@ type ScopeV4ReadParams struct {
 // pwshCommand returns the PowerShell command to read a DHCP scope.
 func (params ScopeV4ReadParams) pwshCommand() string {
 	// Base command
-	return fmt.Sprintf("Get-DhcpServerv4Scope -ScopeId '%s' | ConvertTo-Json -Compress", params.ScopeId)
+	return fmt.Sprintf("Get-DhcpServerv4Scope -ScopeId %s | ConvertTo-Json -Compress", parsing.QuotePwshString(params.ScopeId.String()))
 }
 
 // ScopeV4Read gets a DHCP scope. It returns a ScopeV4 object.
@@ -125,17 +125,17 @@ type ScopeV4CreateParams struct {
 func (params ScopeV4CreateParams) pwshCommand() string {
 	// Base command
 	cmd := []string{
-		fmt.Sprintf("Add-DhcpServerv4Scope -PassThru -Confirm:$false -Name '%s' -StartRange '%s' -EndRange '%s' -SubnetMask '%s'",
-			params.Name,
-			params.StartRange,
-			params.EndRange,
-			params.SubnetMask,
+		fmt.Sprintf("Add-DhcpServerv4Scope -PassThru -Confirm:$false -Name %s -StartRange %s -EndRange %s -SubnetMask %s",
+			parsing.QuotePwshString(params.Name),
+			parsing.QuotePwshString(params.StartRange.String()),
+			parsing.QuotePwshString(params.EndRange.String()),
+			parsing.QuotePwshString(params.SubnetMask.String()),
 		),
 	}
 
 	// Add optional parameters
 	if params.Description != "" {
-		cmd = append(cmd, fmt.Sprintf("-Description '%s'", params.Description))
+		cmd = append(cmd, fmt.Sprintf("-Description %s", parsing.QuotePwshString(params.Description)))
 	}
 
 	if params.Enabled {
@@ -157,7 +157,7 @@ func (params ScopeV4CreateParams) pwshCommand() string {
 	}
 
 	if params.NapProfile != "" {
-		cmd = append(cmd, fmt.Sprintf("-NapProfile '%s'", params.NapProfile))
+		cmd = append(cmd, fmt.Sprintf("-NapProfile %s", parsing.QuotePwshString(params.NapProfile)))
 	}
 
 	if params.Delay != 0 {
@@ -169,11 +169,11 @@ func (params ScopeV4CreateParams) pwshCommand() string {
 	}
 
 	if params.Type != "" {
-		cmd = append(cmd, fmt.Sprintf("-Type '%s'", params.Type))
+		cmd = append(cmd, fmt.Sprintf("-Type %s", parsing.QuotePwshString(params.Type)))
 	}
 
 	if params.Superscope != "" {
-		cmd = append(cmd, fmt.Sprintf("-SuperscopeName '%s'", params.Superscope))
+		cmd = append(cmd, fmt.Sprintf("-SuperscopeName %s", parsing.QuotePwshString(params.Superscope)))
 	}
 
 	// Convert output to json
@@ -274,23 +274,23 @@ type ScopeV4UpdateParams struct {
 // pwshCommand returns the PowerShell command to update a DHCP scope.
 func (params ScopeV4UpdateParams) pwshCommand() string {
 	// Base command
-	cmd := []string{fmt.Sprintf("Set-DhcpServerv4Scope -PassThru -Confirm:$false -ScopeId '%s'", params.ScopeId)}
+	cmd := []string{fmt.Sprintf("Set-DhcpServerv4Scope -PassThru -Confirm:$false -ScopeId %s", parsing.QuotePwshString(params.ScopeId.String()))}
 
 	// Add optional parameters
 	if params.Name != "" {
-		cmd = append(cmd, fmt.Sprintf("-Name '%s'", params.Name))
+		cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
 	}
 
 	if params.StartRange.Is4() {
-		cmd = append(cmd, fmt.Sprintf("-StartRange '%s'", params.StartRange))
+		cmd = append(cmd, fmt.Sprintf("-StartRange %s", parsing.QuotePwshString(params.StartRange.String())))
 	}
 
 	if params.EndRange.Is4() {
-		cmd = append(cmd, fmt.Sprintf("-EndRange '%s'", params.EndRange))
+		cmd = append(cmd, fmt.Sprintf("-EndRange %s", parsing.QuotePwshString(params.EndRange.String())))
 	}
 
 	if params.Description != "" {
-		cmd = append(cmd, fmt.Sprintf("-Description '%s'", params.Description))
+		cmd = append(cmd, fmt.Sprintf("-Description %s", parsing.QuotePwshString(params.Description)))
 	}
 
 	if params.Enabled {
@@ -312,7 +312,7 @@ func (params ScopeV4UpdateParams) pwshCommand() string {
 	}
 
 	if params.NapProfile != "" {
-		cmd = append(cmd, fmt.Sprintf("-NapProfile '%s'", params.NapProfile))
+		cmd = append(cmd, fmt.Sprintf("-NapProfile %s", parsing.QuotePwshString(params.NapProfile)))
 	}
 
 	if params.Delay != 0 {
@@ -324,11 +324,11 @@ func (params ScopeV4UpdateParams) pwshCommand() string {
 	}
 
 	if params.Type != "" {
-		cmd = append(cmd, fmt.Sprintf("-Type '%s'", params.Type))
+		cmd = append(cmd, fmt.Sprintf("-Type %s", parsing.QuotePwshString(params.Type)))
 	}
 
 	if params.Superscope != "" {
-		cmd = append(cmd, fmt.Sprintf("-SuperscopeName '%s'", params.Superscope))
+		cmd = append(cmd, fmt.Sprintf("-SuperscopeName %s", parsing.QuotePwshString(params.Superscope)))
 	}
 
 	// Convert output to json
@@ -376,7 +376,7 @@ type ScopeV4DeleteParams struct {
 // pwshCommand returns the PowerShell command to delete a DHCP scope.
 func (params ScopeV4DeleteParams) pwshCommand() string {
 	// Base command
-	return fmt.Sprintf("Remove-DhcpServerv4Scope -Confirm:$false -ScopeId '%s'", params.ScopeId)
+	return fmt.Sprintf("Remove-DhcpServerv4Scope -Confirm:$false -ScopeId %s", parsing.QuotePwshString(params.ScopeId.String()))
 }
 
 // ScopeV4Delete removes a DHCP IPv4 scope.

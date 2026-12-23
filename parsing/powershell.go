@@ -3,6 +3,7 @@ package parsing
 import (
 	"encoding/base64"
 	"fmt"
+	"strings"
 
 	"golang.org/x/text/encoding/unicode"
 )
@@ -26,4 +27,22 @@ func EncodePwshCmd(cmd string) (string, error) {
 
 	// Specify powershell.exe to run encoded command.
 	return fmt.Sprintf("powershell.exe -NoProfile -EncodedCommand %s", cmd), nil
+}
+
+// pwshSingleQuoteReplacer doubles every character PowerShell treats as a single quote
+// (ASCII ' and the Unicode variants ‘ ’ ‚ ‛), which escapes it inside a single-quoted string.
+var pwshSingleQuoteReplacer = strings.NewReplacer(
+	"'", "''",
+	"\u2018", "\u2018\u2018",
+	"\u2019", "\u2019\u2019",
+	"\u201A", "\u201A\u201A",
+	"\u201B", "\u201B\u201B",
+)
+
+// QuotePwshString returns s as a single-quoted PowerShell string literal.
+// The result is always interpreted as one literal argument; no variable
+// expansion or command execution takes place.
+// Every user supplied string that is interpolated into a PowerShell command must use this.
+func QuotePwshString(s string) string {
+	return "'" + pwshSingleQuoteReplacer.Replace(s) + "'"
 }

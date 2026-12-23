@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/d-strobel/gowindows/parsing"
 	"strings"
 	"time"
 
@@ -43,8 +44,8 @@ func (params RecordPTRReadParams) pwshCommand() string {
 	cmd := []string{"Get-DnsServerResourceRecord -RRType 'PTR' -Node"}
 
 	// Add parameters
-	cmd = append(cmd, fmt.Sprintf("-Name '%s'", params.Name))
-	cmd = append(cmd, fmt.Sprintf("-ZoneName '%s'", params.Zone))
+	cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
+	cmd = append(cmd, fmt.Sprintf("-ZoneName %s", parsing.QuotePwshString(params.Zone)))
 
 	// Ensure Json Output
 	cmd = append(cmd, "| ConvertTo-Json -Compress")
@@ -97,9 +98,9 @@ func (params RecordPTRCreateParams) pwshCommand() string {
 	cmd := []string{"Add-DnsServerResourceRecordPTR -AllowUpdateAny:$false -AgeRecord:$false -Confirm:$false -PassThru"}
 
 	// Add parameters
-	cmd = append(cmd, fmt.Sprintf("-Name '%s'", params.Name))
-	cmd = append(cmd, fmt.Sprintf("-ZoneName '%s'", params.Zone))
-	cmd = append(cmd, fmt.Sprintf("-PtrDomainName '%s'", params.PTR))
+	cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
+	cmd = append(cmd, fmt.Sprintf("-ZoneName %s", parsing.QuotePwshString(params.Zone)))
+	cmd = append(cmd, fmt.Sprintf("-PtrDomainName %s", parsing.QuotePwshString(params.PTR)))
 
 	// Set default TTL if not provided.
 	// New-TimeSpan only allows int32 values.
@@ -174,14 +175,14 @@ func (params RecordPTRUpdateParams) pwshCommand() string {
 
 	// Get command
 	cmd := []string{"$r=Get-DnsServerResourceRecord -RRType 'PTR' -Node"}
-	cmd = append(cmd, fmt.Sprintf("-Name '%s'", params.Name))
-	cmd = append(cmd, fmt.Sprintf("-ZoneName '%s'", params.Zone))
+	cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
+	cmd = append(cmd, fmt.Sprintf("-ZoneName %s", parsing.QuotePwshString(params.Zone)))
 
 	// Add logic for handling TTL and PTR update.
 	cmd = append(cmd, ";$n=[ciminstance]::new($r)")
 	cmd = append(cmd, fmt.Sprintf(";$n.TimeToLive=New-TimeSpan -Seconds %d", seconds))
-	cmd = append(cmd, fmt.Sprintf(";$n.RecordData.PtrDomainName='%s'", params.PTR))
-	cmd = append(cmd, fmt.Sprintf(";Set-DnsServerResourceRecord -OldInputObject $r -NewInputObject $n -ZoneName '%s' -PassThru", params.Zone))
+	cmd = append(cmd, fmt.Sprintf(";$n.RecordData.PtrDomainName=%s", parsing.QuotePwshString(params.PTR)))
+	cmd = append(cmd, fmt.Sprintf(";Set-DnsServerResourceRecord -OldInputObject $r -NewInputObject $n -ZoneName %s -PassThru", parsing.QuotePwshString(params.Zone)))
 
 	// Ensure Json Output
 	cmd = append(cmd, "| ConvertTo-Json -Compress")
@@ -225,7 +226,7 @@ type RecordPTRDeleteParams struct {
 // pwshCommand returns the PowerShell command to delete a PTR-Record.
 func (params RecordPTRDeleteParams) pwshCommand() string {
 	// Base command
-	return fmt.Sprintf("Remove-DnsServerResourceRecord -RRType 'PTR' -Force -Name '%s' -ZoneName '%s'", params.Name, params.Zone)
+	return fmt.Sprintf("Remove-DnsServerResourceRecord -RRType 'PTR' -Force -Name %s -ZoneName %s", parsing.QuotePwshString(params.Name), parsing.QuotePwshString(params.Zone))
 }
 
 // RecordPTRDelete deletes a PTR-Record.

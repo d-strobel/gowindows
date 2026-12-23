@@ -44,9 +44,9 @@ func (params UserReadParams) pwshCommand() string {
 	// Add parameters
 	// Prefer SID over Name
 	if params.SID != "" {
-		cmd = append(cmd, fmt.Sprintf("-SID %s", params.SID))
+		cmd = append(cmd, fmt.Sprintf("-SID %s", parsing.QuotePwshString(params.SID)))
 	} else if params.Name != "" {
-		cmd = append(cmd, fmt.Sprintf("-Name '%s'", params.Name))
+		cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
 	}
 
 	cmd = append(cmd, "| ConvertTo-Json -Compress")
@@ -129,15 +129,15 @@ func (params UserCreateParams) pwshCommand() string {
 	cmd := []string{"New-LocalUser"}
 
 	// Add parameters
-	cmd = append(cmd, fmt.Sprintf("-Name '%s'", params.Name))
+	cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
 
 	if params.Description != "" {
-		cmd = append(cmd, fmt.Sprintf("-Description '%s'", params.Description))
+		cmd = append(cmd, fmt.Sprintf("-Description %s", parsing.QuotePwshString(params.Description)))
 	}
 
 	if params.AccountExpires.Compare(time.Now()) == 1 {
 		accountExpires := params.AccountExpires.Format(time.DateTime)
-		cmd = append(cmd, fmt.Sprintf("-AccountExpires $(Get-Date '%s')", accountExpires))
+		cmd = append(cmd, fmt.Sprintf("-AccountExpires $(Get-Date %s)", parsing.QuotePwshString(accountExpires)))
 	} else {
 		cmd = append(cmd, "-AccountNeverExpires")
 	}
@@ -149,11 +149,11 @@ func (params UserCreateParams) pwshCommand() string {
 	}
 
 	if params.FullName != "" {
-		cmd = append(cmd, fmt.Sprintf("-FullName '%s'", params.FullName))
+		cmd = append(cmd, fmt.Sprintf("-FullName %s", parsing.QuotePwshString(params.FullName)))
 	}
 
 	if params.Password != "" {
-		cmd = append(cmd, fmt.Sprintf("-Password $(ConvertTo-SecureString -String '%s' -AsPlainText -Force)", params.Password))
+		cmd = append(cmd, fmt.Sprintf("-Password $(ConvertTo-SecureString -String %s -AsPlainText -Force)", parsing.QuotePwshString(params.Password)))
 		cmd = append(cmd, fmt.Sprintf("-PasswordNeverExpires:$%t", params.PasswordNeverExpires))
 	} else {
 		cmd = append(cmd, "-NoPassword")
@@ -236,26 +236,26 @@ func (params UserUpdateParams) pwshCommand() string {
 	// Add parameters
 	// Prefer SID over Name to identify group
 	if params.SID != "" {
-		cmd1 = append(cmd1, fmt.Sprintf("-SID %s", params.SID))
-		cmd2 = append(cmd2, fmt.Sprintf("-SID %s", params.SID))
+		cmd1 = append(cmd1, fmt.Sprintf("-SID %s", parsing.QuotePwshString(params.SID)))
+		cmd2 = append(cmd2, fmt.Sprintf("-SID %s", parsing.QuotePwshString(params.SID)))
 	} else if params.Name != "" {
-		cmd1 = append(cmd1, fmt.Sprintf("-Name '%s'", params.Name))
-		cmd2 = append(cmd2, fmt.Sprintf("-Name '%s'", params.Name))
+		cmd1 = append(cmd1, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
+		cmd2 = append(cmd2, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
 	}
 
 	if params.AccountExpires.Compare(time.Now()) == 1 {
 		accountExpires := params.AccountExpires.Format(time.DateTime)
-		cmd1 = append(cmd1, fmt.Sprintf("-AccountExpires $(Get-Date '%s')", accountExpires))
+		cmd1 = append(cmd1, fmt.Sprintf("-AccountExpires $(Get-Date %s)", parsing.QuotePwshString(accountExpires)))
 	} else {
 		cmd1 = append(cmd1, "-AccountNeverExpires")
 	}
 
 	// Always set Description and FullName to allow removal of these parameters
-	cmd1 = append(cmd1, fmt.Sprintf("-Description '%s'", params.Description))
-	cmd1 = append(cmd1, fmt.Sprintf("-FullName '%s'", params.FullName))
+	cmd1 = append(cmd1, fmt.Sprintf("-Description %s", parsing.QuotePwshString(params.Description)))
+	cmd1 = append(cmd1, fmt.Sprintf("-FullName %s", parsing.QuotePwshString(params.FullName)))
 
 	if params.Password != "" {
-		cmd1 = append(cmd1, fmt.Sprintf("-Password $(ConvertTo-SecureString -String '%s' -AsPlainText -Force)", params.Password))
+		cmd1 = append(cmd1, fmt.Sprintf("-Password $(ConvertTo-SecureString -String %s -AsPlainText -Force)", parsing.QuotePwshString(params.Password)))
 	}
 
 	cmd1 = append(cmd1, fmt.Sprintf("-PasswordNeverExpires:$%t", params.PasswordNeverExpires))
@@ -302,9 +302,9 @@ func (params UserDeleteParams) pwshCommand() string {
 	// Add parameters
 	// Prefer SID over Name to identifiy group
 	if params.SID != "" {
-		cmd = append(cmd, fmt.Sprintf("-SID %s", params.SID))
+		cmd = append(cmd, fmt.Sprintf("-SID %s", parsing.QuotePwshString(params.SID)))
 	} else if params.Name != "" {
-		cmd = append(cmd, fmt.Sprintf("-Name '%s'", params.Name))
+		cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
 	}
 
 	return strings.Join(cmd, " ")

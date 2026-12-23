@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/d-strobel/gowindows/parsing"
 	"strings"
 
 	"github.com/d-strobel/gowindows/winerror"
@@ -33,9 +34,9 @@ func (params GroupReadParams) pwshCommand() string {
 	// Add parameters
 	// Prefer SID over Name
 	if params.SID != "" {
-		cmd = append(cmd, fmt.Sprintf("-SID %s", params.SID))
+		cmd = append(cmd, fmt.Sprintf("-SID %s", parsing.QuotePwshString(params.SID)))
 	} else if params.Name != "" {
-		cmd = append(cmd, fmt.Sprintf("-Name '%s'", params.Name))
+		cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
 	}
 
 	cmd = append(cmd, "| ConvertTo-Json -Compress")
@@ -97,10 +98,10 @@ func (params GroupCreateParams) pwshCommand() string {
 	cmd := []string{"New-LocalGroup"}
 
 	// Add parameters
-	cmd = append(cmd, fmt.Sprintf("-Name '%s'", params.Name))
+	cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
 
 	if params.Description != "" {
-		cmd = append(cmd, fmt.Sprintf("-Description '%s'", params.Description))
+		cmd = append(cmd, fmt.Sprintf("-Description %s", parsing.QuotePwshString(params.Description)))
 	}
 
 	cmd = append(cmd, "| ConvertTo-Json -Compress")
@@ -146,15 +147,15 @@ func (params GroupUpdateParams) pwshCommand() string {
 	// Add parameters
 	// Prefer SID over Name to identifiy group
 	if params.SID != "" {
-		cmd = append(cmd, fmt.Sprintf("-SID %s", params.SID))
+		cmd = append(cmd, fmt.Sprintf("-SID %s", parsing.QuotePwshString(params.SID)))
 	} else if params.Name != "" {
-		cmd = append(cmd, fmt.Sprintf("-Name '%s'", params.Name))
+		cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
 	}
 
 	if params.Description == "" {
 		cmd = append(cmd, "-Description ' '")
 	} else {
-		cmd = append(cmd, fmt.Sprintf("-Description '%s'", params.Description))
+		cmd = append(cmd, fmt.Sprintf("-Description %s", parsing.QuotePwshString(params.Description)))
 	}
 
 	return strings.Join(cmd, " ")
@@ -196,9 +197,9 @@ func (params GroupDeleteParams) pwshCommand() string {
 	// Add parameters
 	// Prefer SID over Name to identifiy group
 	if params.SID != "" {
-		cmd = append(cmd, fmt.Sprintf("-SID %s", params.SID))
+		cmd = append(cmd, fmt.Sprintf("-SID %s", parsing.QuotePwshString(params.SID)))
 	} else if params.Name != "" {
-		cmd = append(cmd, fmt.Sprintf("-Name '%s'", params.Name))
+		cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
 	}
 
 	return strings.Join(cmd, " ")

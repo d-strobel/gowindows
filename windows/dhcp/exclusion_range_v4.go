@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/d-strobel/gowindows/parsing"
 	"net/netip"
 
 	"github.com/d-strobel/gowindows/winerror"
@@ -31,10 +32,10 @@ type ExclusionRangeV4ReadParams struct {
 // pwshCommand returns the PowerShell command to read an IPV4 DHCP exclusion range.
 func (params ExclusionRangeV4ReadParams) pwshCommand() string {
 	return fmt.Sprintf(
-		"Get-DhcpServerv4ExclusionRange -ScopeId '%s' | Where-Object {$_.StartRange.IPAddressToString -eq '%s' -and $_.EndRange.IPAddressToString -eq '%s'} | ConvertTo-Json -Compress",
-		params.ScopeId,
-		params.StartRange,
-		params.EndRange,
+		"Get-DhcpServerv4ExclusionRange -ScopeId %s | Where-Object {$_.StartRange.IPAddressToString -eq %s -and $_.EndRange.IPAddressToString -eq %s} | ConvertTo-Json -Compress",
+		parsing.QuotePwshString(params.ScopeId.String()),
+		parsing.QuotePwshString(params.StartRange.String()),
+		parsing.QuotePwshString(params.EndRange.String()),
 	)
 }
 
@@ -79,10 +80,10 @@ type ExclusionRangeV4CreateParams struct {
 // pwshCommand returns the PowerShell command to create an IPv4 exclusion range.
 func (params ExclusionRangeV4CreateParams) pwshCommand() string {
 	return fmt.Sprintf(
-		"Add-DhcpServerv4ExclusionRange -PassThru -Confirm:$false -ScopeId '%s' -StartRange '%s' -EndRange '%s' | ConvertTo-Json -Compress",
-		params.ScopeId,
-		params.StartRange,
-		params.EndRange,
+		"Add-DhcpServerv4ExclusionRange -PassThru -Confirm:$false -ScopeId %s -StartRange %s -EndRange %s | ConvertTo-Json -Compress",
+		parsing.QuotePwshString(params.ScopeId.String()),
+		parsing.QuotePwshString(params.StartRange.String()),
+		parsing.QuotePwshString(params.EndRange.String()),
 	)
 }
 
@@ -120,10 +121,10 @@ type ExclusionRangeV4DeleteParams struct {
 // pwshCommand returns the PowerShell command to delete a DHCP scope.
 func (params ExclusionRangeV4DeleteParams) pwshCommand() string {
 	return fmt.Sprintf(
-		"Remove-DhcpServerv4ExclusionRange -Confirm:$false -ScopeId '%s' -StartRange '%s' -EndRange '%s'",
-		params.ScopeId,
-		params.StartRange,
-		params.EndRange,
+		"Remove-DhcpServerv4ExclusionRange -Confirm:$false -ScopeId %s -StartRange %s -EndRange %s",
+		parsing.QuotePwshString(params.ScopeId.String()),
+		parsing.QuotePwshString(params.StartRange.String()),
+		parsing.QuotePwshString(params.EndRange.String()),
 	)
 }
 

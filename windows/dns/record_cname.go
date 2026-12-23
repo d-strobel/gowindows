@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/d-strobel/gowindows/parsing"
 	"strings"
 	"time"
 
@@ -43,8 +44,8 @@ func (params RecordCNameReadParams) pwshCommand() string {
 	cmd := []string{"Get-DnsServerResourceRecord -RRType 'CName' -Node"}
 
 	// Add parameters
-	cmd = append(cmd, fmt.Sprintf("-Name '%s'", params.Name))
-	cmd = append(cmd, fmt.Sprintf("-ZoneName '%s'", params.Zone))
+	cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
+	cmd = append(cmd, fmt.Sprintf("-ZoneName %s", parsing.QuotePwshString(params.Zone)))
 
 	// Ensure Json Output
 	cmd = append(cmd, "| ConvertTo-Json -Compress")
@@ -97,9 +98,9 @@ func (params RecordCNameCreateParams) pwshCommand() string {
 	cmd := []string{"Add-DnsServerResourceRecordCName -AllowUpdateAny:$false -AgeRecord:$false -Confirm:$false -PassThru"}
 
 	// Add parameters
-	cmd = append(cmd, fmt.Sprintf("-Name '%s'", params.Name))
-	cmd = append(cmd, fmt.Sprintf("-ZoneName '%s'", params.Zone))
-	cmd = append(cmd, fmt.Sprintf("-HostNameAlias '%s'", params.CName))
+	cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
+	cmd = append(cmd, fmt.Sprintf("-ZoneName %s", parsing.QuotePwshString(params.Zone)))
+	cmd = append(cmd, fmt.Sprintf("-HostNameAlias %s", parsing.QuotePwshString(params.CName)))
 
 	// Set default TTL if not provided.
 	// New-TimeSpan only allows int32 values.
@@ -174,14 +175,14 @@ func (params RecordCNameUpdateParams) pwshCommand() string {
 
 	// Get command
 	cmd := []string{"$r=Get-DnsServerResourceRecord -RRType 'CName' -Node"}
-	cmd = append(cmd, fmt.Sprintf("-Name '%s'", params.Name))
-	cmd = append(cmd, fmt.Sprintf("-ZoneName '%s'", params.Zone))
+	cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
+	cmd = append(cmd, fmt.Sprintf("-ZoneName %s", parsing.QuotePwshString(params.Zone)))
 
 	// Add logic for handling TTL and CName update.
 	cmd = append(cmd, ";$n=[ciminstance]::new($r)")
 	cmd = append(cmd, fmt.Sprintf(";$n.TimeToLive=New-TimeSpan -Seconds %d", seconds))
-	cmd = append(cmd, fmt.Sprintf(";$n.RecordData.HostNameAlias='%s'", params.CName))
-	cmd = append(cmd, fmt.Sprintf(";Set-DnsServerResourceRecord -OldInputObject $r -NewInputObject $n -ZoneName '%s' -PassThru", params.Zone))
+	cmd = append(cmd, fmt.Sprintf(";$n.RecordData.HostNameAlias=%s", parsing.QuotePwshString(params.CName)))
+	cmd = append(cmd, fmt.Sprintf(";Set-DnsServerResourceRecord -OldInputObject $r -NewInputObject $n -ZoneName %s -PassThru", parsing.QuotePwshString(params.Zone)))
 
 	// Ensure Json Output
 	cmd = append(cmd, "| ConvertTo-Json -Compress")
@@ -225,7 +226,7 @@ type RecordCNameDeleteParams struct {
 // pwshCommand returns the PowerShell command to delete a CName-Record.
 func (params RecordCNameDeleteParams) pwshCommand() string {
 	// Base command
-	return fmt.Sprintf("Remove-DnsServerResourceRecord -RRType 'CName' -Force -Name '%s' -ZoneName '%s'", params.Name, params.Zone)
+	return fmt.Sprintf("Remove-DnsServerResourceRecord -RRType 'CName' -Force -Name %s -ZoneName %s", parsing.QuotePwshString(params.Name), parsing.QuotePwshString(params.Zone))
 }
 
 // RecordCNameDelete deletes a CName-Record.

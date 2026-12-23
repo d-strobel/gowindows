@@ -41,8 +41,8 @@ type FailoverV4ReadParams struct {
 // pwshCommand returns the PowerShell command to create an IPv4 Failover.
 func (params FailoverV4ReadParams) pwshCommand() string {
 	return fmt.Sprintf(
-		"Get-DhcpServerv4Failover -Name '%s' | ConvertTo-Json -Compress",
-		params.Name,
+		"Get-DhcpServerv4Failover -Name %s | ConvertTo-Json -Compress",
+		parsing.QuotePwshString(params.Name),
 	)
 }
 
@@ -125,21 +125,21 @@ func (params FailoverV4CreateParams) pwshCommand() string {
 
 	// Create base command.
 	cmd := []string{
-		fmt.Sprintf("Add-DhcpServerv4Failover -PassThru -Confirm:$false -Name '%s'",
-			params.Name,
+		fmt.Sprintf("Add-DhcpServerv4Failover -PassThru -Confirm:$false -Name %s",
+			parsing.QuotePwshString(params.Name),
 		),
 	}
 
 	// Add additional required parameters.
 	if params.PartnerServerName != "" {
-		cmd = append(cmd, fmt.Sprintf("-PartnerServer '%s'", params.PartnerServerName))
+		cmd = append(cmd, fmt.Sprintf("-PartnerServer %s", parsing.QuotePwshString(params.PartnerServerName)))
 	} else if params.PartnerServerIp.Is4() {
-		cmd = append(cmd, fmt.Sprintf("-PartnerServer '%s'", params.PartnerServerIp))
+		cmd = append(cmd, fmt.Sprintf("-PartnerServer %s", parsing.QuotePwshString(params.PartnerServerIp.String())))
 	}
 
 	// Add scopeIds with single quotes and join them with commas.
 	for _, scope := range params.ScopeIds {
-		scopeList = append(scopeList, fmt.Sprintf("'%s'", scope))
+		scopeList = append(scopeList, parsing.QuotePwshString(scope.String()))
 	}
 	cmd = append(cmd, fmt.Sprintf("-ScopeId @(%s)", strings.Join(scopeList, ",")))
 
@@ -157,11 +157,11 @@ func (params FailoverV4CreateParams) pwshCommand() string {
 	}
 
 	if params.ServerRole != "" {
-		cmd = append(cmd, fmt.Sprintf("-ServerRole '%s'", params.ServerRole))
+		cmd = append(cmd, fmt.Sprintf("-ServerRole %s", parsing.QuotePwshString(params.ServerRole)))
 	}
 
 	if params.SharedSecret != "" {
-		cmd = append(cmd, fmt.Sprintf("-SharedSecret '%s'", params.SharedSecret))
+		cmd = append(cmd, fmt.Sprintf("-SharedSecret %s", parsing.QuotePwshString(params.SharedSecret)))
 	}
 
 	if params.StateSwitchInterval != 0 {

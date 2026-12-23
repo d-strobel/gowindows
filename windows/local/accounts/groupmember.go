@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/d-strobel/gowindows/parsing"
 	"strings"
 
 	"github.com/d-strobel/gowindows/winerror"
@@ -36,12 +37,12 @@ func (params GroupMemberReadParams) pwshCommand() string {
 	// Add parameters
 	// Prefer SID over Name
 	if params.SID != "" {
-		cmd = append(cmd, fmt.Sprintf("-SID %s", params.SID))
+		cmd = append(cmd, fmt.Sprintf("-SID %s", parsing.QuotePwshString(params.SID)))
 	} else if params.Name != "" {
-		cmd = append(cmd, fmt.Sprintf("-Name '%s'", params.Name))
+		cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
 	}
 
-	cmd = append(cmd, fmt.Sprintf("-Member '%s'", params.Member))
+	cmd = append(cmd, fmt.Sprintf("-Member %s", parsing.QuotePwshString(params.Member)))
 	cmd = append(cmd, "| ConvertTo-Json -Compress")
 	return strings.Join(cmd, " ")
 }
@@ -86,9 +87,9 @@ func (params GroupMemberListParams) pwshCommand() string {
 	// Add parameters
 	// Prefer SID over Name
 	if params.SID != "" {
-		cmd = append(cmd, fmt.Sprintf("-SID %s", params.SID))
+		cmd = append(cmd, fmt.Sprintf("-SID %s", parsing.QuotePwshString(params.SID)))
 	} else if params.Name != "" {
-		cmd = append(cmd, fmt.Sprintf("-Name '%s'", params.Name))
+		cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
 	}
 
 	// Ensure that groups with a single group member is also printed as an array
@@ -135,12 +136,12 @@ func (params GroupMemberCreateParams) pwshCommand() string {
 	// Add parameters
 	// Prefer SID over Name
 	if params.SID != "" {
-		cmd = append(cmd, fmt.Sprintf("-SID %s", params.SID))
+		cmd = append(cmd, fmt.Sprintf("-SID %s", parsing.QuotePwshString(params.SID)))
 	} else if params.Name != "" {
-		cmd = append(cmd, fmt.Sprintf("-Name '%s'", params.Name))
+		cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
 	}
 
-	cmd = append(cmd, fmt.Sprintf("-Member '%s'", params.Member))
+	cmd = append(cmd, fmt.Sprintf("-Member %s", parsing.QuotePwshString(params.Member)))
 	return strings.Join(cmd, " ")
 }
 
@@ -187,11 +188,11 @@ func (params GroupMemberDeleteParams) pwshCommand() string {
 	// Add parameters
 	// Prefer SID over Name
 	if params.SID != "" {
-		cmd = append(cmd, fmt.Sprintf("-SID %s", params.SID))
+		cmd = append(cmd, fmt.Sprintf("-SID %s", parsing.QuotePwshString(params.SID)))
 	} else if params.Name != "" {
-		cmd = append(cmd, fmt.Sprintf("-Name '%s'", params.Name))
+		cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
 	}
-	cmd = append(cmd, fmt.Sprintf("-Member '%s'", params.Member))
+	cmd = append(cmd, fmt.Sprintf("-Member %s", parsing.QuotePwshString(params.Member)))
 
 	return strings.Join(cmd, " ")
 }

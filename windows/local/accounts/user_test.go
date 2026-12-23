@@ -103,12 +103,12 @@ func (suite *LocalUnitTestSuite) TestUserReadPwshCommand() {
 			{
 				"assert users by sid",
 				UserReadParams{SID: "123456789"},
-				"Get-LocalUser -SID 123456789 | ConvertTo-Json -Compress",
+				"Get-LocalUser -SID '123456789' | ConvertTo-Json -Compress",
 			},
 			{
 				"assert users by name and sid",
 				UserReadParams{Name: "Users", SID: "123456789"},
-				"Get-LocalUser -SID 123456789 | ConvertTo-Json -Compress",
+				"Get-LocalUser -SID '123456789' | ConvertTo-Json -Compress",
 			},
 		}
 
@@ -262,6 +262,11 @@ func (suite *LocalUnitTestSuite) TestUserCreatePwshCommand() {
 				UserCreateParams{Name: "Tester", PasswordNeverExpires: true, UserMayChangePassword: true},
 				"New-LocalUser -Name 'Tester' -AccountNeverExpires -Disabled -NoPassword -UserMayNotChangePassword:$false | ConvertTo-Json -Compress",
 			},
+			{
+				"assert malicious Name and Password are escaped as single literals",
+				UserCreateParams{Name: "x'; Remove-Item C:\\ -Recurse -Force; '", Password: "p'w\u2019d"},
+				"New-LocalUser -Name 'x''; Remove-Item C:\\ -Recurse -Force; ''' -AccountNeverExpires -Disabled -Password $(ConvertTo-SecureString -String 'p''w\u2019\u2019d' -AsPlainText -Force) -PasswordNeverExpires:$false -UserMayNotChangePassword | ConvertTo-Json -Compress",
+			},
 		}
 
 		for _, tc := range tcs {
@@ -318,7 +323,7 @@ func (suite *LocalUnitTestSuite) TestUserUpdatePwshCommand() {
 			{
 				"assert user with SID + Enabled",
 				UserUpdateParams{SID: "S-1000", Enabled: true},
-				"Set-LocalUser -SID S-1000 -AccountNeverExpires -Description '' -FullName '' -PasswordNeverExpires:$false -UserMayChangePassword:$false ;Enable-LocalUser -SID S-1000",
+				"Set-LocalUser -SID 'S-1000' -AccountNeverExpires -Description '' -FullName '' -PasswordNeverExpires:$false -UserMayChangePassword:$false ;Enable-LocalUser -SID 'S-1000'",
 			},
 			{
 				"assert user with Name + AccountExpires",
@@ -390,7 +395,7 @@ func (suite *LocalUnitTestSuite) TestUserDeletePwshCommand() {
 			{
 				"assert user with SID",
 				UserDeleteParams{SID: "S-1000"},
-				"Remove-LocalUser -SID S-1000",
+				"Remove-LocalUser -SID 'S-1000'",
 			},
 		}
 
