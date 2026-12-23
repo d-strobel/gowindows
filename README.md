@@ -101,6 +101,16 @@ func main() {
 }
 ```
 
+### Logging and metrics
+Set `OnCommand` in `ssh.Config` or `winrm.Config` to get notified after every command execution.
+The hook receives the duration, exit code and error, but never the command or its output, as they may contain secrets.
+
+```go
+sshConfig.OnCommand = func(ctx context.Context, info connection.CommandInfo) {
+	slog.DebugContext(ctx, "command executed", "duration", info.Duration, "exitCode", info.ExitCode, "error", info.Err)
+}
+```
+
 ## Development
 ### Conventional Commits
 **gowindows** follows the conventional commit guidelines. For more information, see [conventionalcommits.org](https://www.conventionalcommits.org/).

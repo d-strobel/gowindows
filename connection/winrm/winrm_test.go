@@ -16,6 +16,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/d-strobel/gowindows/connection"
 	"github.com/stretchr/testify/suite"
 )
 
@@ -152,4 +153,19 @@ func (suite *WinRMUnitTestSuite) TestNewConnectionInvalidPEM() {
 		_, err := NewConnection(config)
 		suite.Error(err)
 	}
+}
+
+func (suite *WinRMUnitTestSuite) TestRunCallsCommandHook() {
+	var got []connection.CommandInfo
+	// Port 1 on localhost is closed, so Run fails with a transport error.
+	conn, err := NewConnection(&Config{
+		Host: "127.0.0.1", Port: 1, Username: "u", Password: "p",
+		OnCommand: func(_ context.Context, info connection.CommandInfo) { got = append(got, info) },
+	})
+	suite.Require().NoError(err)
+
+	_, err = conn.Run(context.Background(), "whoami")
+	suite.Require().Error(err)
+	suite.Require().Len(got, 1)
+	suite.Equal(err, got[0].Err)
 }

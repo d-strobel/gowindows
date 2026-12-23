@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/d-strobel/gowindows/connection"
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"
 )
@@ -53,6 +54,8 @@ type Config struct {
 	// the connection is closed so that subsequent Run calls fail fast instead of hanging.
 	// Zero disables keepalive.
 	KeepAliveInterval time.Duration
+	// OnCommand is called after every command execution. Optional.
+	OnCommand connection.CommandHook
 }
 
 // validate validates the SSH configuration parameters.

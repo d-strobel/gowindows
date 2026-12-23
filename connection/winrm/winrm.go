@@ -19,6 +19,8 @@ import (
 // Connection represents a WinRM connection.
 type Connection struct {
 	Client *winrm.Client
+
+	onCommand connection.CommandHook
 }
 
 // NewConnection creates a new WinRM client based on the provided WinRM configuration.
@@ -63,7 +65,7 @@ func NewConnection(config *Config) (*Connection, error) {
 		return nil, err
 	}
 
-	return &Connection{Client: client}, nil
+	return &Connection{Client: client, onCommand: config.OnCommand}, nil
 }
 
 // transportDecorator returns the transport for the configured authentication method.
@@ -100,6 +102,11 @@ func (c *Connection) RunWithPowershell(ctx context.Context, cmd string) (connect
 // Run runs a command using the configured WinRM connection and context.
 // It returns a connection.CMDResult object, including stdout and stderr.
 func (c *Connection) Run(ctx context.Context, cmd string) (connection.CmdResult, error) {
+	return c.onCommand.Observe(ctx, func() (connection.CmdResult, error) { return c.run(ctx, cmd) })
+}
+
+// run executes the command without calling the hook.
+func (c *Connection) run(ctx context.Context, cmd string) (connection.CmdResult, error) {
 	var r connection.CmdResult
 
 	stdout, stderr, exitCode, err := c.Client.RunWithContextWithString(ctx, cmd, "")

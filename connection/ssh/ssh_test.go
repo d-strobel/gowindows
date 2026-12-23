@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/d-strobel/gowindows/connection"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
@@ -44,6 +45,7 @@ func (suite *SSHUnitTestSuite) TestNewConnectionNilConfig() {
 //   - "ok":   writes "out" to stdout, "err" to stderr and exits with 0
 //   - "fail": writes "boom" to stderr and exits with 3
 //   - "hang": blocks until the client closes the session
+//   - "reject": refuses the exec request
 //
 // It returns a connected *Connection. Everything is cleaned up with t.Cleanup.
 func newTestServer(t *testing.T) *Connection {
@@ -114,10 +116,10 @@ func handleSession(ch ssh.Channel, reqs <-chan *ssh.Request) {
 			_ = req.Reply(false, nil)
 			continue
 		}
-		_ = req.Reply(true, nil)
-
 		// Payload is a uint32 length-prefixed string.
 		cmd := string(req.Payload[4:])
+		_ = req.Reply(cmd != "reject", nil)
+
 		switch cmd {
 		case "ok":
 			_, _ = ch.Write([]byte("out"))
@@ -162,6 +164,26 @@ func TestRun(t *testing.T) {
 		_, err := c.Run(ctx, "hang")
 		assert.ErrorIs(t, err, context.DeadlineExceeded)
 	})
+}
+
+func TestRunCallsCommandHook(t *testing.T) {
+	c := newTestServer(t)
+
+	var got []connection.CommandInfo
+	c.onCommand = func(_ context.Context, info connection.CommandInfo) { got = append(got, info) }
+
+	_, err := c.Run(context.Background(), "fail")
+	require.NoError(t, err)
+
+	// The rejected command must not show up in the error.
+	_, err = c.Run(context.Background(), "reject")
+	require.EqualError(t, err, "ssh: server rejected the command")
+
+	require.Len(t, got, 2)
+	assert.Equal(t, 3, got[0].ExitCode)
+	assert.NoError(t, got[0].Err)
+	assert.Positive(t, got[0].Duration)
+	assert.Equal(t, err, got[1].Err)
 }
 
 func TestKeepAliveStopsOnClose(t *testing.T) {

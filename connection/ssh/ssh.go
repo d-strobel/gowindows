@@ -26,6 +26,8 @@ import (
 // error; close it and create a new one with NewConnection.
 type Connection struct {
 	Client *ssh.Client
+
+	onCommand connection.CommandHook
 }
 
 // NewConnection creates a new SSH client based on the provided configuration.
@@ -81,7 +83,7 @@ func NewConnection(config *Config) (*Connection, error) {
 		go keepAlive(client, config.KeepAliveInterval)
 	}
 
-	return &Connection{Client: client}, nil
+	return &Connection{Client: client, onCommand: config.OnCommand}, nil
 }
 
 // keepAlive sends keepalive requests until the client is closed.
@@ -131,6 +133,11 @@ func (c *Connection) RunWithPowershell(ctx context.Context, cmd string) (connect
 // It returns the result of the command execution, including stdout, stderr and the exit code.
 // A non-zero exit code is not treated as an error.
 func (c *Connection) Run(ctx context.Context, cmd string) (connection.CmdResult, error) {
+	return c.onCommand.Observe(ctx, func() (connection.CmdResult, error) { return c.run(ctx, cmd) })
+}
+
+// run executes the command without calling the hook.
+func (c *Connection) run(ctx context.Context, cmd string) (connection.CmdResult, error) {
 	var r connection.CmdResult
 
 	// Open a new SSH session.
@@ -162,6 +169,10 @@ func (c *Connection) Run(ctx context.Context, cmd string) (connection.CmdResult,
 		if errors.As(err, &exitErr) {
 			r.ExitCode = exitErr.ExitStatus()
 			return r, nil
+		}
+		// x/crypto puts the whole command, including encoded secrets, into this error.
+		if err != nil && err.Error() == fmt.Sprintf("ssh: command %v failed", cmd) {
+			err = errors.New("ssh: server rejected the command")
 		}
 		return r, err
 	}

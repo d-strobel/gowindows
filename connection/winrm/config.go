@@ -2,6 +2,7 @@ package winrm
 
 import (
 	"errors"
+	"github.com/d-strobel/gowindows/connection"
 	"time"
 )
 
@@ -53,6 +54,8 @@ type Config struct {
 	// Timeout is the maximum time to wait for the response headers of a single WinRM request.
 	// Defaults to 60s. Use the context of Run to limit the duration of a command.
 	Timeout time.Duration
+	// OnCommand is called after every command execution. Optional.
+	OnCommand connection.CommandHook
 }
 
 // validate validates the WinRM configuration.
