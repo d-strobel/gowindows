@@ -241,7 +241,7 @@ func (suite *LocalUnitTestSuite) TestUserCreatePwshCommand() {
 			{
 				"assert user with Name + AccountExpires",
 				UserCreateParams{Name: "Tester", AccountExpires: time.Date(3024, time.April, 10, 15, 0, 0, 0, time.UTC)},
-				"New-LocalUser -Name 'Tester' -AccountExpires $(Get-Date '3024-04-10 15:00:00') -Disabled -NoPassword -UserMayNotChangePassword | ConvertTo-Json -Compress",
+				"New-LocalUser -Name 'Tester' -AccountExpires $(Get-Date '3024-04-10T15:00:00Z') -Disabled -NoPassword -UserMayNotChangePassword | ConvertTo-Json -Compress",
 			},
 			{
 				"assert user with Name + Enabled",
@@ -288,7 +288,7 @@ func (suite *LocalUnitTestSuite) TestUserCreate() {
 			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
-			RunWithPowershell(ctx, "New-LocalUser -Name 'Test-User' -Description 'This is a test user' -AccountExpires $(Get-Date '3000-11-10 16:00:00') -Disabled:$false -FullName 'Full-Test-User' -NoPassword -UserMayNotChangePassword:$false | ConvertTo-Json -Compress").
+			RunWithPowershell(ctx, "New-LocalUser -Name 'Test-User' -Description 'This is a test user' -AccountExpires $(Get-Date '3000-11-10T16:00:00Z') -Disabled:$false -FullName 'Full-Test-User' -NoPassword -UserMayNotChangePassword:$false | ConvertTo-Json -Compress").
 			Return(connection.CmdResult{StdOut: testUser}, nil)
 		actualTestUser, err := c.UserCreate(ctx, UserCreateParams{
 			Name:                  "Test-User",
@@ -347,7 +347,7 @@ func (suite *LocalUnitTestSuite) TestUserUpdatePwshCommand() {
 			{
 				"assert user with Name + AccountExpires",
 				UserUpdateParams{Name: "Tester", AccountExpires: time.Date(3024, time.April, 10, 15, 0, 0, 0, time.UTC)},
-				"Set-LocalUser -Name 'Tester' -AccountExpires $(Get-Date '3024-04-10 15:00:00') -Description '' -FullName '' -PasswordNeverExpires:$false -UserMayChangePassword:$false ;Disable-LocalUser -Name 'Tester'",
+				"Set-LocalUser -Name 'Tester' -AccountExpires $(Get-Date '3024-04-10T15:00:00Z') -Description '' -FullName '' -PasswordNeverExpires:$false -UserMayChangePassword:$false ;Disable-LocalUser -Name 'Tester'",
 			},
 			{
 				"assert user with Name + Description + FullName",

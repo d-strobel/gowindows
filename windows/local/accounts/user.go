@@ -156,7 +156,7 @@ func (params UserCreateParams) pwshCommand() string {
 	}
 
 	if params.AccountExpires.Compare(time.Now()) == 1 {
-		accountExpires := params.AccountExpires.Format(time.DateTime)
+		accountExpires := params.AccountExpires.UTC().Format(time.RFC3339)
 		cmd = append(cmd, fmt.Sprintf("-AccountExpires $(Get-Date %s)", parsing.QuotePwshString(accountExpires)))
 	} else {
 		cmd = append(cmd, "-AccountNeverExpires")
@@ -267,7 +267,7 @@ func (params UserUpdateParams) pwshCommand() string {
 	}
 
 	if params.AccountExpires.Compare(time.Now()) == 1 {
-		accountExpires := params.AccountExpires.Format(time.DateTime)
+		accountExpires := params.AccountExpires.UTC().Format(time.RFC3339)
 		cmd1 = append(cmd1, fmt.Sprintf("-AccountExpires $(Get-Date %s)", parsing.QuotePwshString(accountExpires)))
 	} else {
 		cmd1 = append(cmd1, "-AccountNeverExpires")
