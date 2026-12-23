@@ -1,6 +1,7 @@
 package winerror
 
 import (
+	"context"
 	"errors"
 	"github.com/stretchr/testify/suite"
 	"testing"
@@ -94,5 +95,13 @@ func (suite *WinErrorUnitTestSuite) TestUnwrapCommand() {
 	suite.Run("should return empty string when error is not a WinError object", func() {
 		err := errors.New("error-message")
 		suite.Equal(UnwrapCommand(err), "")
+	})
+}
+
+func (suite *WinErrorUnitTestSuite) TestErrorfWrap() {
+	suite.Run("should keep the error chain with %w", func() {
+		err := Errorf("test-command", "op: %w", context.DeadlineExceeded)
+		suite.ErrorIs(err, context.DeadlineExceeded)
+		suite.EqualError(err, "op: context deadline exceeded")
 	})
 }

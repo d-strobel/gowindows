@@ -66,7 +66,7 @@ func (c *Client) RecordCNameRead(ctx context.Context, params RecordCNameReadPara
 	// Run command
 	cmd := params.pwshCommand()
 	if err := run(ctx, c, cmd, &o); err != nil {
-		return r, winerror.Errorf(cmd, "windows.dns.RecordCNameRead: %s", err)
+		return r, winerror.Errorf(cmd, "windows.dns.RecordCNameRead: %w", err)
 	}
 
 	// Convert the output to a RecordCName object.
@@ -136,7 +136,7 @@ func (c *Client) RecordCNameCreate(ctx context.Context, params RecordCNameCreate
 			return r, winerror.Errorf(cmd, "windows.dns.RecordCNameCreate: the specified record already exists")
 		}
 
-		return r, winerror.Errorf(cmd, "windows.dns.RecordCNameCreate: %s", err)
+		return r, winerror.Errorf(cmd, "windows.dns.RecordCNameCreate: %w", err)
 	}
 
 	// Convert the output to a RecordCName object.
@@ -205,7 +205,7 @@ func (c *Client) RecordCNameUpdate(ctx context.Context, params RecordCNameUpdate
 	// Run command
 	cmd := params.pwshCommand()
 	if err := run(ctx, c, cmd, &o); err != nil {
-		return r, winerror.Errorf(cmd, "windows.dns.RecordCNameUpdate: %s", err)
+		return r, winerror.Errorf(cmd, "windows.dns.RecordCNameUpdate: %w", err)
 	}
 
 	// Convert the output to a RecordCName object.
@@ -242,7 +242,7 @@ func (c *Client) RecordCNameDelete(ctx context.Context, params RecordCNameDelete
 	// Run command
 	cmd := params.pwshCommand()
 	if err := run(ctx, c, cmd, &o); err != nil {
-		return winerror.Errorf(cmd, "windows.dns.RecordCNameDelete: %s", err)
+		return winerror.Errorf(cmd, "windows.dns.RecordCNameDelete: %w", err)
 	}
 
 	return nil

@@ -66,7 +66,7 @@ func (c *Client) RecordPTRRead(ctx context.Context, params RecordPTRReadParams) 
 	// Run command
 	cmd := params.pwshCommand()
 	if err := run(ctx, c, cmd, &o); err != nil {
-		return r, winerror.Errorf(cmd, "windows.dns.RecordPTRRead: %s", err)
+		return r, winerror.Errorf(cmd, "windows.dns.RecordPTRRead: %w", err)
 	}
 
 	// Convert the output to a RecordPTR object.
@@ -136,7 +136,7 @@ func (c *Client) RecordPTRCreate(ctx context.Context, params RecordPTRCreatePara
 			return r, winerror.Errorf(cmd, "windows.dns.RecordPTRCreate: the specified record already exists")
 		}
 
-		return r, winerror.Errorf(cmd, "windows.dns.RecordPTRCreate: %s", err)
+		return r, winerror.Errorf(cmd, "windows.dns.RecordPTRCreate: %w", err)
 	}
 
 	// Convert the output to a RecordPTR object.
@@ -205,7 +205,7 @@ func (c *Client) RecordPTRUpdate(ctx context.Context, params RecordPTRUpdatePara
 	// Run command
 	cmd := params.pwshCommand()
 	if err := run(ctx, c, cmd, &o); err != nil {
-		return r, winerror.Errorf(cmd, "windows.dns.RecordPTRUpdate: %s", err)
+		return r, winerror.Errorf(cmd, "windows.dns.RecordPTRUpdate: %w", err)
 	}
 
 	// Convert the output to a RecordPTR object.
@@ -242,7 +242,7 @@ func (c *Client) RecordPTRDelete(ctx context.Context, params RecordPTRDeletePara
 	// Run command
 	cmd := params.pwshCommand()
 	if err := run(ctx, c, cmd, &o); err != nil {
-		return winerror.Errorf(cmd, "windows.dns.RecordPTRDelete: %s", err)
+		return winerror.Errorf(cmd, "windows.dns.RecordPTRDelete: %w", err)
 	}
 
 	return nil

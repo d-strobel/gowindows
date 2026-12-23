@@ -472,3 +472,34 @@ func (suite *LocalUnitTestSuite) TestUserDelete() {
 		}
 	})
 }
+
+func (suite *LocalUnitTestSuite) TestUserUpdateKeepsErrorChain() {
+	suite.Run("should keep the error chain when nothing is redacted", func() {
+		ctx := context.Background()
+		mockConn := mockConnection.NewMockConnection(suite.T())
+		c := &Client{
+			Connection:      mockConn,
+			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+		}
+		mockConn.EXPECT().
+			RunWithPowershell(ctx, "Set-LocalUser -Name 'Tester' -AccountNeverExpires -Description '' -FullName '' -Password $(ConvertTo-SecureString -String 'S3cret' -AsPlainText -Force) -PasswordNeverExpires:$false -UserMayChangePassword:$false ;Disable-LocalUser -Name 'Tester'").
+			Return(connection.CmdResult{}, context.DeadlineExceeded)
+		err := c.UserUpdate(ctx, UserUpdateParams{Name: "Tester", Password: "S3cret"})
+		suite.ErrorIs(err, context.DeadlineExceeded)
+	})
+}
+
+func (suite *LocalUnitTestSuite) TestGroupReadKeepsErrorChain() {
+	suite.Run("should wrap the connection error", func() {
+		ctx := context.Background()
+		mockConn := mockConnection.NewMockConnection(suite.T())
+		c := &Client{Connection: mockConn}
+		mockConn.EXPECT().
+			RunWithPowershell(ctx, "Get-LocalGroup -Name 'Tester' | ConvertTo-Json -Compress").
+			Return(connection.CmdResult{}, context.Canceled)
+		_, err := c.GroupRead(ctx, GroupReadParams{Name: "Tester"})
+		suite.ErrorIs(err, context.Canceled)
+		var winErr *winerror.WinError
+		suite.ErrorAs(err, &winErr)
+	})
+}

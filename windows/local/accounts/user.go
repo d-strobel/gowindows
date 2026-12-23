@@ -14,13 +14,21 @@ import (
 // redactedSecret replaces secrets in commands and error messages.
 const redactedSecret = "***"
 
-// redactSecret returns the error message with every quoted occurrence of secret replaced.
+// redactSecret replaces every quoted occurrence of secret in the error message.
 // PowerShell echoes the failing script line in its error output, which would leak the secret.
-func redactSecret(err error, secret string) string {
+// If nothing is redacted the original error is returned, so errors.Is/As keep working
+// (e.g. context.DeadlineExceeded). Otherwise a flat error is returned on purpose:
+// unwrapping to the original would expose the secret again.
+func redactSecret(err error, secret string) error {
 	if secret == "" {
-		return err.Error()
+		return err
 	}
-	return strings.ReplaceAll(err.Error(), parsing.QuotePwshString(secret), parsing.QuotePwshString(redactedSecret))
+	msg := err.Error()
+	redacted := strings.ReplaceAll(msg, parsing.QuotePwshString(secret), parsing.QuotePwshString(redactedSecret))
+	if redacted == msg {
+		return err
+	}
+	return errors.New(redacted)
 }
 
 // User represents a Windows local user with its properties.
@@ -83,7 +91,7 @@ func (c *Client) UserRead(ctx context.Context, params UserReadParams) (User, err
 	// Run command
 	cmd := params.pwshCommand()
 	if err := run(ctx, c, cmd, &u); err != nil {
-		return u, winerror.Errorf(cmd, "windows.local.accounts.UserRead: %s", err)
+		return u, winerror.Errorf(cmd, "windows.local.accounts.UserRead: %w", err)
 	}
 
 	return u, nil
@@ -99,7 +107,7 @@ func (c *Client) UserList(ctx context.Context) ([]User, error) {
 
 	// Run command
 	if err := run(ctx, c, cmd, &u); err != nil {
-		return u, winerror.Errorf(cmd, "windows.local.accounts.UserList: %s", err)
+		return u, winerror.Errorf(cmd, "windows.local.accounts.UserList: %w", err)
 	}
 
 	return u, nil
@@ -197,7 +205,7 @@ func (c *Client) UserCreate(ctx context.Context, params UserCreateParams) (User,
 		if redacted.Password != "" {
 			redacted.Password = redactedSecret
 		}
-		return u, winerror.Errorf(redacted.pwshCommand(), "windows.local.accounts.UserCreate: %s", redactSecret(err, params.Password))
+		return u, winerror.Errorf(redacted.pwshCommand(), "windows.local.accounts.UserCreate: %w", redactSecret(err, params.Password))
 	}
 
 	return u, nil
@@ -297,7 +305,7 @@ func (c *Client) UserUpdate(ctx context.Context, params UserUpdateParams) error 
 		if redacted.Password != "" {
 			redacted.Password = redactedSecret
 		}
-		return winerror.Errorf(redacted.pwshCommand(), "windows.local.accounts.UserUpdate: %s", redactSecret(err, params.Password))
+		return winerror.Errorf(redacted.pwshCommand(), "windows.local.accounts.UserUpdate: %w", redactSecret(err, params.Password))
 	}
 
 	return nil
@@ -341,7 +349,7 @@ func (c *Client) UserDelete(ctx context.Context, params UserDeleteParams) error 
 	// Run command
 	cmd := params.pwshCommand()
 	if err := run(ctx, c, cmd, &u); err != nil {
-		return winerror.Errorf(cmd, "windows.local.accounts.UserDelete: %s", err)
+		return winerror.Errorf(cmd, "windows.local.accounts.UserDelete: %w", err)
 	}
 
 	return nil

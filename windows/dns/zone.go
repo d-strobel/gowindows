@@ -71,7 +71,7 @@ func (c *Client) ZoneRead(ctx context.Context, params ZoneReadParams) (Zone, err
 	// Run command
 	cmd := params.pwshCommand()
 	if err := run(ctx, c, cmd, &z); err != nil {
-		return z, winerror.Errorf(cmd, "windows.dns.server.ZoneRead: %s", err)
+		return z, winerror.Errorf(cmd, "windows.dns.server.ZoneRead: %w", err)
 	}
 	return z, nil
 }
@@ -84,7 +84,7 @@ func (c *Client) ZoneList(ctx context.Context) ([]Zone, error) {
 	// Run command
 	cmd := "Get-DnsServerZone | ConvertTo-Json -Compress"
 	if err := run(ctx, c, cmd, &z); err != nil {
-		return z, winerror.Errorf(cmd, "windows.dns.server.ZoneList: %s", err)
+		return z, winerror.Errorf(cmd, "windows.dns.server.ZoneList: %w", err)
 	}
 	return z, nil
 }

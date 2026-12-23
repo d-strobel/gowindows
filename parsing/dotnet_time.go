@@ -26,7 +26,7 @@ func (t *DotnetTime) UnmarshalJSON(b []byte) error {
 	// Check for valid dotnet timestring
 	re, err := regexp.Compile(`^"\\/Date\(\d+\)\\/"$`)
 	if err != nil {
-		return fmt.Errorf("parsing.UnmarshalJSON(DotnetTime): %s", err)
+		return fmt.Errorf("parsing.UnmarshalJSON(DotnetTime): %w", err)
 	}
 
 	if !re.Match(b) {
@@ -36,14 +36,14 @@ func (t *DotnetTime) UnmarshalJSON(b []byte) error {
 	// Extract timestamp
 	re, err = regexp.Compile(`\d+`)
 	if err != nil {
-		return fmt.Errorf("parsing.UnmarshalJSON(DotnetTime): %s", err)
+		return fmt.Errorf("parsing.UnmarshalJSON(DotnetTime): %w", err)
 	}
 	timestamp := re.Find(b)
 
 	// Convert to seconds
 	i, err := strconv.Atoi(string(timestamp))
 	if err != nil {
-		return fmt.Errorf("parsing.UnmarshalJSON(DotnetTime): %s", err)
+		return fmt.Errorf("parsing.UnmarshalJSON(DotnetTime): %w", err)
 	}
 	seconds := int64(i / 1000)
 

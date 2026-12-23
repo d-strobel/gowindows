@@ -96,12 +96,12 @@ func (c *Client) RecordAAAARead(ctx context.Context, params RecordAAAAReadParams
 	// Run command
 	cmd := params.pwshCommand()
 	if err := run(ctx, c, cmd, &o); err != nil {
-		return r, winerror.Errorf(cmd, "windows.dns.RecordAAAARead: %s", err)
+		return r, winerror.Errorf(cmd, "windows.dns.RecordAAAARead: %w", err)
 	}
 
 	// Convert the output to a RecordAAAA object.
 	if err := r.convertOutput(o); err != nil {
-		return r, winerror.Errorf(cmd, "windows.dns.RecordAAAARead: failed to convert output to RecordAAAA object: %s", err)
+		return r, winerror.Errorf(cmd, "windows.dns.RecordAAAARead: failed to convert output to RecordAAAA object: %w", err)
 	}
 
 	return r, nil
@@ -180,12 +180,12 @@ func (c *Client) RecordAAAACreate(ctx context.Context, params RecordAAAACreatePa
 			return r, winerror.Errorf(cmd, "windows.dns.RecordAAAACreate: the specified record already exists")
 		}
 
-		return r, winerror.Errorf(cmd, "windows.dns.RecordAAAACreate: %s", err)
+		return r, winerror.Errorf(cmd, "windows.dns.RecordAAAACreate: %w", err)
 	}
 
 	// Convert the output to a RecordAAAA object.
 	if err := r.convertOutput(o); err != nil {
-		return r, winerror.Errorf(cmd, "windows.dns.RecordAAAACreate: failed to convert output to RecordAAAA object: %s", err)
+		return r, winerror.Errorf(cmd, "windows.dns.RecordAAAACreate: failed to convert output to RecordAAAA object: %w", err)
 	}
 
 	return r, nil
@@ -244,12 +244,12 @@ func (c *Client) RecordAAAAUpdate(ctx context.Context, params RecordAAAAUpdatePa
 	// Run command
 	cmd := params.pwshCommand()
 	if err := run(ctx, c, cmd, &o); err != nil {
-		return r, winerror.Errorf(cmd, "windows.dns.RecordAAAAUpdate: %s", err)
+		return r, winerror.Errorf(cmd, "windows.dns.RecordAAAAUpdate: %w", err)
 	}
 
 	// Convert the output to a RecordAAAA object.
 	if err := r.convertOutput(o); err != nil {
-		return r, winerror.Errorf(cmd, "windows.dns.RecordAAAAUpdate: failed to convert output to RecordAAAA object: %s", err)
+		return r, winerror.Errorf(cmd, "windows.dns.RecordAAAAUpdate: failed to convert output to RecordAAAA object: %w", err)
 	}
 
 	return r, nil
@@ -283,7 +283,7 @@ func (c *Client) RecordAAAADelete(ctx context.Context, params RecordAAAADeletePa
 	// Run command
 	cmd := params.pwshCommand()
 	if err := run(ctx, c, cmd, &o); err != nil {
-		return winerror.Errorf(cmd, "windows.dns.RecordAAAADelete: %s", err)
+		return winerror.Errorf(cmd, "windows.dns.RecordAAAADelete: %w", err)
 	}
 
 	return nil

@@ -43,13 +43,13 @@ func NewConnection(config *Config) (*Connection, error) {
 	// Check known host key callback
 	knownHostCallback, err := config.knownHostCallback()
 	if err != nil {
-		return nil, fmt.Errorf("ssh: known host callback failed with error: %s", err)
+		return nil, fmt.Errorf("ssh: known host callback failed with error: %w", err)
 	}
 
 	// Authentication method
 	authMethod, err := config.authenticationMethod()
 	if err != nil {
-		return nil, fmt.Errorf("ssh: authentication method failed with error: %s", err)
+		return nil, fmt.Errorf("ssh: authentication method failed with error: %w", err)
 	}
 
 	// Configuration
@@ -62,7 +62,7 @@ func NewConnection(config *Config) (*Connection, error) {
 	// Connect to the remote server and perform the SSH handshake
 	client, err := ssh.Dial("tcp", sshHost, sshConfig)
 	if err != nil {
-		return nil, fmt.Errorf("ssh: %s", err)
+		return nil, fmt.Errorf("ssh: %w", err)
 	}
 
 	return &Connection{Client: client}, nil
