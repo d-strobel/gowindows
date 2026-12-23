@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/d-strobel/gowindows/parsing"
+	"github.com/d-strobel/gowindows/internal/parsing"
 	"github.com/d-strobel/gowindows/winerror"
 )
 

@@ -12,7 +12,7 @@ import (
 	"errors"
 
 	"github.com/d-strobel/gowindows/connection"
-	"github.com/d-strobel/gowindows/parsing"
+	"github.com/d-strobel/gowindows/internal/parsing"
 	"github.com/masterzen/winrm"
 )
 

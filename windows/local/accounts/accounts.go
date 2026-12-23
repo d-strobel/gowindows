@@ -8,8 +8,8 @@ import (
 	"context"
 
 	"github.com/d-strobel/gowindows/connection"
+	"github.com/d-strobel/gowindows/internal/parsing"
 	"github.com/d-strobel/gowindows/internal/pwsh"
-	"github.com/d-strobel/gowindows/parsing"
 )
 
 // Client represents a client for handling local Windows functions.

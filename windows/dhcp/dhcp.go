@@ -10,8 +10,8 @@ import (
 	"net/netip"
 
 	"github.com/d-strobel/gowindows/connection"
+	"github.com/d-strobel/gowindows/internal/parsing"
 	"github.com/d-strobel/gowindows/internal/pwsh"
-	"github.com/d-strobel/gowindows/parsing"
 )
 
 // addressString is used to unmarshal the JSON output of an IP address object represented by a string.

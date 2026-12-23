@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/d-strobel/gowindows/connection"
-	"github.com/d-strobel/gowindows/parsing"
+	"github.com/d-strobel/gowindows/internal/parsing"
 	"golang.org/x/crypto/ssh"
 )
 

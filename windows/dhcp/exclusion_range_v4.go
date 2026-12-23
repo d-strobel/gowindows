@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/d-strobel/gowindows/parsing"
+	"github.com/d-strobel/gowindows/internal/parsing"
 	"net/netip"
 
 	"github.com/d-strobel/gowindows/winerror"
