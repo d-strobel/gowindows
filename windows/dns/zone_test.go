@@ -3,6 +3,7 @@ package dns
 import (
 	"context"
 	"errors"
+	"net/netip"
 
 	"github.com/d-strobel/gowindows/connection"
 
@@ -17,9 +18,9 @@ const (
 
 var (
 	expectedZone = Zone{
-		NotifyServers:                     "",
-		SecondaryServers:                  "",
-		AllowedDcForNsRecordsAutoCreation: "",
+		NotifyServers:                     nil,
+		SecondaryServers:                  nil,
+		AllowedDcForNsRecordsAutoCreation: nil,
 		DistinguishedName:                 "DC=test.local,cn=MicrosoftDNS,DC=DomainDnsZones,DC=test,DC=local",
 		IsAutoCreated:                     false,
 		IsDsIntegrated:                    true,
@@ -41,9 +42,9 @@ var (
 	}
 	expectedZoneList = []Zone{
 		{
-			NotifyServers:                     "",
-			SecondaryServers:                  "",
-			AllowedDcForNsRecordsAutoCreation: "",
+			NotifyServers:                     nil,
+			SecondaryServers:                  nil,
+			AllowedDcForNsRecordsAutoCreation: nil,
 			DistinguishedName:                 "DC=test.local,cn=MicrosoftDNS,DC=DomainDnsZones,DC=test,DC=local",
 			IsAutoCreated:                     false,
 			IsDsIntegrated:                    true,
@@ -64,9 +65,9 @@ var (
 			ZoneFile:                          "",
 		},
 		{
-			NotifyServers:                     "",
-			SecondaryServers:                  "",
-			AllowedDcForNsRecordsAutoCreation: "",
+			NotifyServers:                     nil,
+			SecondaryServers:                  nil,
+			AllowedDcForNsRecordsAutoCreation: nil,
 			DistinguishedName:                 "DC=test2.local,cn=MicrosoftDNS,DC=DomainDnsZones,DC=test2,DC=local",
 			IsAutoCreated:                     false,
 			IsDsIntegrated:                    true,
@@ -100,7 +101,7 @@ func (suite *DnsServerUnitTestSuite) TestZoneReadPwshCommand() {
 			{
 				"assert zone read by name",
 				ZoneReadParams{Name: "test.local"},
-				"Get-DnsServerZone -Name 'test.local' | ConvertTo-Json -Compress",
+				"Get-DnsServerZone -Name 'test.local' | " + zoneSelect + " | ConvertTo-Json -Compress",
 			},
 		}
 
@@ -122,11 +123,29 @@ func (suite *DnsServerUnitTestSuite) TestZoneRead() {
 			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
 		}
 		mockConn.EXPECT().
-			RunWithPowershell(ctx, "Get-DnsServerZone -Name 'test.local' | ConvertTo-Json -Compress").
+			RunWithPowershell(ctx, "Get-DnsServerZone -Name 'test.local' | "+zoneSelect+" | ConvertTo-Json -Compress").
 			Return(connection.CmdResult{StdOut: zone}, nil)
 		actualZone, err := c.ZoneRead(ctx, ZoneReadParams{Name: "test.local"})
 		suite.NoError(err)
 		suite.Equal(expectedZone, actualZone)
+	})
+
+	suite.Run("should parse the server lists", func() {
+		ctx := context.Background()
+		mockConn := mockConnection.NewMockConnection(suite.T())
+		c := &Client{Connection: mockConn}
+		cmd := ZoneReadParams{Name: "test.local"}.pwshCommand()
+		mockConn.EXPECT().
+			RunWithPowershell(ctx, cmd).
+			Return(connection.CmdResult{StdOut: `{"ZoneName":"test.local","NotifyServers":"192.0.2.2","SecondaryServers":"192.0.2.1,2001:db8::1","AllowedDcForNsRecordsAutoCreation":""}`}, nil)
+
+		z, err := c.ZoneRead(ctx, ZoneReadParams{Name: "test.local"})
+		suite.Require().NoError(err)
+		suite.Equal(Zone{
+			ZoneName:         "test.local",
+			NotifyServers:    []netip.Addr{netip.MustParseAddr("192.0.2.2")},
+			SecondaryServers: []netip.Addr{netip.MustParseAddr("192.0.2.1"), netip.MustParseAddr("2001:db8::1")},
+		}, z)
 	})
 
 	suite.Run("should return specific errors", func() {
@@ -170,7 +189,7 @@ func (suite *DnsServerUnitTestSuite) TestZoneRead() {
 			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
 		}
 		mockConn.EXPECT().
-			RunWithPowershell(ctx, "Get-DnsServerZone -Name 'test.local' | ConvertTo-Json -Compress").
+			RunWithPowershell(ctx, "Get-DnsServerZone -Name 'test.local' | "+zoneSelect+" | ConvertTo-Json -Compress").
 			Return(connection.CmdResult{}, errors.New("test-error"))
 		_, err := c.ZoneRead(ctx, ZoneReadParams{Name: "test.local"})
 		suite.EqualError(err, "windows.dns.server.ZoneRead: test-error")
@@ -187,7 +206,7 @@ func (suite *DnsServerUnitTestSuite) TestZoneList() {
 			Connection:      mockConn,
 			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
 		}
-		cmd := "ConvertTo-Json -InputObject @(Get-DnsServerZone) -Compress"
+		cmd := "ConvertTo-Json -InputObject @(Get-DnsServerZone | " + zoneSelect + ") -Compress"
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, cmd).
 			Return(connection.CmdResult{StdOut: zoneList}, nil)
@@ -204,7 +223,7 @@ func (suite *DnsServerUnitTestSuite) TestZoneList() {
 			Connection:      mockConn,
 			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
 		}
-		cmd := "ConvertTo-Json -InputObject @(Get-DnsServerZone) -Compress"
+		cmd := "ConvertTo-Json -InputObject @(Get-DnsServerZone | " + zoneSelect + ") -Compress"
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, cmd).
 			Return(connection.CmdResult{}, errors.New("test-error"))

@@ -2,6 +2,7 @@ package dns_test
 
 import (
 	"context"
+	"net/netip"
 
 	"github.com/d-strobel/gowindows/windows/dns"
 	"github.com/d-strobel/gowindows/winerror"
@@ -38,5 +39,43 @@ func (suite *DnsAccTestSuite) TestZone2List() {
 			names = append(names, z.ZoneName)
 		}
 		suite.Contains(names, testZone)
+	}
+}
+
+func (suite *DnsAccTestSuite) TestZone3Servers() {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	const name = "gowindows-servers.test"
+	conn := suite.clients[0].Connection
+	run := func(cmd string) {
+		r, err := conn.RunWithPowershell(ctx, "$ProgressPreference = 'SilentlyContinue'; "+cmd)
+		suite.Require().NoError(err)
+		suite.Require().Zero(r.ExitCode, r.StdErr)
+	}
+
+	run("Add-DnsServerPrimaryZone -Name " + name + " -ReplicationScope Domain")
+	defer run("Remove-DnsServerZone -Name " + name + " -Force")
+	run("Set-DnsServerPrimaryZone -Name " + name + " -SecureSecondaries TransferToSecureServers" +
+		" -SecondaryServers 192.0.2.1,2001:db8::1 -Notify NotifyServers -NotifyServers 192.0.2.2" +
+		" -AllowedDcForNsRecordsAutoCreation 192.0.2.3,192.0.2.4")
+
+	addrs := func(values ...string) (a []netip.Addr) {
+		for _, v := range values {
+			a = append(a, netip.MustParseAddr(v))
+		}
+		return a
+	}
+
+	for _, c := range suite.clients {
+		z, err := c.ZoneRead(ctx, dns.ZoneReadParams{Name: name})
+		suite.Require().NoError(err)
+		suite.ElementsMatch(addrs("192.0.2.1", "2001:db8::1"), z.SecondaryServers)
+		suite.Equal(addrs("192.0.2.2"), z.NotifyServers)
+		suite.ElementsMatch(addrs("192.0.2.3", "192.0.2.4"), z.AllowedDcForNsRecordsAutoCreation)
+
+		zones, err := c.ZoneList(ctx)
+		suite.Require().NoError(err)
+		suite.Contains(zones, z)
 	}
 }
