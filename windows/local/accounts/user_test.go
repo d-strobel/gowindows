@@ -7,6 +7,7 @@ import (
 
 	"github.com/d-strobel/gowindows/connection"
 	"github.com/d-strobel/gowindows/parsing"
+	"github.com/d-strobel/gowindows/winerror"
 
 	mockConnection "github.com/d-strobel/gowindows/connection/mocks"
 )
@@ -302,6 +303,24 @@ func (suite *LocalUnitTestSuite) TestUserCreate() {
 	})
 }
 
+func (suite *LocalUnitTestSuite) TestUserCreateRedactsPassword() {
+	suite.Run("should not leak the password in the error", func() {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		mockConn := mockConnection.NewMockConnection(suite.T())
+		c := &Client{
+			Connection:      mockConn,
+			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+		}
+		mockConn.EXPECT().
+			RunWithPowershell(ctx, "New-LocalUser -Name 'Tester' -AccountNeverExpires -Disabled -Password $(ConvertTo-SecureString -String 'S3cr''et' -AsPlainText -Force) -PasswordNeverExpires:$false -UserMayNotChangePassword | ConvertTo-Json -Compress").
+			Return(connection.CmdResult{StdErr: "+ ... -String 'S3cr''et' -AsPlainText ... failed"}, nil)
+		_, err := c.UserCreate(ctx, UserCreateParams{Name: "Tester", Password: "S3cr'et"})
+		suite.EqualError(err, "windows.local.accounts.UserCreate: + ... -String '***' -AsPlainText ... failed")
+		suite.Equal("New-LocalUser -Name 'Tester' -AccountNeverExpires -Disabled -Password $(ConvertTo-SecureString -String '***' -AsPlainText -Force) -PasswordNeverExpires:$false -UserMayNotChangePassword | ConvertTo-Json -Compress", winerror.UnwrapCommand(err))
+	})
+}
+
 // Test UserUpdate related methods.
 func (suite *LocalUnitTestSuite) TestUserUpdatePwshCommand() {
 	suite.Run("should run the correct command", func() {
@@ -376,6 +395,24 @@ func (suite *LocalUnitTestSuite) TestUserUpdate() {
 			err := c.UserUpdate(ctx, tc.inputParameters)
 			suite.EqualError(err, tc.expectedErr)
 		}
+	})
+}
+
+func (suite *LocalUnitTestSuite) TestUserUpdateRedactsPassword() {
+	suite.Run("should not leak the password in the error", func() {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		mockConn := mockConnection.NewMockConnection(suite.T())
+		c := &Client{
+			Connection:      mockConn,
+			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+		}
+		mockConn.EXPECT().
+			RunWithPowershell(ctx, "Set-LocalUser -Name 'Tester' -AccountNeverExpires -Description '' -FullName '' -Password $(ConvertTo-SecureString -String 'S3cret' -AsPlainText -Force) -PasswordNeverExpires:$false -UserMayChangePassword:$false ;Disable-LocalUser -Name 'Tester'").
+			Return(connection.CmdResult{StdErr: "-String 'S3cret' failed"}, nil)
+		err := c.UserUpdate(ctx, UserUpdateParams{Name: "Tester", Password: "S3cret"})
+		suite.EqualError(err, "windows.local.accounts.UserUpdate: -String '***' failed")
+		suite.NotContains(winerror.UnwrapCommand(err), "S3cret")
 	})
 }
 

@@ -7,8 +7,12 @@ import (
 
 // WinError represents a custom error type for Windows client errors.
 type WinError struct {
-	Err     error  // Error message
-	Command string // Executed command
+	Err error // Error message
+
+	// Command is the executed PowerShell command, intended for debugging only.
+	// Known secrets (e.g. passwords) are redacted, but it may still contain
+	// sensitive data, so be careful when logging it.
+	Command string
 }
 
 // Error implements the error interface.

@@ -11,6 +11,18 @@ import (
 	"github.com/d-strobel/gowindows/winerror"
 )
 
+// redactedSecret replaces secrets in commands and error messages.
+const redactedSecret = "***"
+
+// redactSecret returns the error message with every quoted occurrence of secret replaced.
+// PowerShell echoes the failing script line in its error output, which would leak the secret.
+func redactSecret(err error, secret string) string {
+	if secret == "" {
+		return err.Error()
+	}
+	return strings.ReplaceAll(err.Error(), parsing.QuotePwshString(secret), parsing.QuotePwshString(redactedSecret))
+}
+
 // User represents a Windows local user with its properties.
 type User struct {
 	AccountExpires         parsing.DotnetTime `json:"AccountExpires"`
@@ -180,9 +192,12 @@ func (c *Client) UserCreate(ctx context.Context, params UserCreateParams) (User,
 	}
 
 	// Run command
-	cmd := params.pwshCommand()
-	if err := run(ctx, c, cmd, &u); err != nil {
-		return u, winerror.Errorf(cmd, "windows.local.accounts.UserCreate: %s", err)
+	if err := run(ctx, c, params.pwshCommand(), &u); err != nil {
+		redacted := params
+		if redacted.Password != "" {
+			redacted.Password = redactedSecret
+		}
+		return u, winerror.Errorf(redacted.pwshCommand(), "windows.local.accounts.UserCreate: %s", redactSecret(err, params.Password))
 	}
 
 	return u, nil
@@ -277,9 +292,12 @@ func (c *Client) UserUpdate(ctx context.Context, params UserUpdateParams) error 
 	}
 
 	// Run command
-	cmd := params.pwshCommand()
-	if err := run(ctx, c, cmd, &u); err != nil {
-		return winerror.Errorf(cmd, "windows.local.accounts.UserUpdate: %s", err)
+	if err := run(ctx, c, params.pwshCommand(), &u); err != nil {
+		redacted := params
+		if redacted.Password != "" {
+			redacted.Password = redactedSecret
+		}
+		return winerror.Errorf(redacted.pwshCommand(), "windows.local.accounts.UserUpdate: %s", redactSecret(err, params.Password))
 	}
 
 	return nil
