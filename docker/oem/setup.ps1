@@ -1,5 +1,6 @@
 # Configures the test machine for the gowindows acceptance tests:
-# OpenSSH server with key auth, and WinRM over HTTP and HTTPS with basic auth.
+# OpenSSH server with key auth, and WinRM over HTTP and HTTPS with basic auth,
+# NTLM and (standalone only) client certificate auth.
 $ErrorActionPreference = 'Stop'
 
 # Allow remote admin access for local accounts other than the built-in Administrator (UAC token filtering).
@@ -33,5 +34,21 @@ New-NetFirewallRule -Name 'WinRM-HTTP-In-TCP-Any' -DisplayName 'WinRM HTTP' `
     -Direction Inbound -Protocol TCP -LocalPort 5985 -Action Allow | Out-Null
 New-NetFirewallRule -Name 'WinRM-HTTPS-In-TCP-Any' -DisplayName 'WinRM HTTPS' `
     -Direction Inbound -Protocol TCP -LocalPort 5986 -Action Allow | Out-Null
+
+# Client certificate auth for the local test user, the key is in connection/winrm/fixtures.
+# The certificate is missing on the domain controller: WinRM can only map local accounts.
+$clientCert = 'C:\OEM\winrm_client_cert.pem'
+if (Test-Path $clientCert) {
+    # The certificate is self-signed, so it is its own issuer.
+    $issuer = Import-Certificate -FilePath $clientCert -CertStoreLocation Cert:\LocalMachine\Root
+    Import-Certificate -FilePath $clientCert -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+    Set-Item -Path WSMan:\localhost\Service\Auth\Certificate -Value $true
+
+    # Username and password must match compose.yml.
+    $password = ConvertTo-SecureString -String 'vagrant' -AsPlainText -Force
+    $credential = New-Object System.Management.Automation.PSCredential('vagrant', $password)
+    New-Item -Path WSMan:\localhost\ClientCertificate -Subject 'vagrant@localhost' -URI * `
+        -Issuer $issuer.Thumbprint -Credential $credential -Force | Out-Null
+}
 
 Restart-Service WinRM

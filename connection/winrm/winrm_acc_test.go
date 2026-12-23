@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/d-strobel/gowindows/connection/winrm"
@@ -264,4 +265,29 @@ func (suite *WinRMAccTestSuite) TestRun() {
 		suite.Empty(result.StdOut)
 		suite.NotEmpty(result.StdErr)
 	})
+}
+
+// TestClientCertificate tests the client certificate authentication.
+// The test machine maps the certificate to the local test user (see docker/oem/setup.ps1).
+// There is no test against the AD host because WinRM can only map local accounts.
+func (suite *WinRMAccTestSuite) TestClientCertificate() {
+	cert, err := os.ReadFile("fixtures/client_cert.pem")
+	suite.Require().NoError(err)
+	key, err := os.ReadFile("fixtures/client_key.pem")
+	suite.Require().NoError(err)
+
+	conn, err := winrm.NewConnection(&winrm.Config{
+		Host:       suite.host,
+		Port:       suite.httpsPort,
+		UseTLS:     true,
+		Insecure:   true,
+		ClientCert: string(cert),
+		ClientKey:  string(key),
+	})
+	suite.Require().NoError(err)
+	defer func() { _ = conn.Close() }()
+
+	result, err := conn.Run(context.Background(), "whoami")
+	suite.Require().NoError(err)
+	suite.Contains(result.StdOut, strings.ToLower(suite.username))
 }
