@@ -1,7 +1,9 @@
 package ssh
 
 import (
-	"fmt"
+	"os"
+	"path/filepath"
+	"time"
 )
 
 func (suite *SSHUnitTestSuite) TestValidate() {
@@ -94,11 +96,11 @@ func (suite *SSHUnitTestSuite) TestDefaults() {
 			Password: "test",
 		}
 		expected := &Config{
-			Host:           "test",
-			Username:       "test",
-			Password:       "test",
-			Port:           22,
-			KnownHostsPath: fmt.Sprintf("%s/%s", suite.currentUserHomeDir, defaultKnownHostsPath),
+			Host:     "test",
+			Username: "test",
+			Password: "test",
+			Port:     22,
+			Timeout:  30 * time.Second,
 		}
 		err := input.defaults()
 		suite.NoError(err)
@@ -112,6 +114,7 @@ func (suite *SSHUnitTestSuite) TestDefaults() {
 			Password:       "test",
 			Port:           2222,
 			KnownHostsPath: "/home/test/.ssh/known_hosts",
+			Timeout:        5 * time.Second,
 		}
 		expected := &Config{
 			Host:           "test",
@@ -119,9 +122,44 @@ func (suite *SSHUnitTestSuite) TestDefaults() {
 			Password:       "test",
 			Port:           2222,
 			KnownHostsPath: "/home/test/.ssh/known_hosts",
+			Timeout:        5 * time.Second,
 		}
 		err := input.defaults()
 		suite.NoError(err)
 		suite.EqualValues(input, expected)
+	})
+}
+
+func (suite *SSHUnitTestSuite) TestKnownHostCallback() {
+	suite.Run("should not need a home dir if insecure", func() {
+		suite.T().Setenv("HOME", "")
+		cb, err := (&Config{Insecure: true}).knownHostCallback()
+		suite.NoError(err)
+		suite.NotNil(cb)
+	})
+
+	suite.Run("should not need a home dir if KnownHostsPath is set", func() {
+		path := filepath.Join(suite.T().TempDir(), "known_hosts")
+		suite.Require().NoError(os.WriteFile(path, nil, 0o600))
+		suite.T().Setenv("HOME", "")
+		cb, err := (&Config{KnownHostsPath: path}).knownHostCallback()
+		suite.NoError(err)
+		suite.NotNil(cb)
+	})
+
+	suite.Run("should default to ~/.ssh/known_hosts", func() {
+		home := suite.T().TempDir()
+		suite.Require().NoError(os.MkdirAll(filepath.Join(home, ".ssh"), 0o700))
+		suite.Require().NoError(os.WriteFile(filepath.Join(home, ".ssh", "known_hosts"), nil, 0o600))
+		suite.T().Setenv("HOME", home)
+		cb, err := (&Config{}).knownHostCallback()
+		suite.NoError(err)
+		suite.NotNil(cb)
+	})
+
+	suite.Run("should fail without a home dir", func() {
+		suite.T().Setenv("HOME", "")
+		_, err := (&Config{}).knownHostCallback()
+		suite.Error(err)
 	})
 }

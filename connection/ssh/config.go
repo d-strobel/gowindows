@@ -3,7 +3,8 @@ package ssh
 import (
 	"fmt"
 	"os"
-	"os/user"
+	"path/filepath"
+	"time"
 
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"
@@ -11,8 +12,8 @@ import (
 
 // Default values for SSH configuration.
 const (
-	defaultPort           int    = 22
-	defaultKnownHostsPath string = ".ssh/known_hosts"
+	defaultPort    int           = 22
+	defaultTimeout time.Duration = 30 * time.Second
 )
 
 // Config represents the configuration details for establishing an SSH connection.
@@ -23,8 +24,12 @@ type Config struct {
 	Password       string
 	PrivateKey     string
 	PrivateKeyPath string
+	// KnownHostsPath defaults to ~/.ssh/known_hosts. It is ignored if Insecure is set.
 	KnownHostsPath string
 	Insecure       bool
+	// Timeout is the maximum time for establishing the TCP connection and the SSH handshake.
+	// Defaults to 30s.
+	Timeout time.Duration
 }
 
 // validate validates the SSH configuration parameters.
@@ -42,14 +47,8 @@ func (config *Config) defaults() error {
 		config.Port = defaultPort
 	}
 
-	if config.KnownHostsPath == "" {
-		// Get the current user from the system
-		user, err := user.Current()
-		if err != nil {
-			return err
-		}
-
-		config.KnownHostsPath = fmt.Sprintf("%s/%s", user.HomeDir, defaultKnownHostsPath)
+	if config.Timeout == 0 {
+		config.Timeout = defaultTimeout
 	}
 
 	return nil
@@ -63,8 +62,18 @@ func (config *Config) knownHostCallback() (ssh.HostKeyCallback, error) {
 		return ssh.InsecureIgnoreHostKey(), nil
 	}
 
+	// Resolve the home dir only here, it may not exist in containers with arbitrary UIDs.
+	path := config.KnownHostsPath
+	if path == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return nil, err
+		}
+		path = filepath.Join(home, ".ssh", "known_hosts")
+	}
+
 	// Create the callback from the known hosts file
-	callback, err := knownhosts.New(config.KnownHostsPath)
+	callback, err := knownhosts.New(path)
 	if err != nil {
 		return nil, err
 	}

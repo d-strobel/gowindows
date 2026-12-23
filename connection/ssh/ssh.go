@@ -57,6 +57,7 @@ func NewConnection(config *Config) (*Connection, error) {
 		User:            config.Username,
 		Auth:            authMethod,
 		HostKeyCallback: knownHostCallback,
+		Timeout:         config.Timeout,
 	}
 
 	// Connect to the remote server and perform the SSH handshake
