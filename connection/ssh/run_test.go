@@ -138,3 +138,18 @@ func TestRun(t *testing.T) {
 		assert.ErrorIs(t, err, context.DeadlineExceeded)
 	})
 }
+
+func TestKeepAliveStopsOnClose(t *testing.T) {
+	defer goleak.VerifyNone(t)
+
+	c := newTestServer(t)
+	done := make(chan struct{})
+	go func() { keepAlive(c.Client, time.Hour); close(done) }()
+	require.NoError(t, c.Close())
+
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("keepAlive did not return")
+	}
+}

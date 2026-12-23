@@ -2,6 +2,7 @@ package ssh
 
 import (
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"time"
@@ -24,12 +25,23 @@ type Config struct {
 	Password       string
 	PrivateKey     string
 	PrivateKeyPath string
-	// KnownHostsPath defaults to ~/.ssh/known_hosts. It is ignored if Insecure is set.
+	// HostKey is the expected public host key in authorized_keys format,
+	// e.g. "ssh-ed25519 AAAAC3...". Takes precedence over HostKeyFingerprint and KnownHostsPath.
+	HostKey string
+	// HostKeyFingerprint is the expected SHA256 host key fingerprint as printed by
+	// ssh-keygen -l, e.g. "SHA256:uwhOzK...". Takes precedence over KnownHostsPath.
+	HostKeyFingerprint string
+	// KnownHostsPath defaults to ~/.ssh/known_hosts. It is ignored if Insecure, HostKey or
+	// HostKeyFingerprint is set.
 	KnownHostsPath string
 	Insecure       bool
 	// Timeout is the maximum time for establishing the TCP connection and the SSH handshake.
 	// Defaults to 30s.
 	Timeout time.Duration
+	// KeepAliveInterval sends a keepalive request at this interval. If a request fails,
+	// the connection is closed so that subsequent Run calls fail fast instead of hanging.
+	// Zero disables keepalive.
+	KeepAliveInterval time.Duration
 }
 
 // validate validates the SSH configuration parameters.
@@ -59,7 +71,27 @@ func (config *Config) knownHostCallback() (ssh.HostKeyCallback, error) {
 
 	// Ignore host key
 	if config.Insecure {
-		return ssh.InsecureIgnoreHostKey(), nil
+		return ssh.InsecureIgnoreHostKey(), nil //nolint:gosec // explicitly requested
+	}
+
+	// Pinned host key
+	if config.HostKey != "" {
+		key, _, _, _, err := ssh.ParseAuthorizedKey([]byte(config.HostKey))
+		if err != nil {
+			return nil, fmt.Errorf("parse HostKey: %w", err)
+		}
+		return ssh.FixedHostKey(key), nil
+	}
+
+	// Pinned host key fingerprint
+	if config.HostKeyFingerprint != "" {
+		want := config.HostKeyFingerprint
+		return func(_ string, _ net.Addr, key ssh.PublicKey) error {
+			if got := ssh.FingerprintSHA256(key); got != want {
+				return fmt.Errorf("ssh: host key fingerprint mismatch: got %s, want %s", got, want)
+			}
+			return nil
+		}, nil
 	}
 
 	// Resolve the home dir only here, it may not exist in containers with arbitrary UIDs.

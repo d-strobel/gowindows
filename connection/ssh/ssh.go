@@ -12,6 +12,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/d-strobel/gowindows/connection"
 	"github.com/d-strobel/gowindows/parsing"
@@ -20,6 +21,9 @@ import (
 
 // Connection represents an SSH connection.
 // It holds a client object for interacting with the remote system.
+//
+// A Connection does not reconnect. If the underlying connection breaks, every Run returns an
+// error; close it and create a new one with NewConnection.
 type Connection struct {
 	Client *ssh.Client
 }
@@ -73,7 +77,38 @@ func NewConnection(config *Config) (*Connection, error) {
 		return nil, fmt.Errorf("ssh: %w", err)
 	}
 
+	if config.KeepAliveInterval > 0 {
+		go keepAlive(client, config.KeepAliveInterval)
+	}
+
 	return &Connection{Client: client}, nil
+}
+
+// keepAlive sends keepalive requests until the client is closed.
+// A failed request closes the client, so callers notice the broken connection.
+// The connection is not re-established, create a new one with NewConnection instead.
+func keepAlive(client *ssh.Client, interval time.Duration) {
+	closed := make(chan struct{})
+	go func() {
+		_ = client.Wait()
+		close(closed)
+	}()
+
+	t := time.NewTicker(interval)
+	defer t.Stop()
+
+	for {
+		select {
+		case <-closed:
+			return
+		case <-t.C:
+			// A rejected request (false, nil) still proves the connection is alive.
+			if _, _, err := client.SendRequest("keepalive@openssh.com", true, nil); err != nil {
+				_ = client.Close()
+				return
+			}
+		}
+	}
 }
 
 // Close closes the SSH connection.

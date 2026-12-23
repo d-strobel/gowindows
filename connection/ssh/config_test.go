@@ -1,9 +1,13 @@
 package ssh
 
 import (
+	"crypto/ed25519"
+	"crypto/rand"
 	"os"
 	"path/filepath"
 	"time"
+
+	"golang.org/x/crypto/ssh"
 )
 
 func (suite *SSHUnitTestSuite) TestValidate() {
@@ -160,6 +164,43 @@ func (suite *SSHUnitTestSuite) TestKnownHostCallback() {
 	suite.Run("should fail without a home dir", func() {
 		suite.T().Setenv("HOME", "")
 		_, err := (&Config{}).knownHostCallback()
+		suite.Error(err)
+	})
+}
+
+func (suite *SSHUnitTestSuite) TestPinnedHostKeyCallback() {
+	_, priv, err := ed25519.GenerateKey(rand.Reader)
+	suite.Require().NoError(err)
+	signer, err := ssh.NewSignerFromKey(priv)
+	suite.Require().NoError(err)
+	key := signer.PublicKey()
+
+	_, otherPriv, err := ed25519.GenerateKey(rand.Reader)
+	suite.Require().NoError(err)
+	otherSigner, err := ssh.NewSignerFromKey(otherPriv)
+	suite.Require().NoError(err)
+	other := otherSigner.PublicKey()
+
+	tcs := []struct {
+		description string
+		config      *Config
+	}{
+		{"HostKey", &Config{HostKey: string(ssh.MarshalAuthorizedKey(key))}},
+		{"HostKeyFingerprint", &Config{HostKeyFingerprint: ssh.FingerprintSHA256(key)}},
+	}
+
+	for _, tc := range tcs {
+		suite.Run(tc.description, func() {
+			suite.T().Setenv("HOME", "")
+			cb, err := tc.config.knownHostCallback()
+			suite.Require().NoError(err)
+			suite.NoError(cb("host:22", nil, key))
+			suite.Error(cb("host:22", nil, other))
+		})
+	}
+
+	suite.Run("invalid HostKey", func() {
+		_, err := (&Config{HostKey: "garbage"}).knownHostCallback()
 		suite.Error(err)
 	})
 }
