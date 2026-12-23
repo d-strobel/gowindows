@@ -1,6 +1,8 @@
 package accounts_test
 
 import (
+	"context"
+	"fmt"
 	"os"
 	"strconv"
 	"testing"
@@ -83,4 +85,49 @@ func TestLocalAccTestSuite(t *testing.T) {
 		t.Skip()
 	}
 	suite.Run(t, &LocalAccTestSuite{})
+}
+
+// TestRunErrorHandling checks the error handling of run() against a real Windows host.
+func (suite *LocalAccTestSuite) TestRunErrorHandling() {
+	ctx := context.Background()
+
+	for i := range suite.clients {
+		c := &suite.clients[i]
+		name := fmt.Sprintf("%T", c.Connection)
+
+		suite.Run(name+": error record is returned as error", func() {
+			_, err := c.UserRead(ctx, accounts.UserReadParams{Name: "gowindows-does-not-exist"})
+			suite.Require().Error(err)
+			suite.Contains(err.Error(), "gowindows-does-not-exist")
+		})
+
+		suite.Run(name+": warning does not fail the command", func() {
+			var u accounts.User
+			cmd := "Write-Warning 'gowindows warning'; Get-LocalUser -Name Administrator | ConvertTo-Json -Compress"
+			err := accounts.RunUser(ctx, c, cmd, &u)
+			suite.Require().NoError(err)
+			suite.Equal("Administrator", u.Name)
+		})
+
+		suite.Run(name+": non-zero exit code without stderr fails", func() {
+			var u accounts.User
+			err := accounts.RunUser(ctx, c, "exit 3", &u)
+			suite.EqualError(err, "command failed with exit code 3")
+		})
+
+		suite.Run(name+": stops on first error", func() {
+			group := fmt.Sprintf("gowindows-stop-test-%d", i)
+			// Make sure the group doesn't exist before and is removed afterwards.
+			_ = c.GroupDelete(ctx, accounts.GroupDeleteParams{Name: group})
+			defer func() { _ = c.GroupDelete(ctx, accounts.GroupDeleteParams{Name: group}) }()
+
+			var u accounts.User
+			cmd := "Get-LocalUser -Name gowindows-does-not-exist; New-LocalGroup -Name '" + group + "' | Out-Null"
+			err := accounts.RunUser(ctx, c, cmd, &u)
+			suite.Require().Error(err)
+
+			_, err = c.GroupRead(ctx, accounts.GroupReadParams{Name: group})
+			suite.Error(err, "second command must not run")
+		})
+	}
 }
