@@ -16,15 +16,9 @@ const (
 
 var (
 	expectedExclusionRangeV4 = ExclusionRangeV4{
-		ScopeId: addressString{
-			Address: netip.MustParseAddr("192.168.10.0"),
-		},
-		StartRange: addressString{
-			Address: netip.MustParseAddr("192.168.10.5"),
-		},
-		EndRange: addressString{
-			netip.MustParseAddr("192.168.10.10"),
-		},
+		ScopeId:    netip.MustParseAddr("192.168.10.0"),
+		StartRange: netip.MustParseAddr("192.168.10.5"),
+		EndRange:   netip.MustParseAddr("192.168.10.10"),
 	}
 )
 

@@ -22,7 +22,7 @@ func (suite *LocalAccTestSuite) TestUser1Read() {
 		suite.True(u.PasswordRequired)
 		suite.False(u.PasswordLastSet.IsZero())
 		// The built-in Administrator always has the well-known RID 500.
-		suite.Regexp(`^S-1-5-21-[\d-]+-500$`, u.SID.Value)
+		suite.Regexp(`^S-1-5-21-[\d-]+-500$`, u.SID)
 	}
 }
 
@@ -41,12 +41,12 @@ func (suite *LocalAccTestSuite) TestUser2List() {
 
 		admin, ok := byName["Administrator"]
 		suite.Require().True(ok, "Administrator not in list")
-		suite.Regexp(`^S-1-5-21-[\d-]+-500$`, admin.SID.Value)
+		suite.Regexp(`^S-1-5-21-[\d-]+-500$`, admin.SID)
 
 		guest, ok := byName["Guest"]
 		suite.Require().True(ok, "Guest not in list")
 		suite.False(guest.Enabled)
-		suite.Regexp(`^S-1-5-21-[\d-]+-501$`, guest.SID.Value)
+		suite.Regexp(`^S-1-5-21-[\d-]+-501$`, guest.SID)
 
 		_, ok = byName[suite.username]
 		suite.True(ok, "test user %q not in list", suite.username)
@@ -81,7 +81,7 @@ func (suite *LocalAccTestSuite) TestUser3Create() {
 		suite.Equal(params.Description, u.Description)
 		suite.Equal(params.FullName, u.FullName)
 		suite.True(u.PasswordExpires.IsZero())
-		suite.Equal(accountExpires, u.AccountExpires.Time)
+		suite.Equal(accountExpires, u.AccountExpires)
 		suite.False(u.UserMayChangePassword)
 		suite.True(u.Enabled)
 	}
@@ -109,7 +109,7 @@ func (suite *LocalAccTestSuite) TestUser4Update() {
 		suite.Require().NoError(err)
 		suite.Equal(params.Description, u.Description)
 		suite.Equal(params.FullName, u.FullName)
-		suite.Equal(accountExpires, u.AccountExpires.Time)
+		suite.Equal(accountExpires, u.AccountExpires)
 		suite.False(u.Enabled)
 	}
 }

@@ -8,7 +8,6 @@ import (
 
 	"github.com/d-strobel/gowindows/connection"
 	mockConnection "github.com/d-strobel/gowindows/connection/mocks"
-	"github.com/d-strobel/gowindows/parsing"
 )
 
 // Fixtures
@@ -19,48 +18,31 @@ const (
 
 var (
 	expectedFailoverV4 = FailoverV4{
-		ScopeId: scopeIdVal{
-			Value: []addressBytes{
-				{
-					Address: parsing.CimIpAddress{Addr: netip.MustParseAddr("192.168.10.0")},
-				},
-				{
-					Address: parsing.CimIpAddress{Addr: netip.MustParseAddr("192.168.20.0")},
-				},
-			},
-		},
-		Name: "dhcp-master<-->dhcp-node",
-		PrimaryServerIp: addressString{
-			netip.MustParseAddr("192.168.5.1"),
-		},
-		PrimaryServerName: "DHCP-M-P-01",
-		SecondaryServerIp: addressString{
-			netip.MustParseAddr("192.168.5.2"),
-		},
+		ScopeId:             []netip.Addr{netip.MustParseAddr("192.168.10.0"), netip.MustParseAddr("192.168.20.0")},
+		Name:                "dhcp-master<-->dhcp-node",
+		PrimaryServerIp:     netip.MustParseAddr("192.168.5.1"),
+		PrimaryServerName:   "DHCP-M-P-01",
+		SecondaryServerIp:   netip.MustParseAddr("192.168.5.2"),
 		SecondaryServerName: "DHCP-N-P-01.test.local",
 		AutoStateTransition: false,
 		EnableAuth:          true,
 		LoadBalancePercent:  50,
-		MaxClientLeadTime: parsing.CimTimeDuration{
-			Duration: time.Hour,
-		},
-		Mode:           "LoadBalance",
-		ReservePercent: 0,
-		ServerRole:     "",
-		ServerType:     "PrimaryServer",
-		State:          "Normal",
-		StateSwitchInterval: parsing.CimTimeDuration{
-			Duration: 0,
-		},
+		MaxClientLeadTime:   time.Hour,
+		Mode:                "LoadBalance",
+		ReservePercent:      0,
+		ServerRole:          "",
+		ServerType:          "PrimaryServer",
+		State:               "Normal",
+		StateSwitchInterval: 0,
 	}
 )
 
 // Test the unmarshalJSON functionality.
 func (suite *DhcpServerUnitTestSuite) TestFailoverV4UnmarshalJSON() {
-	var f FailoverV4
-	err := json.Unmarshal([]byte(failoverV4Json), &f)
+	var o failoverV4Object
+	err := json.Unmarshal([]byte(failoverV4Json), &o)
 	suite.NoError(err)
-	suite.Equal(expectedFailoverV4, f)
+	suite.Equal(expectedFailoverV4, o.convert())
 }
 
 func (suite *DhcpServerUnitTestSuite) TestFailoverV4ReadPwshCommand() {
@@ -242,4 +224,19 @@ func (suite *DhcpServerUnitTestSuite) TestFailoverV4Create() {
 			suite.EqualError(err, tc.expectedErr)
 		}
 	})
+}
+
+// The shape of the address list depends on the number of addresses.
+func (suite *DhcpServerUnitTestSuite) TestIpv4ListUnmarshalJSON() {
+	one := ipv4List{netip.MustParseAddr("192.168.10.0")}
+	for input, expected := range map[string]ipv4List{
+		`null`:                 nil,
+		`{"Address":698560}`:   one,
+		`[{"Address":698560}]`: one,
+		`{"value":[{"Address":698560}],"Count":1}`: one,
+	} {
+		var l ipv4List
+		suite.NoError(json.Unmarshal([]byte(input), &l), input)
+		suite.Equal(expected, l, input)
+	}
 }

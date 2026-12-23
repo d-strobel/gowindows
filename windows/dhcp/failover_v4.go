@@ -14,22 +14,43 @@ import (
 
 // FailoverV4 represents an IPv4 failover object.
 type FailoverV4 struct {
-	Name                string                  `json:"Name"`
-	ScopeId             scopeIdVal              `json:"ScopeId"`
+	Name                string        `json:"Name"`
+	ScopeId             []netip.Addr  `json:"ScopeId"`
+	PrimaryServerIp     netip.Addr    `json:"PrimaryServerIP"`
+	PrimaryServerName   string        `json:"PrimaryServerName"`
+	SecondaryServerIp   netip.Addr    `json:"SecondaryServerIP"`
+	SecondaryServerName string        `json:"SecondaryServerName"`
+	AutoStateTransition bool          `json:"AutoStateTransition"`
+	EnableAuth          bool          `json:"EnableAuth"`
+	LoadBalancePercent  uint32        `json:"LoadBalancePercent"`
+	MaxClientLeadTime   time.Duration `json:"MaxClientLeadTime"`
+	Mode                string        `json:"Mode"`
+	ReservePercent      uint32        `json:"ReservePercent"`
+	ServerRole          string        `json:"ServerRole"`
+	ServerType          string        `json:"ServerType"`
+	State               string        `json:"State"`
+	StateSwitchInterval time.Duration `json:"StateSwitchInterval"`
+}
+
+// failoverV4Object contains the unmarshaled json of the powershell FailoverV4 object.
+type failoverV4Object struct {
+	FailoverV4
+	ScopeId             ipv4List                `json:"ScopeId"`
 	PrimaryServerIp     addressString           `json:"PrimaryServerIP"`
-	PrimaryServerName   string                  `json:"PrimaryServerName"`
 	SecondaryServerIp   addressString           `json:"SecondaryServerIP"`
-	SecondaryServerName string                  `json:"SecondaryServerName"`
-	AutoStateTransition bool                    `json:"AutoStateTransition"`
-	EnableAuth          bool                    `json:"EnableAuth"`
-	LoadBalancePercent  uint32                  `json:"LoadBalancePercent"`
 	MaxClientLeadTime   parsing.CimTimeDuration `json:"MaxClientLeadTime"`
-	Mode                string                  `json:"Mode"`
-	ReservePercent      uint32                  `json:"ReservePercent"`
-	ServerRole          string                  `json:"ServerRole"`
-	ServerType          string                  `json:"ServerType"`
-	State               string                  `json:"State"`
 	StateSwitchInterval parsing.CimTimeDuration `json:"StateSwitchInterval"`
+}
+
+// convert returns the FailoverV4 object.
+func (o failoverV4Object) convert() FailoverV4 {
+	v := o.FailoverV4
+	v.ScopeId = o.ScopeId
+	v.PrimaryServerIp = o.PrimaryServerIp.Address
+	v.SecondaryServerIp = o.SecondaryServerIp.Address
+	v.MaxClientLeadTime = o.MaxClientLeadTime.Duration
+	v.StateSwitchInterval = o.StateSwitchInterval.Duration
+	return v
 }
 
 // FailoverV4ReadParams represents the parameters for the FailoverV4Read function.
@@ -49,6 +70,7 @@ func (params FailoverV4ReadParams) pwshCommand() string {
 // FailoverV4Read returns a FailoverV4 object.
 func (c *Client) FailoverV4Read(ctx context.Context, params FailoverV4ReadParams) (FailoverV4, error) {
 	var f FailoverV4
+	var o failoverV4Object
 
 	// Assert needed parameters.
 	if params.Name == "" {
@@ -57,9 +79,11 @@ func (c *Client) FailoverV4Read(ctx context.Context, params FailoverV4ReadParams
 
 	// Run command
 	cmd := params.pwshCommand()
-	if err := run(ctx, c, cmd, &f); err != nil {
+	if err := run(ctx, c, cmd, &o); err != nil {
 		return f, winerror.Errorf(cmd, "windows.dhcp.FailoverV4Read: %w", err)
 	}
+
+	f = o.convert()
 
 	return f, nil
 }
@@ -175,6 +199,7 @@ func (params FailoverV4CreateParams) pwshCommand() string {
 // FailoverV4Create creates a new IPv4 failover and returns a FailoverV4 object.
 func (c *Client) FailoverV4Create(ctx context.Context, params FailoverV4CreateParams) (FailoverV4, error) {
 	var f FailoverV4
+	var o failoverV4Object
 
 	// Assert needed parameters.
 	if params.Name == "" || len(params.ScopeIds) == 0 || (params.PartnerServerName == "" && !params.PartnerServerIp.Is4()) {
@@ -185,9 +210,11 @@ func (c *Client) FailoverV4Create(ctx context.Context, params FailoverV4CreatePa
 
 	// Run command
 	cmd := params.pwshCommand()
-	if err := run(ctx, c, cmd, &f); err != nil {
+	if err := run(ctx, c, cmd, &o); err != nil {
 		return f, winerror.Errorf(cmd, "windows.dhcp.FailoverV4Create: %w", err)
 	}
+
+	f = o.convert()
 
 	return f, nil
 }

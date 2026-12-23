@@ -43,10 +43,10 @@ func (suite *DhcpServerUnitTestSuite) TestDhcpRun() {
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, cmd).
 			Return(connection.CmdResult{StdOut: scopeV4Json}, nil)
-		var s ScopeV4
-		err := run(ctx, c, cmd, &s)
+		var o scopeV4Object
+		err := run(ctx, c, cmd, &o)
 		suite.NoError(err)
-		suite.Equal(expectedScopeV4, s)
+		suite.Equal(expectedScopeV4, o.convert())
 	})
 
 	suite.Run("should ignore stderr without error records", func() {
@@ -61,7 +61,7 @@ func (suite *DhcpServerUnitTestSuite) TestDhcpRun() {
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, cmd).
 			Return(connection.CmdResult{StdErr: "#< CLIXML warning only"}, nil)
-		var v ScopeV4
+		var v scopeV4Object
 		err := run(ctx, c, cmd, &v)
 		suite.NoError(err)
 	})
@@ -78,7 +78,7 @@ func (suite *DhcpServerUnitTestSuite) TestDhcpRun() {
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, cmd).
 			Return(connection.CmdResult{ExitCode: 1}, nil)
-		var v ScopeV4
+		var v scopeV4Object
 		err := run(ctx, c, cmd, &v)
 		suite.EqualError(err, "command failed with exit code 1")
 	})

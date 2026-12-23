@@ -6,8 +6,6 @@ import (
 	mockConnection "github.com/d-strobel/gowindows/connection/mocks"
 	"net/netip"
 	"time"
-
-	"github.com/d-strobel/gowindows/parsing"
 )
 
 // Fixtures
@@ -17,29 +15,19 @@ const (
 
 var (
 	expectedScopeV4 = ScopeV4{
-		Name:        "test",
-		Description: "Test description",
-		ScopeId: addressString{
-			Address: netip.MustParseAddr("192.168.10.0"),
-		},
-		StartRange: addressString{
-			Address: netip.MustParseAddr("192.168.10.5"),
-		},
-		EndRange: addressString{
-			netip.MustParseAddr("192.168.10.10"),
-		},
-		SubnetMask: addressString{
-			netip.MustParseAddr("255.255.255.0"),
-		},
+		Name:             "test",
+		Description:      "Test description",
+		ScopeId:          netip.MustParseAddr("192.168.10.0"),
+		StartRange:       netip.MustParseAddr("192.168.10.5"),
+		EndRange:         netip.MustParseAddr("192.168.10.10"),
+		SubnetMask:       netip.MustParseAddr("255.255.255.0"),
 		State:            "Active",
 		MaxBootpClients:  4294967295,
 		ActivatePolicies: true,
 		NapEnable:        false,
 		NapProfile:       "",
 		Delay:            0,
-		LeaseDuration: parsing.CimTimeDuration{
-			Duration: time.Hour * 24 * 8,
-		},
+		LeaseDuration:    time.Hour * 24 * 8,
 	}
 )
 

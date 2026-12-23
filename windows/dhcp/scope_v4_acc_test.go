@@ -31,11 +31,11 @@ func (suite *DhcpAccTestSuite) TestScopeV41Create() {
 			LeaseDuration: 26*time.Hour + 30*time.Minute,
 		})
 		suite.Require().NoError(err)
-		suite.Equal(scopeTestNet(i, 0), s.ScopeId.Address)
-		suite.Equal(scopeTestNet(i, 10), s.StartRange.Address)
-		suite.Equal(scopeTestNet(i, 100), s.EndRange.Address)
+		suite.Equal(scopeTestNet(i, 0), s.ScopeId)
+		suite.Equal(scopeTestNet(i, 10), s.StartRange)
+		suite.Equal(scopeTestNet(i, 100), s.EndRange)
 		suite.Equal("Inactive", s.State)
-		suite.Equal(26*time.Hour+30*time.Minute, s.LeaseDuration.Duration)
+		suite.Equal(26*time.Hour+30*time.Minute, s.LeaseDuration)
 	}
 }
 
@@ -48,7 +48,7 @@ func (suite *DhcpAccTestSuite) TestScopeV42Read() {
 		suite.Require().NoError(err)
 		suite.Equal(fmt.Sprintf("gowindows-scope-%d", i), s.Name)
 		suite.Equal("gowindows acceptance test", s.Description)
-		suite.Equal("255.255.255.0", s.SubnetMask.Address.String())
+		suite.Equal("255.255.255.0", s.SubnetMask.String())
 	}
 }
 

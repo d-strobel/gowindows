@@ -36,9 +36,9 @@ func (suite *DhcpAccTestSuite) TestExclusionRangeV41Create() {
 			EndRange:   exclusionTestNet(i, 30),
 		})
 		suite.Require().NoError(err)
-		suite.Equal(exclusionTestNet(i, 0), e.ScopeId.Address)
-		suite.Equal(exclusionTestNet(i, 20), e.StartRange.Address)
-		suite.Equal(exclusionTestNet(i, 30), e.EndRange.Address)
+		suite.Equal(exclusionTestNet(i, 0), e.ScopeId)
+		suite.Equal(exclusionTestNet(i, 20), e.StartRange)
+		suite.Equal(exclusionTestNet(i, 30), e.EndRange)
 	}
 }
 
@@ -53,8 +53,8 @@ func (suite *DhcpAccTestSuite) TestExclusionRangeV42Read() {
 			EndRange:   exclusionTestNet(i, 30),
 		})
 		suite.Require().NoError(err)
-		suite.Equal(exclusionTestNet(i, 20), e.StartRange.Address)
-		suite.Equal(exclusionTestNet(i, 30), e.EndRange.Address)
+		suite.Equal(exclusionTestNet(i, 20), e.StartRange)
+		suite.Equal(exclusionTestNet(i, 30), e.EndRange)
 	}
 }
 

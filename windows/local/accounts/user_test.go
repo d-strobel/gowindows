@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/d-strobel/gowindows/connection"
-	"github.com/d-strobel/gowindows/parsing"
 	"github.com/d-strobel/gowindows/winerror"
 
 	mockConnection "github.com/d-strobel/gowindows/connection/mocks"
@@ -21,70 +20,62 @@ const (
 
 var (
 	expectedAdminUser = User{
-		AccountExpires:         parsing.DotnetTime{},
+		AccountExpires:         time.Time{},
 		Description:            "Built-in account for administering the computer/domain",
 		Enabled:                true,
 		FullName:               "",
-		PasswordChangeableDate: parsing.DotnetTime{Time: time.Date(2023, time.November, 30, 21, 25, 5, 0, time.UTC)},
-		PasswordExpires:        parsing.DotnetTime{},
+		PasswordChangeableDate: time.Date(2023, time.November, 30, 21, 25, 5, 0, time.UTC),
+		PasswordExpires:        time.Time{},
 		UserMayChangePassword:  true,
 		PasswordRequired:       true,
-		PasswordLastSet:        parsing.DotnetTime{Time: time.Date(2023, time.November, 30, 21, 25, 5, 0, time.UTC)},
-		LastLogon:              parsing.DotnetTime{},
+		PasswordLastSet:        time.Date(2023, time.November, 30, 21, 25, 5, 0, time.UTC),
+		LastLogon:              time.Time{},
 		Name:                   "Administrator",
-		SID: SID{
-			Value: "S-1-5-21-153895498-367353507-3704405138-500",
-		},
+		SID:                    "S-1-5-21-153895498-367353507-3704405138-500",
 	}
 	expectedUserList = []User{
 		{
-			AccountExpires:         parsing.DotnetTime{},
+			AccountExpires:         time.Time{},
 			Description:            "Built-in account for administering the computer/domain",
 			Enabled:                true,
 			FullName:               "",
-			PasswordChangeableDate: parsing.DotnetTime{Time: time.Date(2023, time.November, 30, 21, 25, 5, 0, time.UTC)},
-			PasswordExpires:        parsing.DotnetTime{},
+			PasswordChangeableDate: time.Date(2023, time.November, 30, 21, 25, 5, 0, time.UTC),
+			PasswordExpires:        time.Time{},
 			UserMayChangePassword:  true,
 			PasswordRequired:       true,
-			PasswordLastSet:        parsing.DotnetTime{Time: time.Date(2023, time.November, 30, 21, 25, 5, 0, time.UTC)},
-			LastLogon:              parsing.DotnetTime{},
+			PasswordLastSet:        time.Date(2023, time.November, 30, 21, 25, 5, 0, time.UTC),
+			LastLogon:              time.Time{},
 			Name:                   "Administrator",
-			SID: SID{
-				Value: "S-1-5-21-153895498-367353507-3704405138-500",
-			},
+			SID:                    "S-1-5-21-153895498-367353507-3704405138-500",
 		},
 		{
-			AccountExpires:         parsing.DotnetTime{},
+			AccountExpires:         time.Time{},
 			Description:            "Built-in account for guest access to the computer/domain",
 			Enabled:                false,
 			FullName:               "",
-			PasswordChangeableDate: parsing.DotnetTime{},
-			PasswordExpires:        parsing.DotnetTime{},
+			PasswordChangeableDate: time.Time{},
+			PasswordExpires:        time.Time{},
 			UserMayChangePassword:  false,
 			PasswordRequired:       false,
-			PasswordLastSet:        parsing.DotnetTime{},
-			LastLogon:              parsing.DotnetTime{},
+			PasswordLastSet:        time.Time{},
+			LastLogon:              time.Time{},
 			Name:                   "Guest",
-			SID: SID{
-				Value: "S-1-5-21-153895498-367353507-3704405138-501",
-			},
+			SID:                    "S-1-5-21-153895498-367353507-3704405138-501",
 		},
 	}
 	expectedTestUser = User{
-		AccountExpires:         parsing.DotnetTime{Time: time.Date(2025, time.November, 10, 16, 0, 0, 0, time.UTC)},
+		AccountExpires:         time.Date(2025, time.November, 10, 16, 0, 0, 0, time.UTC),
 		Description:            "This is a test user",
 		Enabled:                true,
 		FullName:               "Full-Test-User",
-		PasswordChangeableDate: parsing.DotnetTime{},
-		PasswordExpires:        parsing.DotnetTime{},
+		PasswordChangeableDate: time.Time{},
+		PasswordExpires:        time.Time{},
 		UserMayChangePassword:  true,
 		PasswordRequired:       false,
-		PasswordLastSet:        parsing.DotnetTime{},
-		LastLogon:              parsing.DotnetTime{},
+		PasswordLastSet:        time.Time{},
+		LastLogon:              time.Time{},
 		Name:                   "Test-User",
-		SID: SID{
-			Value: "S-1-5-21-153895498-367353507-3704405138-1016",
-		},
+		SID:                    "S-1-5-21-153895498-367353507-3704405138-1016",
 	}
 )
 

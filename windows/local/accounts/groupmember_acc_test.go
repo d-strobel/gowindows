@@ -28,7 +28,7 @@ func (suite *LocalAccTestSuite) TestGroupMember1Read() {
 		suite.Require().NoError(err)
 		// Name is "<COMPUTERNAME>\Administrator", the computer name depends on the test machine.
 		suite.Regexp(`^[^\\]+\\Administrator$`, m.Name)
-		suite.Regexp(`^S-1-5-21-[\d-]+-500$`, m.SID.Value)
+		suite.Regexp(`^S-1-5-21-[\d-]+-500$`, m.SID)
 		suite.Equal("User", m.ObjectClass)
 	}
 }

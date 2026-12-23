@@ -142,8 +142,9 @@ func (c *Client) ZoneList(ctx context.Context) ([]Zone, error) {
 	if err := run(ctx, c, cmd, &o); err != nil {
 		return z, winerror.Errorf(cmd, "windows.dns.server.ZoneList: %w", err)
 	}
-	for _, v := range o {
-		z = append(z, v.convert())
+	z = make([]Zone, len(o))
+	for i := range o {
+		z[i] = o[i].convert()
 	}
 	return z, nil
 }

@@ -17,25 +17,19 @@ const (
 
 var (
 	expectedGroupMemberRead = GroupMember{
-		Name: "WIN2022SC\\Administrator",
-		SID: SID{
-			Value: "S-1-5-21-153895498-367353507-3704405138-500",
-		},
+		Name:        "WIN2022SC\\Administrator",
+		SID:         "S-1-5-21-153895498-367353507-3704405138-500",
 		ObjectClass: "User",
 	}
 	expectedGroupMemberList = []GroupMember{
 		{
-			Name: "WIN2022SC\\Administrator",
-			SID: SID{
-				Value: "S-1-5-21-153895498-367353507-3704405138-500",
-			},
+			Name:        "WIN2022SC\\Administrator",
+			SID:         "S-1-5-21-153895498-367353507-3704405138-500",
 			ObjectClass: "User",
 		},
 		{
-			Name: "WIN2022SC\\vagrant",
-			SID: SID{
-				Value: "S-1-5-21-153895498-367353507-3704405138-1000",
-			},
+			Name:        "WIN2022SC\\vagrant",
+			SID:         "S-1-5-21-153895498-367353507-3704405138-1000",
 			ObjectClass: "User",
 		},
 	}

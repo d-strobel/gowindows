@@ -35,18 +35,41 @@ func redactSecret(err error, secret string) error {
 
 // User represents a Windows local user with its properties.
 type User struct {
+	AccountExpires         time.Time `json:"AccountExpires"`
+	Description            string    `json:"Description"`
+	Enabled                bool      `json:"Enabled"`
+	FullName               string    `json:"FullName"`
+	PasswordChangeableDate time.Time `json:"PasswordChangeableDate"`
+	PasswordExpires        time.Time `json:"PasswordExpires"`
+	UserMayChangePassword  bool      `json:"UserMayChangePassword"`
+	PasswordRequired       bool      `json:"PasswordRequired"`
+	PasswordLastSet        time.Time `json:"PasswordLastSet"`
+	LastLogon              time.Time `json:"LastLogon"`
+	Name                   string    `json:"Name"`
+	SID                    string    `json:"SID"`
+}
+
+// userObject contains the unmarshaled json of the powershell user object.
+type userObject struct {
+	User
 	AccountExpires         parsing.DotnetTime `json:"AccountExpires"`
-	Description            string             `json:"Description"`
-	Enabled                bool               `json:"Enabled"`
-	FullName               string             `json:"FullName"`
 	PasswordChangeableDate parsing.DotnetTime `json:"PasswordChangeableDate"`
 	PasswordExpires        parsing.DotnetTime `json:"PasswordExpires"`
-	UserMayChangePassword  bool               `json:"UserMayChangePassword"`
-	PasswordRequired       bool               `json:"PasswordRequired"`
 	PasswordLastSet        parsing.DotnetTime `json:"PasswordLastSet"`
 	LastLogon              parsing.DotnetTime `json:"LastLogon"`
-	Name                   string             `json:"Name"`
-	SID                    SID                `json:"SID"`
+	SID                    sidObject          `json:"SID"`
+}
+
+// convert returns the User object.
+func (o userObject) convert() User {
+	u := o.User
+	u.AccountExpires = o.AccountExpires.Time
+	u.PasswordChangeableDate = o.PasswordChangeableDate.Time
+	u.PasswordExpires = o.PasswordExpires.Time
+	u.PasswordLastSet = o.PasswordLastSet.Time
+	u.LastLogon = o.LastLogon.Time
+	u.SID = o.SID.Value
+	return u
 }
 
 // UserReadParams represents parameters for the UserRead function.
@@ -79,6 +102,7 @@ func (params UserReadParams) pwshCommand() string {
 // It returns a *winerror.WinError if the windows client returns an error.
 func (c *Client) UserRead(ctx context.Context, params UserReadParams) (User, error) {
 	var u User
+	var o userObject
 
 	// Assert needed parameters
 	if params.Name == "" && params.SID == "" {
@@ -92,9 +116,11 @@ func (c *Client) UserRead(ctx context.Context, params UserReadParams) (User, err
 
 	// Run command
 	cmd := params.pwshCommand()
-	if err := run(ctx, c, cmd, &u); err != nil {
+	if err := run(ctx, c, cmd, &o); err != nil {
 		return u, winerror.Errorf(cmd, "windows.local.accounts.UserRead: %w", err)
 	}
+
+	u = o.convert()
 
 	return u, nil
 }
@@ -103,13 +129,19 @@ func (c *Client) UserRead(ctx context.Context, params UserReadParams) (User, err
 // It returns a *winerror.WinError if the windows client returns an error.
 func (c *Client) UserList(ctx context.Context) ([]User, error) {
 	var u []User
+	var o []userObject
 
 	// Command
 	cmd := "ConvertTo-Json -InputObject @(Get-LocalUser) -Compress"
 
 	// Run command
-	if err := run(ctx, c, cmd, &u); err != nil {
+	if err := run(ctx, c, cmd, &o); err != nil {
 		return u, winerror.Errorf(cmd, "windows.local.accounts.UserList: %w", err)
+	}
+
+	u = make([]User, len(o))
+	for i := range o {
+		u[i] = o[i].convert()
 	}
 
 	return u, nil
@@ -195,6 +227,7 @@ func (params UserCreateParams) pwshCommand() string {
 // It returns a *winerror.WinError if the windows client returns an error.
 func (c *Client) UserCreate(ctx context.Context, params UserCreateParams) (User, error) {
 	var u User
+	var o userObject
 
 	// Assert needed parameters
 	if params.Name == "" {
@@ -202,13 +235,15 @@ func (c *Client) UserCreate(ctx context.Context, params UserCreateParams) (User,
 	}
 
 	// Run command
-	if err := run(ctx, c, params.pwshCommand(), &u); err != nil {
+	if err := run(ctx, c, params.pwshCommand(), &o); err != nil {
 		redacted := params
 		if redacted.Password != "" {
 			redacted.Password = redactedSecret
 		}
 		return u, winerror.Errorf(redacted.pwshCommand(), "windows.local.accounts.UserCreate: %w", redactSecret(err, params.Password))
 	}
+
+	u = o.convert()
 
 	return u, nil
 }
@@ -294,7 +329,7 @@ func (params UserUpdateParams) pwshCommand() string {
 // UserUpdate updates a local user.
 // It returns a *winerror.WinError if the windows client returns an error.
 func (c *Client) UserUpdate(ctx context.Context, params UserUpdateParams) error {
-	var u User
+	var o userObject
 
 	// Assert needed parameters
 	if params.Name == "" && params.SID == "" {
@@ -302,7 +337,7 @@ func (c *Client) UserUpdate(ctx context.Context, params UserUpdateParams) error 
 	}
 
 	// Run command
-	if err := run(ctx, c, params.pwshCommand(), &u); err != nil {
+	if err := run(ctx, c, params.pwshCommand(), &o); err != nil {
 		redacted := params
 		if redacted.Password != "" {
 			redacted.Password = redactedSecret
@@ -341,7 +376,7 @@ func (params UserDeleteParams) pwshCommand() string {
 // UserDelete removes a local user by SID or Name.
 // It returns a *winerror.WinError if the windows client returns an error.
 func (c *Client) UserDelete(ctx context.Context, params UserDeleteParams) error {
-	var u User
+	var o userObject
 
 	// Assert needed parameters
 	if params.Name == "" && params.SID == "" {
@@ -350,7 +385,7 @@ func (c *Client) UserDelete(ctx context.Context, params UserDeleteParams) error 
 
 	// Run command
 	cmd := params.pwshCommand()
-	if err := run(ctx, c, cmd, &u); err != nil {
+	if err := run(ctx, c, cmd, &o); err != nil {
 		return winerror.Errorf(cmd, "windows.local.accounts.UserDelete: %w", err)
 	}
 

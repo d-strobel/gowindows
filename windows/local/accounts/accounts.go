@@ -32,9 +32,8 @@ func NewClientWithParser(conn connection.Connection, parsing func(string) (strin
 	return &Client{Connection: conn, decodeCliXmlErr: parsing}
 }
 
-// SID represents the Security Identifier (SID) of a security principal.
-// The Value field contains the actual SID value.
-type SID struct {
+// sidObject contains the unmarshaled json of the powershell SID object.
+type sidObject struct {
 	Value string `json:"Value"`
 }
 

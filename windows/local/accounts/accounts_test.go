@@ -46,10 +46,10 @@ func (suite *LocalUnitTestSuite) TestLocalRun() {
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, cmd).
 			Return(connection.CmdResult{StdOut: usersGroup, StdErr: ""}, nil)
-		var g Group
-		err := run(ctx, c, cmd, &g)
+		var o groupObject
+		err := run(ctx, c, cmd, &o)
 		suite.NoError(err)
-		suite.Equal(expectedUsersGroup, g)
+		suite.Equal(expectedUsersGroup, o.convert())
 	})
 
 	suite.Run("should return a slice of groups", func() {
@@ -64,10 +64,13 @@ func (suite *LocalUnitTestSuite) TestLocalRun() {
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, cmd).
 			Return(connection.CmdResult{StdOut: groupList, StdErr: ""}, nil)
-		var g []Group
-		err := run(ctx, c, cmd, &g)
+		var o []groupObject
+		err := run(ctx, c, cmd, &o)
 		suite.NoError(err)
-		suite.Equal(expectedGroupList, g)
+		suite.Require().Len(o, len(expectedGroupList))
+		for i := range o {
+			suite.Equal(expectedGroupList[i], o[i].convert())
+		}
 	})
 
 	suite.Run("should not error when no stdout is empty string", func() {

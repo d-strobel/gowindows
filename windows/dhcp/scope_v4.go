@@ -14,19 +14,40 @@ import (
 
 // ScopeV4 represents an IPv4 DHCP scope.
 type ScopeV4 struct {
-	Name             string                  `json:"Name"`
-	Description      string                  `json:"Description"`
-	ScopeId          addressString           `json:"ScopeId"`
-	StartRange       addressString           `json:"StartRange"`
-	EndRange         addressString           `json:"EndRange"`
-	SubnetMask       addressString           `json:"SubnetMask"`
-	State            string                  `json:"State"`
-	MaxBootpClients  uint32                  `json:"MaxBootpClients"`
-	ActivatePolicies bool                    `json:"ActivatePolicies"`
-	NapEnable        bool                    `json:"NapEnable"`
-	NapProfile       string                  `json:"NapProfile"`
-	Delay            uint16                  `json:"Delay"`
-	LeaseDuration    parsing.CimTimeDuration `json:"LeaseDuration"`
+	Name             string        `json:"Name"`
+	Description      string        `json:"Description"`
+	ScopeId          netip.Addr    `json:"ScopeId"`
+	StartRange       netip.Addr    `json:"StartRange"`
+	EndRange         netip.Addr    `json:"EndRange"`
+	SubnetMask       netip.Addr    `json:"SubnetMask"`
+	State            string        `json:"State"`
+	MaxBootpClients  uint32        `json:"MaxBootpClients"`
+	ActivatePolicies bool          `json:"ActivatePolicies"`
+	NapEnable        bool          `json:"NapEnable"`
+	NapProfile       string        `json:"NapProfile"`
+	Delay            uint16        `json:"Delay"`
+	LeaseDuration    time.Duration `json:"LeaseDuration"`
+}
+
+// scopeV4Object contains the unmarshaled json of the powershell ScopeV4 object.
+type scopeV4Object struct {
+	ScopeV4
+	ScopeId       addressString           `json:"ScopeId"`
+	StartRange    addressString           `json:"StartRange"`
+	EndRange      addressString           `json:"EndRange"`
+	SubnetMask    addressString           `json:"SubnetMask"`
+	LeaseDuration parsing.CimTimeDuration `json:"LeaseDuration"`
+}
+
+// convert returns the ScopeV4 object.
+func (o scopeV4Object) convert() ScopeV4 {
+	v := o.ScopeV4
+	v.ScopeId = o.ScopeId.Address
+	v.StartRange = o.StartRange.Address
+	v.EndRange = o.EndRange.Address
+	v.SubnetMask = o.SubnetMask.Address
+	v.LeaseDuration = o.LeaseDuration.Duration
+	return v
 }
 
 // ScopeV4ReadParams represents parameters for the scope read function.
@@ -46,6 +67,7 @@ func (params ScopeV4ReadParams) pwshCommand() string {
 // It returns a *winerror.WinError if the windows client returns an error.
 func (c *Client) ScopeV4Read(ctx context.Context, params ScopeV4ReadParams) (ScopeV4, error) {
 	var s ScopeV4
+	var o scopeV4Object
 
 	// Assert needed parameters
 	if !params.ScopeId.Is4() {
@@ -54,9 +76,11 @@ func (c *Client) ScopeV4Read(ctx context.Context, params ScopeV4ReadParams) (Sco
 
 	// Run command
 	cmd := params.pwshCommand()
-	if err := run(ctx, c, cmd, &s); err != nil {
+	if err := run(ctx, c, cmd, &o); err != nil {
 		return s, winerror.Errorf(cmd, "windows.dhcp.ScopeV4Read: %w", err)
 	}
+
+	s = o.convert()
 
 	return s, nil
 }
@@ -187,6 +211,7 @@ func (params ScopeV4CreateParams) pwshCommand() string {
 // It returns a *winerror.WinError if the windows client returns an error.
 func (c *Client) ScopeV4Create(ctx context.Context, params ScopeV4CreateParams) (ScopeV4, error) {
 	var s ScopeV4
+	var o scopeV4Object
 
 	// Assert needed parameters
 	if params.Name == "" {
@@ -205,9 +230,11 @@ func (c *Client) ScopeV4Create(ctx context.Context, params ScopeV4CreateParams) 
 
 	// Run command
 	cmd := params.pwshCommand()
-	if err := run(ctx, c, cmd, &s); err != nil {
+	if err := run(ctx, c, cmd, &o); err != nil {
 		return s, winerror.Errorf(cmd, "windows.dhcp.ScopeV4Create: %w", err)
 	}
+
+	s = o.convert()
 
 	return s, nil
 }
@@ -342,6 +369,7 @@ func (params ScopeV4UpdateParams) pwshCommand() string {
 // It returns a *winerror.WinError if the windows client returns an error.
 func (c *Client) ScopeV4Update(ctx context.Context, params ScopeV4UpdateParams) (ScopeV4, error) {
 	var s ScopeV4
+	var o scopeV4Object
 
 	// Assert needed parameters
 	if !params.ScopeId.Is4() {
@@ -360,9 +388,11 @@ func (c *Client) ScopeV4Update(ctx context.Context, params ScopeV4UpdateParams) 
 
 	// Run command
 	cmd := params.pwshCommand()
-	if err := run(ctx, c, cmd, &s); err != nil {
+	if err := run(ctx, c, cmd, &o); err != nil {
 		return s, winerror.Errorf(cmd, "windows.dhcp.ScopeV4Update: %w", err)
 	}
+
+	s = o.convert()
 
 	return s, nil
 }
@@ -382,7 +412,7 @@ func (params ScopeV4DeleteParams) pwshCommand() string {
 // ScopeV4Delete removes a DHCP IPv4 scope.
 // It returns a *winerror.WinError if the windows client returns an error.
 func (c *Client) ScopeV4Delete(ctx context.Context, params ScopeV4DeleteParams) error {
-	var s ScopeV4
+	var o scopeV4Object
 
 	// Assert needed parameters
 	if !params.ScopeId.Is4() {
@@ -391,7 +421,7 @@ func (c *Client) ScopeV4Delete(ctx context.Context, params ScopeV4DeleteParams) 
 
 	// Run command
 	cmd := params.pwshCommand()
-	if err := run(ctx, c, cmd, &s); err != nil {
+	if err := run(ctx, c, cmd, &o); err != nil {
 		return winerror.Errorf(cmd, "windows.dhcp.ScopeV4Delete: %w", err)
 	}
 

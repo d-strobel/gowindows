@@ -14,7 +14,20 @@ import (
 type Group struct {
 	Name        string `json:"Name"`
 	Description string `json:"Description"`
-	SID         SID    `json:"SID"`
+	SID         string `json:"SID"`
+}
+
+// groupObject contains the unmarshaled json of the powershell Group object.
+type groupObject struct {
+	Group
+	SID sidObject `json:"SID"`
+}
+
+// convert returns the Group object.
+func (o groupObject) convert() Group {
+	v := o.Group
+	v.SID = o.SID.Value
+	return v
 }
 
 // GroupReadParams represents parameters for the GroupRead function.
@@ -47,6 +60,7 @@ func (params GroupReadParams) pwshCommand() string {
 // It returns a *winerror.WinError if the windows client returns an error.
 func (c *Client) GroupRead(ctx context.Context, params GroupReadParams) (Group, error) {
 	var g Group
+	var o groupObject
 
 	// Assert needed parameters
 	if params.Name == "" && params.SID == "" {
@@ -60,9 +74,11 @@ func (c *Client) GroupRead(ctx context.Context, params GroupReadParams) (Group, 
 
 	// Run command
 	cmd := params.pwshCommand()
-	if err := run(ctx, c, cmd, &g); err != nil {
+	if err := run(ctx, c, cmd, &o); err != nil {
 		return g, winerror.Errorf(cmd, "windows.local.accounts.GroupRead: %w", err)
 	}
+	g = o.convert()
+
 	return g, nil
 }
 
@@ -70,14 +86,20 @@ func (c *Client) GroupRead(ctx context.Context, params GroupReadParams) (Group, 
 // It returns a *winerror.WinError if the windows client returns an error.
 func (c *Client) GroupList(ctx context.Context) ([]Group, error) {
 	var g []Group
+	var o []groupObject
 
 	// Command
 	cmd := "ConvertTo-Json -InputObject @(Get-LocalGroup) -Compress"
 
 	// Run command
-	if err := run(ctx, c, cmd, &g); err != nil {
+	if err := run(ctx, c, cmd, &o); err != nil {
 		return g, winerror.Errorf(cmd, "windows.local.accounts.GroupList: %w", err)
 	}
+	g = make([]Group, len(o))
+	for i := range o {
+		g[i] = o[i].convert()
+	}
+
 	return g, nil
 }
 
@@ -112,6 +134,7 @@ func (params GroupCreateParams) pwshCommand() string {
 // It returns a *winerror.WinError if the windows client returns an error.
 func (c *Client) GroupCreate(ctx context.Context, params GroupCreateParams) (Group, error) {
 	var g Group
+	var o groupObject
 
 	// Assert needed parameters
 	if params.Name == "" {
@@ -120,9 +143,11 @@ func (c *Client) GroupCreate(ctx context.Context, params GroupCreateParams) (Gro
 
 	// Run command
 	cmd := params.pwshCommand()
-	if err := run(ctx, c, cmd, &g); err != nil {
+	if err := run(ctx, c, cmd, &o); err != nil {
 		return g, winerror.Errorf(cmd, "windows.local.accounts.GroupCreate: %w", err)
 	}
+
+	g = o.convert()
 
 	return g, nil
 }
@@ -164,7 +189,7 @@ func (params GroupUpdateParams) pwshCommand() string {
 // GroupUpdate updates a local group.
 // It returns a *winerror.WinError if the windows client returns an error.
 func (c *Client) GroupUpdate(ctx context.Context, params GroupUpdateParams) error {
-	var g Group
+	var o groupObject
 
 	// Assert needed parameters
 	if params.Name == "" && params.SID == "" {
@@ -173,7 +198,7 @@ func (c *Client) GroupUpdate(ctx context.Context, params GroupUpdateParams) erro
 
 	// Run command
 	cmd := params.pwshCommand()
-	if err := run(ctx, c, cmd, &g); err != nil {
+	if err := run(ctx, c, cmd, &o); err != nil {
 		return winerror.Errorf(cmd, "windows.local.accounts.GroupUpdate: %w", err)
 	}
 
@@ -208,7 +233,7 @@ func (params GroupDeleteParams) pwshCommand() string {
 // GroupDelete removes a local group by SID or Name.
 // It returns a *winerror.WinError if the windows client returns an error.
 func (c *Client) GroupDelete(ctx context.Context, params GroupDeleteParams) error {
-	var g Group
+	var o groupObject
 
 	// Assert needed parameters
 	if params.Name == "" && params.SID == "" {
@@ -217,7 +242,7 @@ func (c *Client) GroupDelete(ctx context.Context, params GroupDeleteParams) erro
 
 	// Run command
 	cmd := params.pwshCommand()
-	if err := run(ctx, c, cmd, &g); err != nil {
+	if err := run(ctx, c, cmd, &o); err != nil {
 		return winerror.Errorf(cmd, "windows.local.accounts.GroupDelete: %w", err)
 	}
 

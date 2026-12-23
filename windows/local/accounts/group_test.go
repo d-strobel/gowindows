@@ -20,32 +20,24 @@ var (
 	expectedUsersGroup = Group{
 		Name:        "Users",
 		Description: "Users are prevented from making accidental or intentional system-wide changes and can run most applications",
-		SID: SID{
-			Value: "S-1-5-32-545",
-		},
+		SID:         "S-1-5-32-545",
 	}
 	expectedGroupList = []Group{
 		{
 			Name:        "Users",
 			Description: "Users are prevented from making accidental or intentional system-wide changes and can run most applications",
-			SID: SID{
-				Value: "S-1-5-32-545",
-			},
+			SID:         "S-1-5-32-545",
 		},
 		{
 			Name:        "Administrators",
 			Description: "Administrators have complete and unrestricted access to the computer/domain",
-			SID: SID{
-				Value: "S-1-5-32-544",
-			},
+			SID:         "S-1-5-32-544",
 		},
 	}
 	expectedTestGroup = Group{
 		Name:        "Test",
 		Description: "Test group",
-		SID: SID{
-			Value: "S-123456789",
-		},
+		SID:         "S-123456789",
 	}
 )
 
