@@ -65,7 +65,7 @@ func (suite *GowindowsAccTestSuite) TestNewClient() {
 
 		conn, err := ssh.NewConnection(sshConfig)
 		suite.Require().NoError(err)
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 
 		client := gowindows.NewClient(conn)
 		ctx, cancel := context.WithCancel(context.Background())
@@ -84,7 +84,7 @@ func (suite *GowindowsAccTestSuite) TestNewClient() {
 
 		conn, err := winrm.NewConnection(winrmConfig)
 		suite.Require().NoError(err)
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 
 		client := gowindows.NewClient(conn)
 		ctx, cancel := context.WithCancel(context.Background())

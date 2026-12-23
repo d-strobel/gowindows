@@ -74,7 +74,7 @@ func (config *Config) knownHostCallback() (ssh.HostKeyCallback, error) {
 
 // authenticationMethod generates authentication methods based on the SSH configuration.
 func (config *Config) authenticationMethod() ([]ssh.AuthMethod, error) {
-	var authMethod []ssh.AuthMethod = []ssh.AuthMethod{}
+	authMethod := []ssh.AuthMethod{}
 
 	// Private key authentication
 	if config.PrivateKey != "" {

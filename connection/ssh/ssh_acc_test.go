@@ -87,7 +87,7 @@ func (suite *SSHAccTestSuite) SetupSuite() {
 // TearDownSuite closes all ssh connections after running the tests.
 func (suite *SSHAccTestSuite) TearDownSuite() {
 	// Close connections
-	suite.connection.Close()
+	_ = suite.connection.Close()
 }
 
 // TestSSHAccTestSuite runs the acceptance test suite for the ssh package.
@@ -109,8 +109,8 @@ func (suite *SSHAccTestSuite) TestNewConnection() {
 		}
 
 		conn, err := ssh.NewConnection(&sshConfig)
-		suite.Assertions.NoError(err)
-		conn.Close()
+		suite.NoError(err)
+		_ = conn.Close()
 	})
 
 	suite.Run("should establish a connection via privatekey path with ed25519", func() {
@@ -122,8 +122,8 @@ func (suite *SSHAccTestSuite) TestNewConnection() {
 		}
 
 		conn, err := ssh.NewConnection(&sshConfig)
-		suite.Assertions.NoError(err)
-		conn.Close()
+		suite.NoError(err)
+		_ = conn.Close()
 	})
 
 	suite.Run("should establish a connection via privatekey path with rsa", func() {
@@ -135,8 +135,8 @@ func (suite *SSHAccTestSuite) TestNewConnection() {
 		}
 
 		conn, err := ssh.NewConnection(&sshConfig)
-		suite.Assertions.NoError(err)
-		conn.Close()
+		suite.NoError(err)
+		_ = conn.Close()
 	})
 
 	suite.Run("should establish a connection via privatekey with ed25519", func() {
@@ -147,8 +147,8 @@ func (suite *SSHAccTestSuite) TestNewConnection() {
 			PrivateKey: suite.privateKeyED25519,
 		}
 		conn, err := ssh.NewConnection(&sshConfig)
-		suite.Assertions.NoError(err)
-		conn.Close()
+		suite.NoError(err)
+		_ = conn.Close()
 	})
 
 	suite.Run("should establish a connection via privatekey with rsa", func() {
@@ -160,8 +160,8 @@ func (suite *SSHAccTestSuite) TestNewConnection() {
 		}
 
 		conn, err := ssh.NewConnection(&sshConfig)
-		suite.Assertions.NoError(err)
-		conn.Close()
+		suite.NoError(err)
+		_ = conn.Close()
 	})
 
 	// Domaincontroller tests
@@ -175,8 +175,8 @@ func (suite *SSHAccTestSuite) TestNewConnection() {
 		}
 
 		conn, err := ssh.NewConnection(&sshConfig)
-		suite.Assertions.NoError(err)
-		conn.Close()
+		suite.NoError(err)
+		_ = conn.Close()
 	})
 }
 
@@ -184,17 +184,17 @@ func (suite *SSHAccTestSuite) TestRunWithPowershell() {
 	suite.Run("should return a valid output", func() {
 		ctx := context.Background()
 		result, err := suite.connection.RunWithPowershell(ctx, "Get-LocalUser")
-		suite.Assertions.NoError(err)
-		suite.Assertions.NotEmpty(result.StdOut)
-		suite.Assertions.Empty(result.StdErr)
+		suite.NoError(err)
+		suite.NotEmpty(result.StdOut)
+		suite.Empty(result.StdErr)
 	})
 
 	suite.Run("should return a non valid output", func() {
 		ctx := context.Background()
 		result, err := suite.connection.RunWithPowershell(ctx, "Get-ocalser")
-		suite.Assertions.NoError(err)
-		suite.Assertions.Empty(result.StdOut)
-		suite.Assertions.NotEmpty(result.StdErr)
+		suite.NoError(err)
+		suite.Empty(result.StdOut)
+		suite.NotEmpty(result.StdErr)
 	})
 
 	suite.Run("should return error with context canceled", func() {
@@ -202,9 +202,9 @@ func (suite *SSHAccTestSuite) TestRunWithPowershell() {
 		// Cancel the context immediately
 		cancel()
 		result, err := suite.connection.RunWithPowershell(ctx, "Start-Sleep -Seconds 20")
-		suite.Assertions.ErrorContains(err, "context canceled")
-		suite.Assertions.Empty(result.StdOut)
-		suite.Assertions.Empty(result.StdErr)
+		suite.ErrorContains(err, "context canceled")
+		suite.Empty(result.StdOut)
+		suite.Empty(result.StdErr)
 	})
 }
 
@@ -212,17 +212,17 @@ func (suite *SSHAccTestSuite) TestRun() {
 	suite.Run("should return a valid output", func() {
 		ctx := context.Background()
 		result, err := suite.connection.Run(ctx, "ipconfig")
-		suite.Assertions.NoError(err)
-		suite.Assertions.NotEmpty(result.StdOut)
-		suite.Assertions.Empty(result.StdErr)
+		suite.NoError(err)
+		suite.NotEmpty(result.StdOut)
+		suite.Empty(result.StdErr)
 	})
 
 	suite.Run("should return a non valid output", func() {
 		ctx := context.Background()
 		result, err := suite.connection.RunWithPowershell(ctx, "asdawe")
-		suite.Assertions.NoError(err)
-		suite.Assertions.Empty(result.StdOut)
-		suite.Assertions.NotEmpty(result.StdErr)
+		suite.NoError(err)
+		suite.Empty(result.StdOut)
+		suite.NotEmpty(result.StdErr)
 	})
 
 	suite.Run("should return error with context canceled", func() {
@@ -230,8 +230,8 @@ func (suite *SSHAccTestSuite) TestRun() {
 		// Cancel the context immediately
 		cancel()
 		result, err := suite.connection.RunWithPowershell(ctx, "Start-Sleep -Seconds 20")
-		suite.Assertions.ErrorContains(err, "context canceled")
-		suite.Assertions.Empty(result.StdOut)
-		suite.Assertions.Empty(result.StdErr)
+		suite.ErrorContains(err, "context canceled")
+		suite.Empty(result.StdOut)
+		suite.Empty(result.StdErr)
 	})
 }

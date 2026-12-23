@@ -74,7 +74,7 @@ func (suite *LocalAccTestSuite) SetupSuite() {
 func (suite *LocalAccTestSuite) TearDownSuite() {
 	// Close connections
 	for _, c := range suite.clients {
-		c.Connection.Close()
+		_ = c.Connection.Close()
 	}
 }
 

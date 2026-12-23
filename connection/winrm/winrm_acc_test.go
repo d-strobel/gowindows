@@ -130,12 +130,12 @@ func (suite *WinRMAccTestSuite) TestNewConnection() {
 		for _, tc := range tcs {
 			suite.T().Logf("test case: %s", tc.description)
 			conn, err := winrm.NewConnection(tc.config)
-			suite.Assertions.NoError(err)
-			defer conn.Close()
+			suite.NoError(err)
+			defer func() { _ = conn.Close() }()
 			// We run a command to test the connection.
 			_, err = conn.Run(context.Background(), "ipconfig")
 			// We only need to know that the connection has no errors.
-			suite.Assertions.NoError(err)
+			suite.NoError(err)
 		}
 	})
 
@@ -181,12 +181,12 @@ func (suite *WinRMAccTestSuite) TestNewConnection() {
 		for _, tc := range tcs {
 			suite.T().Logf("test case: %s", tc.description)
 			conn, err := winrm.NewConnection(tc.config)
-			suite.Assertions.NoError(err)
-			defer conn.Close()
+			suite.NoError(err)
+			defer func() { _ = conn.Close() }()
 			// We run a command to test the connection.
 			_, err = conn.Run(context.Background(), "ipconfig")
 			// We only need to know that the connection has errors.
-			suite.Assertions.Error(err)
+			suite.Error(err)
 		}
 	})
 }
@@ -203,12 +203,12 @@ func (suite *WinRMAccTestSuite) TestRun() {
 			Insecure: true,
 		}
 		conn, err := winrm.NewConnection(winRMConfig)
-		suite.Assertions.NoError(err)
-		defer conn.Close()
+		suite.NoError(err)
+		defer func() { _ = conn.Close() }()
 		result, err := conn.Run(context.Background(), "ipconfig")
-		suite.Assertions.NoError(err)
-		suite.Assertions.NotEmpty(result.StdOut)
-		suite.Assertions.Empty(result.StdErr)
+		suite.NoError(err)
+		suite.NotEmpty(result.StdOut)
+		suite.Empty(result.StdErr)
 	})
 
 	suite.Run("should get an stderr result", func() {
@@ -221,11 +221,11 @@ func (suite *WinRMAccTestSuite) TestRun() {
 			Insecure: true,
 		}
 		conn, err := winrm.NewConnection(winRMConfig)
-		suite.Assertions.NoError(err)
-		defer conn.Close()
+		suite.NoError(err)
+		defer func() { _ = conn.Close() }()
 		result, err := conn.Run(context.Background(), "iipconfig")
-		suite.Assertions.NoError(err)
-		suite.Assertions.Empty(result.StdOut)
-		suite.Assertions.NotEmpty(result.StdErr)
+		suite.NoError(err)
+		suite.Empty(result.StdOut)
+		suite.NotEmpty(result.StdErr)
 	})
 }

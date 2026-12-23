@@ -33,7 +33,7 @@ func (suite *WinRMUnitTestSuite) TestValidate() {
 		for _, tc := range tcs {
 			suite.T().Logf("test case: %s", tc.description)
 			err := tc.config.validate()
-			suite.Assertions.NoError(err)
+			suite.NoError(err)
 		}
 	})
 
@@ -61,7 +61,7 @@ func (suite *WinRMUnitTestSuite) TestValidate() {
 		for _, tc := range tcs {
 			suite.T().Logf("test case: %s", tc.description)
 			err := tc.config.validate()
-			suite.Assertions.Error(err)
+			suite.Error(err)
 		}
 	})
 }
@@ -115,8 +115,8 @@ func (suite *WinRMUnitTestSuite) TestDefaults() {
 		for _, tc := range tcs {
 			suite.T().Logf("test case: %s", tc.description)
 			err := tc.input.defaults()
-			suite.Assertions.NoError(err)
-			suite.Assertions.Equal(tc.expected, tc.input)
+			suite.NoError(err)
+			suite.Equal(tc.expected, tc.input)
 		}
 	})
 
@@ -171,8 +171,8 @@ func (suite *WinRMUnitTestSuite) TestDefaults() {
 		for _, tc := range tcs {
 			suite.T().Logf("test case: %s", tc.description)
 			err := tc.input.defaults()
-			suite.Assertions.NoError(err)
-			suite.Assertions.Equal(tc.expected, tc.input)
+			suite.NoError(err)
+			suite.Equal(tc.expected, tc.input)
 		}
 	})
 }

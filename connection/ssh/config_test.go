@@ -39,7 +39,7 @@ func (suite *SSHUnitTestSuite) TestValidate() {
 		for _, tc := range tcs {
 			suite.T().Logf("test case: %s", tc.description)
 			err := tc.config.validate()
-			suite.Assertions.NoError(err)
+			suite.NoError(err)
 		}
 	})
 
@@ -80,7 +80,7 @@ func (suite *SSHUnitTestSuite) TestValidate() {
 		for _, tc := range tcs {
 			suite.T().Logf("test case: %s", tc.description)
 			err := tc.config.validate()
-			suite.Assertions.Error(err)
+			suite.Error(err)
 		}
 	})
 }
@@ -101,8 +101,8 @@ func (suite *SSHUnitTestSuite) TestDefaults() {
 			KnownHostsPath: fmt.Sprintf("%s/%s", suite.currentUserHomeDir, defaultKnownHostsPath),
 		}
 		err := input.defaults()
-		suite.Assertions.NoError(err)
-		suite.Assertions.EqualValues(input, expected)
+		suite.NoError(err)
+		suite.EqualValues(input, expected)
 	})
 
 	suite.Run("should not overwrite user input", func() {
@@ -121,7 +121,7 @@ func (suite *SSHUnitTestSuite) TestDefaults() {
 			KnownHostsPath: "/home/test/.ssh/known_hosts",
 		}
 		err := input.defaults()
-		suite.Assertions.NoError(err)
-		suite.Assertions.EqualValues(input, expected)
+		suite.NoError(err)
+		suite.EqualValues(input, expected)
 	})
 }

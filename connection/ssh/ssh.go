@@ -94,7 +94,7 @@ func (c *Connection) Run(ctx context.Context, cmd string) (connection.CmdResult,
 	if err != nil {
 		return r, err
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }()
 
 	// Prepare channels for stdout, stderr and errors.
 	stdoutChan := make(chan string)
