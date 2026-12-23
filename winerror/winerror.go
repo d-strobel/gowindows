@@ -2,10 +2,14 @@
 package winerror
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"io"
+	"net"
 	"regexp"
 	"strings"
+	"syscall"
 )
 
 // Sentinel errors to classify a failed command, match them with errors.Is.
@@ -117,4 +121,44 @@ func UnwrapCommand(err error) string {
 		return e.Command
 	}
 	return ""
+}
+
+// transientMsgs are lower-case message fragments of errors that are worth a retry.
+// The WinRM library only returns plain string errors, so matching the text is the only option.
+var transientMsgs = []string{
+	// WinRM HTTP status codes (masterzen/winrm: "http error 503: ..." / "http response error: 503 - ...").
+	"http error 502", "http error 503", "http error 504",
+	"http response error: 502", "http response error: 503", "http response error: 504",
+	// WinRM shell / operation quota (MaxShellsPerUser, MaxConcurrentOperationsPerUser, ...).
+	"concurrent shells",
+	"concurrent operations",
+	// Dropped connections.
+	"connection reset by peer",
+	"broken pipe",
+	"connection refused",
+}
+
+// IsTransient reports whether err is likely temporary and the command may succeed on retry,
+// e.g. connection resets, timeouts, WinRM HTTP 502/503/504 or WinRM shell quota errors.
+// Context cancellation and deadlines are never transient, they are the caller's decision.
+// The retry policy itself is left to the caller.
+func IsTransient(err error) bool {
+	if err == nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return false
+	}
+	if errors.Is(err, syscall.ECONNRESET) || errors.Is(err, syscall.ECONNREFUSED) ||
+		errors.Is(err, syscall.EPIPE) || errors.Is(err, io.ErrUnexpectedEOF) {
+		return true
+	}
+	var ne net.Error
+	if errors.As(err, &ne) && ne.Timeout() {
+		return true
+	}
+	msg := strings.ToLower(err.Error())
+	for _, m := range transientMsgs {
+		if strings.Contains(msg, m) {
+			return true
+		}
+	}
+	return false
 }

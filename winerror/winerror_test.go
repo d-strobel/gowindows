@@ -5,6 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"github.com/stretchr/testify/suite"
+	"io"
+	"net"
+	"syscall"
 	"testing"
 )
 
@@ -176,3 +179,37 @@ func (suite *WinErrorUnitTestSuite) TestSentinelWrapped() {
 	suite.NotErrorIs(err, ErrAlreadyExists)
 	suite.Empty(err.Category)
 }
+
+func (suite *WinErrorUnitTestSuite) TestIsTransient() {
+	tcs := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"nil", nil, false},
+		{"plain", errors.New("boom"), false},
+		{"not found", Errorf("cmd", "op: %w", ErrNotFound), false},
+		{"canceled", fmt.Errorf("op: %w", context.Canceled), false},
+		{"deadline", Errorf("cmd", "op: %w", context.DeadlineExceeded), false},
+		{"conn reset", fmt.Errorf("op: %w", syscall.ECONNRESET), true},
+		{"broken pipe", Errorf("cmd", "op: %w", syscall.EPIPE), true},
+		{"unexpected eof", fmt.Errorf("op: %w", io.ErrUnexpectedEOF), true},
+		{"net timeout", &net.OpError{Op: "dial", Err: timeoutErr{}}, true},
+		{"winrm 503", errors.New("http error 503: Service Unavailable"), true},
+		{"winrm 500", errors.New("http error 500: <s:Fault>bad</s:Fault>"), false},
+		{"winrm 401", errors.New("http error 401: "), false},
+		{"shell quota", errors.New("http error 500: This user is allowed a maximum number of 30 concurrent shells, which has been exceeded."), true},
+		{"redacted string", errors.New("op: read tcp 1.2.3.4:5985: connection reset by peer"), true},
+	}
+	for _, tc := range tcs {
+		suite.Run(tc.name, func() {
+			suite.Equal(tc.want, IsTransient(tc.err))
+		})
+	}
+}
+
+type timeoutErr struct{}
+
+func (timeoutErr) Error() string   { return "i/o timeout" }
+func (timeoutErr) Timeout() bool   { return true }
+func (timeoutErr) Temporary() bool { return true }
