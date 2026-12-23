@@ -21,6 +21,8 @@ type WinRMAccTestSuite struct {
 	password    string
 	httpPort    int
 	httpsPort   int
+	certPath    string
+	keyPath     string
 	adHost      string
 	adUsername  string
 	adPassword  string
@@ -47,6 +49,12 @@ func (suite *WinRMAccTestSuite) SetupSuite() {
 
 	suite.httpsPort, err = strconv.Atoi(os.Getenv("GOWINDOWS_TEST_WINRM_HTTPS_PORT"))
 	suite.Require().NoError(err)
+
+	suite.certPath = os.Getenv("GOWINDOWS_TEST_WINRM_CLIENT_CERT_PATH")
+	suite.Require().NotEmpty(suite.certPath, "Environment variable not set: GOWINDOWS_TEST_WINRM_CLIENT_CERT_PATH")
+
+	suite.keyPath = os.Getenv("GOWINDOWS_TEST_WINRM_CLIENT_KEY_PATH")
+	suite.Require().NotEmpty(suite.keyPath, "Environment variable not set: GOWINDOWS_TEST_WINRM_CLIENT_KEY_PATH")
 
 	suite.adHost = os.Getenv("GOWINDOWS_TEST_AD_HOST")
 	suite.Require().NotEmpty(suite.host, "Environment variable not set: GOWINDOWS_TEST_AD_HOST")
@@ -271,9 +279,9 @@ func (suite *WinRMAccTestSuite) TestRun() {
 // The test machine maps the certificate to the local test user (see docker/oem/setup.ps1).
 // There is no test against the AD host because WinRM can only map local accounts.
 func (suite *WinRMAccTestSuite) TestClientCertificate() {
-	cert, err := os.ReadFile("fixtures/client_cert.pem")
+	cert, err := os.ReadFile(suite.certPath)
 	suite.Require().NoError(err)
-	key, err := os.ReadFile("fixtures/client_key.pem")
+	key, err := os.ReadFile(suite.keyPath)
 	suite.Require().NoError(err)
 
 	conn, err := winrm.NewConnection(&winrm.Config{

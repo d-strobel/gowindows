@@ -66,6 +66,8 @@ check-env:
 	@echo "SSH private key path to rsa: $(GOWINDOWS_TEST_SSH_PRIVATE_KEY_RSA_PATH)"
 	@echo "WinRM http port: $(GOWINDOWS_TEST_WINRM_HTTP_PORT)"
 	@echo "WinRM https port: $(GOWINDOWS_TEST_WINRM_HTTPS_PORT)"
+	@echo "WinRM client certificate path: $(GOWINDOWS_TEST_WINRM_CLIENT_CERT_PATH)"
+	@echo "WinRM client key path: $(GOWINDOWS_TEST_WINRM_CLIENT_KEY_PATH)"
 	@printf "\n$(OK_COLOR)==> Environment variables for Active-Directory Windows test machine$(NO_COLOR)\n"
 	@echo "Host: $(GOWINDOWS_TEST_AD_HOST)"
 	@echo "Username: $(GOWINDOWS_TEST_AD_USERNAME)"
