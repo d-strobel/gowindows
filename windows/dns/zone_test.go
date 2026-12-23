@@ -187,7 +187,7 @@ func (suite *DnsServerUnitTestSuite) TestZoneList() {
 			Connection:      mockConn,
 			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
 		}
-		cmd := "Get-DnsServerZone | ConvertTo-Json -Compress"
+		cmd := "ConvertTo-Json -InputObject @(Get-DnsServerZone) -Compress"
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, cmd).
 			Return(connection.CmdResult{StdOut: zoneList}, nil)
@@ -204,7 +204,7 @@ func (suite *DnsServerUnitTestSuite) TestZoneList() {
 			Connection:      mockConn,
 			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
 		}
-		cmd := "Get-DnsServerZone | ConvertTo-Json -Compress"
+		cmd := "ConvertTo-Json -InputObject @(Get-DnsServerZone) -Compress"
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, cmd).
 			Return(connection.CmdResult{}, errors.New("test-error"))

@@ -157,7 +157,7 @@ func (suite *LocalUnitTestSuite) TestGroupList() {
 			Connection:      mockConn,
 			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
 		}
-		cmd := "Get-LocalGroup | ConvertTo-Json -Compress"
+		cmd := "ConvertTo-Json -InputObject @(Get-LocalGroup) -Compress"
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, cmd).
 			Return(connection.CmdResult{StdOut: groupList}, nil)
@@ -174,7 +174,7 @@ func (suite *LocalUnitTestSuite) TestGroupList() {
 			Connection:      mockConn,
 			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
 		}
-		cmd := "Get-LocalGroup | ConvertTo-Json -Compress"
+		cmd := "ConvertTo-Json -InputObject @(Get-LocalGroup) -Compress"
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, cmd).
 			Return(connection.CmdResult{}, errors.New("test-error"))

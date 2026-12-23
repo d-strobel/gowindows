@@ -123,7 +123,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordAAAAReadPwshCommand() {
 			{
 				"assert correct command A-Record read by name and zone",
 				RecordAAAAReadParams{Name: "test", Zone: "test.local"},
-				"$r=Get-DnsServerResourceRecord -RRType 'AAAA' -Node -Name 'test' -ZoneName 'test.local' ;if($r.Count -ge 2){ConvertTo-Json $r -Compress}else{ConvertTo-Json @($r) -Compress}",
+				"$r=Get-DnsServerResourceRecord -RRType 'AAAA' -Node -Name 'test' -ZoneName 'test.local' ;ConvertTo-Json -InputObject @($r) -Compress",
 			},
 		}
 
@@ -145,7 +145,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordAAAARead() {
 			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
 		}
 		mockConn.EXPECT().
-			RunWithPowershell(ctx, "$r=Get-DnsServerResourceRecord -RRType 'AAAA' -Node -Name 'test' -ZoneName 'test.local' ;if($r.Count -ge 2){ConvertTo-Json $r -Compress}else{ConvertTo-Json @($r) -Compress}").
+			RunWithPowershell(ctx, "$r=Get-DnsServerResourceRecord -RRType 'AAAA' -Node -Name 'test' -ZoneName 'test.local' ;ConvertTo-Json -InputObject @($r) -Compress").
 			Return(connection.CmdResult{StdOut: recordAAAAJson}, nil)
 		actualRecordAAAA, err := c.RecordAAAARead(ctx, RecordAAAAReadParams{Name: "test", Zone: "test.local"})
 		suite.NoError(err)
@@ -201,17 +201,17 @@ func (suite *DnsServerUnitTestSuite) TestRecordAAAACreatePwshCommand() {
 			{
 				"assert without ttl parameter",
 				RecordAAAACreateParams{Name: "test", Zone: "test.local", Addresses: []netip.Addr{netip.MustParseAddr("2001:db8::1")}},
-				"$r=Add-DnsServerResourceRecordAAAA -AllowUpdateAny:$false -CreatePtr:$false -AgeRecord:$false -Confirm:$false -PassThru -Name 'test' -ZoneName 'test.local' -TimeToLive $(New-TimeSpan -Seconds 86400) -IPv6Address @('2001:db8::1') ;if($r.Count -ge 2){ConvertTo-Json $r -Compress}else{ConvertTo-Json @($r) -Compress}",
+				"$r=Add-DnsServerResourceRecordAAAA -AllowUpdateAny:$false -CreatePtr:$false -AgeRecord:$false -Confirm:$false -PassThru -Name 'test' -ZoneName 'test.local' -TimeToLive $(New-TimeSpan -Seconds 86400) -IPv6Address @('2001:db8::1') ;ConvertTo-Json -InputObject @($r) -Compress",
 			},
 			{
 				"assert with multiple ip addresses",
 				RecordAAAACreateParams{Name: "test", Zone: "test.local", Addresses: []netip.Addr{netip.MustParseAddr("2001:db8::1"), netip.MustParseAddr("2001:db8::2"), netip.MustParseAddr("2001:db8::3")}},
-				"$r=Add-DnsServerResourceRecordAAAA -AllowUpdateAny:$false -CreatePtr:$false -AgeRecord:$false -Confirm:$false -PassThru -Name 'test' -ZoneName 'test.local' -TimeToLive $(New-TimeSpan -Seconds 86400) -IPv6Address @('2001:db8::1','2001:db8::2','2001:db8::3') ;if($r.Count -ge 2){ConvertTo-Json $r -Compress}else{ConvertTo-Json @($r) -Compress}",
+				"$r=Add-DnsServerResourceRecordAAAA -AllowUpdateAny:$false -CreatePtr:$false -AgeRecord:$false -Confirm:$false -PassThru -Name 'test' -ZoneName 'test.local' -TimeToLive $(New-TimeSpan -Seconds 86400) -IPv6Address @('2001:db8::1','2001:db8::2','2001:db8::3') ;ConvertTo-Json -InputObject @($r) -Compress",
 			},
 			{
 				"assert with ttl parameter",
 				RecordAAAACreateParams{Name: "test", Zone: "test.local", Addresses: []netip.Addr{netip.MustParseAddr("2001:db8::1")}, TimeToLive: time.Second * 3600},
-				"$r=Add-DnsServerResourceRecordAAAA -AllowUpdateAny:$false -CreatePtr:$false -AgeRecord:$false -Confirm:$false -PassThru -Name 'test' -ZoneName 'test.local' -TimeToLive $(New-TimeSpan -Seconds 3600) -IPv6Address @('2001:db8::1') ;if($r.Count -ge 2){ConvertTo-Json $r -Compress}else{ConvertTo-Json @($r) -Compress}",
+				"$r=Add-DnsServerResourceRecordAAAA -AllowUpdateAny:$false -CreatePtr:$false -AgeRecord:$false -Confirm:$false -PassThru -Name 'test' -ZoneName 'test.local' -TimeToLive $(New-TimeSpan -Seconds 3600) -IPv6Address @('2001:db8::1') ;ConvertTo-Json -InputObject @($r) -Compress",
 			},
 		}
 
@@ -234,7 +234,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordAAAACreate() {
 			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
-			RunWithPowershell(ctx, "$r=Add-DnsServerResourceRecordAAAA -AllowUpdateAny:$false -CreatePtr:$false -AgeRecord:$false -Confirm:$false -PassThru -Name 'test' -ZoneName 'test.local' -TimeToLive $(New-TimeSpan -Seconds 3600) -IPv6Address @('2001:db8::1') ;if($r.Count -ge 2){ConvertTo-Json $r -Compress}else{ConvertTo-Json @($r) -Compress}").
+			RunWithPowershell(ctx, "$r=Add-DnsServerResourceRecordAAAA -AllowUpdateAny:$false -CreatePtr:$false -AgeRecord:$false -Confirm:$false -PassThru -Name 'test' -ZoneName 'test.local' -TimeToLive $(New-TimeSpan -Seconds 3600) -IPv6Address @('2001:db8::1') ;ConvertTo-Json -InputObject @($r) -Compress").
 			Return(connection.CmdResult{StdOut: recordAAAAJson}, nil)
 		actualRecord, err := c.RecordAAAACreate(ctx, RecordAAAACreateParams{Name: "test", Zone: "test.local", Addresses: []netip.Addr{netip.MustParseAddr("2001:db8::1")}, TimeToLive: time.Second * 3600})
 		suite.NoError(err)
@@ -250,7 +250,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordAAAACreate() {
 			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
-			RunWithPowershell(ctx, "$r=Add-DnsServerResourceRecordAAAA -AllowUpdateAny:$false -CreatePtr:$false -AgeRecord:$false -Confirm:$false -PassThru -Name 'test' -ZoneName 'test.local' -TimeToLive $(New-TimeSpan -Seconds 3600) -IPv6Address @('2001:db8::1') ;if($r.Count -ge 2){ConvertTo-Json $r -Compress}else{ConvertTo-Json @($r) -Compress}").
+			RunWithPowershell(ctx, "$r=Add-DnsServerResourceRecordAAAA -AllowUpdateAny:$false -CreatePtr:$false -AgeRecord:$false -Confirm:$false -PassThru -Name 'test' -ZoneName 'test.local' -TimeToLive $(New-TimeSpan -Seconds 3600) -IPv6Address @('2001:db8::1') ;ConvertTo-Json -InputObject @($r) -Compress").
 			Return(connection.CmdResult{StdErr: recordAAAAExistsErr}, nil)
 
 		_, err := c.RecordAAAACreate(ctx, RecordAAAACreateParams{Name: "test", Zone: "test.local", Addresses: []netip.Addr{netip.MustParseAddr("2001:db8::1")}, TimeToLive: time.Second * 3600})
@@ -269,7 +269,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordAAAAUpdatePwshCommand() {
 			{
 				"assert without ttl parameter",
 				RecordAAAAUpdateParams{Name: "test", Zone: "test.local", TimeToLive: time.Second * 3600},
-				"$nr=@();Get-DnsServerResourceRecord -RRType 'AAAA' -Node -Name 'test' -ZoneName 'test.local' | ForEach-Object{$r=$_;$n=[ciminstance]::new($r);$n.TimeToLive=New-TimeSpan -Seconds 3600 ;$nr+=Set-DnsServerResourceRecord -OldInputObject $r -NewInputObject $n -ZoneName 'test.local' -PassThru} ;if($nr.Count -ge 2){ConvertTo-Json $nr -Compress}else{ConvertTo-Json @($nr) -Compress}",
+				"$nr=@();Get-DnsServerResourceRecord -RRType 'AAAA' -Node -Name 'test' -ZoneName 'test.local' | ForEach-Object{$r=$_;$n=[ciminstance]::new($r);$n.TimeToLive=New-TimeSpan -Seconds 3600 ;$nr+=Set-DnsServerResourceRecord -OldInputObject $r -NewInputObject $n -ZoneName 'test.local' -PassThru} ;ConvertTo-Json -InputObject @($nr) -Compress",
 			},
 		}
 
@@ -291,7 +291,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordAAAAUpdate() {
 			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
-			RunWithPowershell(ctx, "$nr=@();Get-DnsServerResourceRecord -RRType 'AAAA' -Node -Name 'test' -ZoneName 'test.local' | ForEach-Object{$r=$_;$n=[ciminstance]::new($r);$n.TimeToLive=New-TimeSpan -Seconds 3600 ;$nr+=Set-DnsServerResourceRecord -OldInputObject $r -NewInputObject $n -ZoneName 'test.local' -PassThru} ;if($nr.Count -ge 2){ConvertTo-Json $nr -Compress}else{ConvertTo-Json @($nr) -Compress}").
+			RunWithPowershell(ctx, "$nr=@();Get-DnsServerResourceRecord -RRType 'AAAA' -Node -Name 'test' -ZoneName 'test.local' | ForEach-Object{$r=$_;$n=[ciminstance]::new($r);$n.TimeToLive=New-TimeSpan -Seconds 3600 ;$nr+=Set-DnsServerResourceRecord -OldInputObject $r -NewInputObject $n -ZoneName 'test.local' -PassThru} ;ConvertTo-Json -InputObject @($nr) -Compress").
 			Return(connection.CmdResult{StdOut: recordAAAAJson}, nil)
 		actualRecord, err := c.RecordAAAAUpdate(ctx, RecordAAAAUpdateParams{Name: "test", Zone: "test.local", TimeToLive: time.Second * 3600})
 		suite.NoError(err)

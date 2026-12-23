@@ -14,6 +14,10 @@ type CimClassKeyVal map[string]string
 // UnmarshalJSON unmarshals a JSON object into a map of strings.
 // The expected format is a string with key-value pairs separated by spaces, where the key is
 // separated from the value by an equals sign.
+//
+// PowerShell only returns this form because ConvertTo-Json truncates at its default depth.
+// Do not raise -Depth for commands parsed into this type: deeper levels are serialized as
+// objects, which results in an empty map without an error.
 func (kv *CimClassKeyVal) UnmarshalJSON(b []byte) error {
 	// Convert the input bytes to a string
 	raw := string(b)

@@ -197,7 +197,7 @@ func (suite *LocalUnitTestSuite) TestUserList() {
 			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
-			RunWithPowershell(ctx, "Get-LocalUser | ConvertTo-Json -Compress").
+			RunWithPowershell(ctx, "ConvertTo-Json -InputObject @(Get-LocalUser) -Compress").
 			Return(connection.CmdResult{StdOut: userList}, nil)
 		actualUserList, err := c.UserList(ctx)
 		suite.NoError(err)
@@ -213,7 +213,7 @@ func (suite *LocalUnitTestSuite) TestUserList() {
 			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
-			RunWithPowershell(ctx, "Get-LocalUser | ConvertTo-Json -Compress").
+			RunWithPowershell(ctx, "ConvertTo-Json -InputObject @(Get-LocalUser) -Compress").
 			Return(connection.CmdResult{}, errors.New("test-error"))
 		_, err := c.UserList(ctx)
 		suite.EqualError(err, "windows.local.accounts.UserList: test-error")

@@ -105,7 +105,7 @@ func (c *Client) UserList(ctx context.Context) ([]User, error) {
 	var u []User
 
 	// Command
-	cmd := "Get-LocalUser | ConvertTo-Json -Compress"
+	cmd := "ConvertTo-Json -InputObject @(Get-LocalUser) -Compress"
 
 	// Run command
 	if err := run(ctx, c, cmd, &u); err != nil {

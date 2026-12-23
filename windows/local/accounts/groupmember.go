@@ -92,8 +92,8 @@ func (params GroupMemberListParams) pwshCommand() string {
 		cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
 	}
 
-	// Ensure that groups with a single group member is also printed as an array
-	cmd = append(cmd, ";if($gm.Count -eq 1){ConvertTo-Json @($gm) -Compress}else{ConvertTo-Json $gm -Compress}")
+	// Ensure the output is always an array.
+	cmd = append(cmd, ";ConvertTo-Json -InputObject @($gm) -Compress")
 	return strings.Join(cmd, " ")
 }
 

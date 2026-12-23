@@ -78,7 +78,7 @@ func (params RecordAReadParams) pwshCommand() string {
 	cmd = append(cmd, fmt.Sprintf("-ZoneName %s", parsing.QuotePwshString(params.Zone)))
 
 	// Ensure output is always an array.
-	cmd = append(cmd, ";if($r.Count -ge 2){ConvertTo-Json $r -Compress}else{ConvertTo-Json @($r) -Compress}")
+	cmd = append(cmd, ";ConvertTo-Json -InputObject @($r) -Compress")
 	return strings.Join(cmd, " ")
 }
 
@@ -151,7 +151,7 @@ func (params RecordACreateParams) pwshCommand() string {
 	}
 	cmd = append(cmd, fmt.Sprintf("-IPv4Address @(%s)", strings.Join(addressList, ",")))
 
-	cmd = append(cmd, ";if($r.Count -ge 2){ConvertTo-Json $r -Compress}else{ConvertTo-Json @($r) -Compress}")
+	cmd = append(cmd, ";ConvertTo-Json -InputObject @($r) -Compress")
 	return strings.Join(cmd, " ")
 }
 
@@ -225,7 +225,7 @@ func (params RecordAUpdateParams) pwshCommand() string {
 	cmd = append(cmd, fmt.Sprintf("-ZoneName %s", parsing.QuotePwshString(params.Zone)))
 	cmd = append(cmd, fmt.Sprintf("| ForEach-Object{$r=$_;$n=[ciminstance]::new($r);$n.TimeToLive=New-TimeSpan -Seconds %d", seconds))
 	cmd = append(cmd, fmt.Sprintf(";$nr+=Set-DnsServerResourceRecord -OldInputObject $r -NewInputObject $n -ZoneName %s -PassThru}", parsing.QuotePwshString(params.Zone)))
-	cmd = append(cmd, ";if($nr.Count -ge 2){ConvertTo-Json $nr -Compress}else{ConvertTo-Json @($nr) -Compress}")
+	cmd = append(cmd, ";ConvertTo-Json -InputObject @($nr) -Compress")
 
 	// Return the full command.
 	return strings.Join(cmd, " ")

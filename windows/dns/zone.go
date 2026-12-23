@@ -82,7 +82,7 @@ func (c *Client) ZoneList(ctx context.Context) ([]Zone, error) {
 	var z []Zone
 
 	// Run command
-	cmd := "Get-DnsServerZone | ConvertTo-Json -Compress"
+	cmd := "ConvertTo-Json -InputObject @(Get-DnsServerZone) -Compress"
 	if err := run(ctx, c, cmd, &z); err != nil {
 		return z, winerror.Errorf(cmd, "windows.dns.server.ZoneList: %w", err)
 	}

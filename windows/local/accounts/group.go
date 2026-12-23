@@ -72,7 +72,7 @@ func (c *Client) GroupList(ctx context.Context) ([]Group, error) {
 	var g []Group
 
 	// Command
-	cmd := "Get-LocalGroup | ConvertTo-Json -Compress"
+	cmd := "ConvertTo-Json -InputObject @(Get-LocalGroup) -Compress"
 
 	// Run command
 	if err := run(ctx, c, cmd, &g); err != nil {

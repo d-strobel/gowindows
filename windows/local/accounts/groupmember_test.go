@@ -151,17 +151,17 @@ func (suite *LocalUnitTestSuite) TestGroupMemberListPwshCommand() {
 			{
 				"assert group member list by Name",
 				GroupMemberListParams{Name: "Users"},
-				"$gm=Get-LocalGroupMember -Name 'Users' ;if($gm.Count -eq 1){ConvertTo-Json @($gm) -Compress}else{ConvertTo-Json $gm -Compress}",
+				"$gm=Get-LocalGroupMember -Name 'Users' ;ConvertTo-Json -InputObject @($gm) -Compress",
 			},
 			{
 				"assert group member list by SID",
 				GroupMemberListParams{SID: "123456789"},
-				"$gm=Get-LocalGroupMember -SID '123456789' ;if($gm.Count -eq 1){ConvertTo-Json @($gm) -Compress}else{ConvertTo-Json $gm -Compress}",
+				"$gm=Get-LocalGroupMember -SID '123456789' ;ConvertTo-Json -InputObject @($gm) -Compress",
 			},
 			{
 				"assert group member list by SID and Name",
 				GroupMemberListParams{Name: "Users", SID: "123456789"},
-				"$gm=Get-LocalGroupMember -SID '123456789' ;if($gm.Count -eq 1){ConvertTo-Json @($gm) -Compress}else{ConvertTo-Json $gm -Compress}",
+				"$gm=Get-LocalGroupMember -SID '123456789' ;ConvertTo-Json -InputObject @($gm) -Compress",
 			},
 		}
 
@@ -183,7 +183,7 @@ func (suite *LocalUnitTestSuite) TestGroupMemberList() {
 			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
-			RunWithPowershell(ctx, "$gm=Get-LocalGroupMember -Name 'Administrators' ;if($gm.Count -eq 1){ConvertTo-Json @($gm) -Compress}else{ConvertTo-Json $gm -Compress}").
+			RunWithPowershell(ctx, "$gm=Get-LocalGroupMember -Name 'Administrators' ;ConvertTo-Json -InputObject @($gm) -Compress").
 			Return(connection.CmdResult{StdOut: groupMemberList}, nil)
 		actualGroupMemberList, err := c.GroupMemberList(ctx, GroupMemberListParams{Name: "Administrators"})
 		suite.NoError(err)
@@ -199,7 +199,7 @@ func (suite *LocalUnitTestSuite) TestGroupMemberList() {
 			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
-			RunWithPowershell(ctx, "$gm=Get-LocalGroupMember -Name 'Administrators' ;if($gm.Count -eq 1){ConvertTo-Json @($gm) -Compress}else{ConvertTo-Json $gm -Compress}").
+			RunWithPowershell(ctx, "$gm=Get-LocalGroupMember -Name 'Administrators' ;ConvertTo-Json -InputObject @($gm) -Compress").
 			Return(connection.CmdResult{}, errors.New("test-error"))
 		_, err := c.GroupMemberList(ctx, GroupMemberListParams{Name: "Administrators"})
 		suite.EqualError(err, "windows.local.accounts.GroupMemberList: test-error")
