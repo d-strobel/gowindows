@@ -23,6 +23,10 @@ type RecordA struct {
 
 // convertOutput converts the unmarshaled JSON output from the recordObject to a RecordA object.
 func (r *RecordA) convertOutput(o []recordObject) error {
+	if len(o) == 0 {
+		return errors.New("no record found")
+	}
+
 	// Set the values of the first object to the RecordA object.
 	r.DistinguishedName = o[0].DistinguishedName
 	r.Name = o[0].Name

@@ -372,3 +372,10 @@ func (suite *DnsServerUnitTestSuite) TestRecordADelete() {
 		suite.NoError(err)
 	})
 }
+
+// Test the convertOutput method with an empty output.
+func (suite *DnsServerUnitTestSuite) TestRecordAConvertOutputEmpty() {
+	r := RecordA{}
+	suite.Error(r.convertOutput(nil))
+	suite.Error(r.convertOutput([]recordObject{}))
+}
