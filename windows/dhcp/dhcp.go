@@ -6,20 +6,12 @@ package dhcp
 
 import (
 	"context"
-	"encoding/json"
 	"net/netip"
 
-	"fmt"
-
 	"github.com/d-strobel/gowindows/connection"
+	"github.com/d-strobel/gowindows/internal/pwsh"
 	"github.com/d-strobel/gowindows/parsing"
-	"github.com/d-strobel/gowindows/winerror"
 )
-
-// dhcp is a type constraint for the run function, ensuring it works with specific types.
-type dhcp interface {
-	ScopeV4 | ExclusionRangeV4 | FailoverV4
-}
 
 // addressString is used to unmarshal the JSON output of an IP address object represented by a string.
 type addressString struct {
@@ -57,40 +49,7 @@ func NewClientWithParser(conn connection.Connection, parsing func(string) (strin
 	return &Client{Connection: conn, decodeCliXmlErr: parsing}
 }
 
-// run runs a PowerShell command against a Windows system, handles the command results,
-// and unmarshals the output into a local object type.
-func run[T dhcp](ctx context.Context, c *Client, cmd string, t *T) error {
-	// Run the command
-	result, err := c.Connection.RunWithPowershell(ctx, cmd)
-	if err != nil {
-		return err
-	}
-
-	// Handle stderr
-	if result.StdErr != "" {
-		stderr, err := c.decodeCliXmlErr(result.StdErr)
-		if err != nil {
-			return err
-		}
-
-		if stderr != "" {
-			return winerror.FromPwsh(stderr)
-		}
-	}
-
-	// Handle a failure without an error record on stderr
-	if result.ExitCode != 0 {
-		return fmt.Errorf("command failed with exit code %d", result.ExitCode)
-	}
-
-	if result.StdOut == "" {
-		return nil
-	}
-
-	// Unmarshal stdout
-	if err = json.Unmarshal([]byte(result.StdOut), &t); err != nil {
-		return err
-	}
-
-	return nil
+// run runs a PowerShell command and unmarshals the output into v, see pwsh.Run.
+func run(ctx context.Context, c *Client, cmd string, v any) error {
+	return pwsh.Run(ctx, c.Connection, c.decodeCliXmlErr, cmd, v)
 }
