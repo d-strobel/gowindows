@@ -76,13 +76,14 @@ func (c *Connection) RunWithPowershell(ctx context.Context, cmd string) (connect
 func (c *Connection) Run(ctx context.Context, cmd string) (connection.CmdResult, error) {
 	var r connection.CmdResult
 
-	stdout, stderr, _, err := c.Client.RunWithContextWithString(ctx, cmd, "")
+	stdout, stderr, exitCode, err := c.Client.RunWithContextWithString(ctx, cmd, "")
 	if err != nil {
 		return r, err
 	}
 
 	r.StdErr = stderr
 	r.StdOut = stdout
+	r.ExitCode = exitCode
 
 	return r, nil
 }

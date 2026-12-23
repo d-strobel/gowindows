@@ -8,10 +8,10 @@
 package ssh
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
-	"io"
-	"sync"
 
 	"github.com/d-strobel/gowindows/connection"
 	"github.com/d-strobel/gowindows/parsing"
@@ -85,7 +85,8 @@ func (c *Connection) RunWithPowershell(ctx context.Context, cmd string) (connect
 }
 
 // Run runs a command using the configured SSH connection and context.
-// It returns the result of the command execution, including stdout and stderr.
+// It returns the result of the command execution, including stdout, stderr and the exit code.
+// A non-zero exit code is not treated as an error.
 func (c *Connection) Run(ctx context.Context, cmd string) (connection.CmdResult, error) {
 	var r connection.CmdResult
 
@@ -96,74 +97,29 @@ func (c *Connection) Run(ctx context.Context, cmd string) (connection.CmdResult,
 	}
 	defer func() { _ = s.Close() }()
 
-	// Prepare channels for stdout, stderr and errors.
-	stdoutChan := make(chan string)
-	stderrChan := make(chan string)
-	errChan := make(chan error)
+	var stdout, stderr bytes.Buffer
+	s.Stdout = &stdout
+	s.Stderr = &stderr
 
-	// Use a WaitGroup to wait for the goroutines to finish.
-	var wg sync.WaitGroup
+	// Buffered, so the goroutine never blocks if we return early on ctx.Done().
+	done := make(chan error, 1)
+	go func() { done <- s.Run(cmd) }()
 
-	// Goroutine to handle stdout.
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-
-		stdout, err := s.StdoutPipe()
-		if err != nil {
-			errChan <- err
-			return
-		}
-
-		stdoutBytes, err := io.ReadAll(stdout)
-		if err != nil {
-			errChan <- err
-			return
-		}
-		stdoutChan <- string(stdoutBytes)
-	}()
-
-	// Goroutine to handle stderr.
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-
-		stderr, err := s.StderrPipe()
-		if err != nil {
-			errChan <- err
-			return
-		}
-
-		stderrBytes, err := io.ReadAll(stderr)
-		if err != nil {
-			errChan <- err
-			return
-		}
-		stderrChan <- string(stderrBytes)
-	}()
-
-	// Start the command execution.
-	if err := s.Start(cmd); err != nil {
-		return r, err
-	}
-
-	// Wait for the goroutines to finish.
-	go func() {
-		wg.Wait()
-		close(stdoutChan)
-		close(stderrChan)
-		close(errChan)
-	}()
-
-	// Wait for the command to complete with context support.
 	select {
 	case <-ctx.Done():
-		_ = s.Signal(ssh.SIGINT)
+		// Windows OpenSSH ignores signals, closing the session stops the command
+		// and unblocks s.Run.
+		_ = s.Close()
 		return r, ctx.Err()
-	case err := <-errChan:
+	case err := <-done:
+		r.StdOut = stdout.String()
+		r.StdErr = stderr.String()
+
+		var exitErr *ssh.ExitError
+		if errors.As(err, &exitErr) {
+			r.ExitCode = exitErr.ExitStatus()
+			return r, nil
+		}
 		return r, err
-	case r.StdOut = <-stdoutChan:
-		r.StdErr = <-stderrChan
-		return r, nil
 	}
 }

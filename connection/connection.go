@@ -21,11 +21,14 @@ type Connection interface {
 	Close() error
 }
 
-// CmdResult represents the result of executing a Cmd command, including stdout and stderr.
+// CmdResult represents the result of executing a Cmd command, including stdout, stderr and the exit code.
 type CmdResult struct {
 	// StdOut contains the standard output of the command.
 	StdOut string
 
 	// StdErr contains the standard error output of the command.
 	StdErr string
+
+	// ExitCode contains the exit code of the command.
+	ExitCode int
 }
