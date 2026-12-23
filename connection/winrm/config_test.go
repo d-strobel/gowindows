@@ -1,7 +1,6 @@
 package winrm
 
 func (suite *WinRMUnitTestSuite) TestValidate() {
-	suite.T().Parallel()
 
 	suite.Run("should be a valide WinRM config", func() {
 		tcs := []struct {
@@ -67,7 +66,6 @@ func (suite *WinRMUnitTestSuite) TestValidate() {
 }
 
 func (suite *WinRMUnitTestSuite) TestDefaults() {
-	suite.T().Parallel()
 
 	suite.Run("should set the default values", func() {
 		tcs := []struct {

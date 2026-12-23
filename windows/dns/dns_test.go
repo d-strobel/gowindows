@@ -31,7 +31,6 @@ func (suite *DnsServerUnitTestSuite) TestNewClient() {
 }
 
 func (suite *DnsServerUnitTestSuite) TestDnsServerRun() {
-	suite.T().Parallel()
 
 	suite.Run("should return a zone", func() {
 		ctx, cancel := context.WithCancel(context.Background())

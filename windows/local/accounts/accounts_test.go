@@ -32,7 +32,6 @@ func (suite *LocalUnitTestSuite) TestNewClient() {
 }
 
 func (suite *LocalUnitTestSuite) TestLocalRun() {
-	suite.T().Parallel()
 
 	suite.Run("should return the user group", func() {
 		ctx, cancel := context.WithCancel(context.Background())

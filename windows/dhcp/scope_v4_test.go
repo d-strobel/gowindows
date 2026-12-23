@@ -67,7 +67,6 @@ func (suite *DhcpServerUnitTestSuite) TestScopeV4ReadPwshCommand() {
 }
 
 func (suite *DhcpServerUnitTestSuite) TestScopeV4Read() {
-	suite.T().Parallel()
 
 	suite.Run("should return the correct ScopeV4 (Read)", func() {
 		ctx, cancel := context.WithCancel(context.Background())

@@ -49,7 +49,6 @@ func (suite *WinErrorUnitTestSuite) TestNew() {
 }
 
 func (suite *WinErrorUnitTestSuite) TestErrorf() {
-	suite.T().Parallel()
 
 	suite.Run("should create a new WinError with default string", func() {
 		expectedErr := &WinError{
@@ -83,7 +82,6 @@ func (suite *WinErrorUnitTestSuite) TestErrorf() {
 }
 
 func (suite *WinErrorUnitTestSuite) TestUnwrapCommand() {
-	suite.T().Parallel()
 
 	suite.Run("should return the unwrapped command from the WinError object", func() {
 		err := &WinError{

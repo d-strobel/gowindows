@@ -47,7 +47,6 @@ func TestDotnetTimeUnitTestSuite(t *testing.T) {
 }
 
 func (suite *DotnetTimeUnitTestSuite) TestUnmarshalJSON() {
-	suite.T().Parallel()
 
 	suite.Run("should unmarshal the dotnet timestring to DotnetTime object", func() {
 		winTime := DotnetTime{}

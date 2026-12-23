@@ -53,7 +53,6 @@ func TestCimTimeDurationUnitTestSuite(t *testing.T) {
 }
 
 func (suite *CimTimeDurationUnitTestSuite) TestUnmarshalJSON() {
-	suite.T().Parallel()
 
 	suite.Run("should unmarshal the CimInstance duration json to CimTimeDuration", func() {
 		cimTime := CimTimeDuration{}

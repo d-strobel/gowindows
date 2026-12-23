@@ -87,7 +87,6 @@ func TestCLIXMLUnitTestSuite(t *testing.T) {
 }
 
 func (suite *CLIXMLUnitTestSuite) TestUnmarshal() {
-	suite.T().Parallel()
 
 	suite.Run("should unmarshal correctly", func() {
 		actualResult := &clixml{}
@@ -103,7 +102,6 @@ func (suite *CLIXMLUnitTestSuite) TestUnmarshal() {
 }
 
 func (suite *CLIXMLUnitTestSuite) TestStringSlice() {
-	suite.T().Parallel()
 
 	suite.Run("should return the expected string slice", func() {
 		actualResult := suite.expectedUnmarshaledCLIXML.stringSlice()
@@ -128,7 +126,6 @@ func (suite *CLIXMLUnitTestSuite) TestStringSlice() {
 }
 
 func (suite *CLIXMLUnitTestSuite) TestDecodeCLIXML() {
-	suite.T().Parallel()
 
 	suite.Run("should return expected result", func() {
 		actualResult, err := DecodeCliXmlErr(suite.cliXMLError)

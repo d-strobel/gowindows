@@ -142,7 +142,6 @@ func (suite *DnsServerUnitTestSuite) TestRecordCNameCreatePwshCommand() {
 }
 
 func (suite *DnsServerUnitTestSuite) TestRecordCNameCreate() {
-	suite.T().Parallel()
 
 	suite.Run("should return the correct record", func() {
 		ctx, cancel := context.WithCancel(context.Background())

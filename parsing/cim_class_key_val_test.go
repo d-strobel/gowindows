@@ -75,7 +75,6 @@ func TestCimClassKeyValUnitTestSuite(t *testing.T) {
 }
 
 func (suite *CimClassKeyValUnitTestSuite) TestUnmarshalJSON() {
-	suite.T().Parallel()
 
 	suite.Run("should unmarshal the whole CimClass correctly", func() {
 		testCimClass := TestCimClass{}
