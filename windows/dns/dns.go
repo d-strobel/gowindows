@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"errors"
+	"fmt"
 
 	"github.com/d-strobel/gowindows/connection"
 	"github.com/d-strobel/gowindows/parsing"
@@ -74,7 +75,14 @@ func run[T dns](ctx context.Context, c *Client, cmd string, d *T) error {
 			return err
 		}
 
-		return errors.New(stderr)
+		if stderr != "" {
+			return errors.New(stderr)
+		}
+	}
+
+	// Handle a failure without an error record on stderr
+	if result.ExitCode != 0 {
+		return fmt.Errorf("command failed with exit code %d", result.ExitCode)
 	}
 
 	if result.StdOut == "" {

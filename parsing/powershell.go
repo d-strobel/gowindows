@@ -12,8 +12,9 @@ import (
 // It encodes the command to UTF-16-LE and then to base64.
 // It returns a valid powershell.exe command with no profile and the encoded command.
 func EncodePwshCmd(cmd string) (string, error) {
-	// Disable unnecessary progress bars which is considered as stderr.
-	cmd = fmt.Sprintf("$ProgressPreference = 'SilentlyContinue'; %s", cmd)
+	// Stop on the first error, so a failing command doesn't leave partially applied changes,
+	// and disable progress bars, which would be written to stderr.
+	cmd = fmt.Sprintf("$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; %s", cmd)
 
 	// Encode string to UTF16-LE.
 	encoder := unicode.UTF16(unicode.LittleEndian, unicode.IgnoreBOM).NewEncoder()

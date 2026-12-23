@@ -48,4 +48,38 @@ func (suite *DhcpServerUnitTestSuite) TestDhcpRun() {
 		suite.NoError(err)
 		suite.Equal(expectedScopeV4, s)
 	})
+
+	suite.Run("should ignore stderr without error records", func() {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		mockConn := mockConnection.NewMockConnection(suite.T())
+		c := &Client{
+			Connection:      mockConn,
+			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+		}
+		cmd := "Some-Command"
+		mockConn.EXPECT().
+			RunWithPowershell(ctx, cmd).
+			Return(connection.CmdResult{StdErr: "#< CLIXML warning only"}, nil)
+		var v ScopeV4
+		err := run(ctx, c, cmd, &v)
+		suite.NoError(err)
+	})
+
+	suite.Run("should error on non-zero exit code with empty stderr", func() {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		mockConn := mockConnection.NewMockConnection(suite.T())
+		c := &Client{
+			Connection:      mockConn,
+			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+		}
+		cmd := "Some-Command"
+		mockConn.EXPECT().
+			RunWithPowershell(ctx, cmd).
+			Return(connection.CmdResult{ExitCode: 1}, nil)
+		var v ScopeV4
+		err := run(ctx, c, cmd, &v)
+		suite.EqualError(err, "command failed with exit code 1")
+	})
 }

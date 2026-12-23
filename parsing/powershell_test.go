@@ -18,7 +18,7 @@ func TestPowershellUnitTestSuite(t *testing.T) {
 func (suite *PowershellUnitTestSuite) TestEncodePwshCmd() {
 	suite.Run("should return the correct encoded powershell string", func() {
 		cmd := "Get-LocalUser"
-		expectedPwshCmd := "powershell.exe -NoProfile -EncodedCommand JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQAgAD0AIAAnAFMAaQBsAGUAbgB0AGwAeQBDAG8AbgB0AGkAbgB1AGUAJwA7ACAARwBlAHQALQBMAG8AYwBhAGwAVQBzAGUAcgA="
+		expectedPwshCmd := "powershell.exe -NoProfile -EncodedCommand JABFAHIAcgBvAHIAQQBjAHQAaQBvAG4AUAByAGUAZgBlAHIAZQBuAGMAZQAgAD0AIAAnAFMAdABvAHAAJwA7ACAAJABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQAgAD0AIAAnAFMAaQBsAGUAbgB0AGwAeQBDAG8AbgB0AGkAbgB1AGUAJwA7ACAARwBlAHQALQBMAG8AYwBhAGwAVQBzAGUAcgA="
 		actualPwshCmd, err := EncodePwshCmd(cmd)
 		suite.NoError(err)
 		suite.Equal(expectedPwshCmd, actualPwshCmd)

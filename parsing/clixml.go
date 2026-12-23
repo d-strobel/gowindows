@@ -8,18 +8,37 @@ import (
 )
 
 // clixml represents the structure for unmarshaling CLIXML.
+// Xml only contains the error records (S="Error").
 type clixml struct {
-	Xml []string `xml:"S"`
+	Xml []string
+}
+
+// clixmlRecord represents a single <S> record of a CLIXML document.
+// The S attribute is the stream, e.g. Error, warning, verbose or debug.
+type clixmlRecord struct {
+	Stream string `xml:"S,attr"`
+	Value  string `xml:",chardata"`
 }
 
 // unmarshal unmarshals a CLIXML string to an XML object.
+// Records of other streams than Error (warning, verbose, debug, ...) are dropped.
 func (x *clixml) unmarshal(clixml string) error {
 	// Remove CLIXML identifier
 	clixml = strings.ReplaceAll(clixml, "#< CLIXML", "")
 
 	// Unmarshal to XML
-	if err := xml.Unmarshal([]byte(clixml), &x); err != nil {
+	var doc struct {
+		Records []clixmlRecord `xml:"S"`
+	}
+	if err := xml.Unmarshal([]byte(clixml), &doc); err != nil {
 		return err
+	}
+
+	x.Xml = []string{}
+	for _, r := range doc.Records {
+		if strings.EqualFold(r.Stream, "Error") {
+			x.Xml = append(x.Xml, r.Value)
+		}
 	}
 
 	return nil
@@ -50,6 +69,7 @@ func (x *clixml) stringSlice() []string {
 
 // DecodeCliXmlErr converts a CLIXML error string to a
 // human-readable PowerShell error message.
+// Only error records are returned; it returns an empty string if there are none.
 func DecodeCliXmlErr(text string) (string, error) {
 	// Check if input string is a valid CLIXML document
 	if !strings.Contains(text, "#< CLIXML") {
