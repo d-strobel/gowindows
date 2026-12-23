@@ -9,6 +9,7 @@ package winrm
 
 import (
 	"context"
+	"errors"
 
 	"github.com/d-strobel/gowindows/connection"
 	"github.com/d-strobel/gowindows/parsing"
@@ -22,6 +23,14 @@ type Connection struct {
 
 // NewConnection creates a new WinRM client based on the provided WinRM configuration.
 func NewConnection(config *Config) (*Connection, error) {
+	if config == nil {
+		return nil, errors.New("winrm: Config must not be nil")
+	}
+
+	// Work on a copy so the caller's Config is not mutated by defaults().
+	cfgCopy := *config
+	config = &cfgCopy
+
 	// Validate configuration
 	if err := config.validate(); err != nil {
 		return nil, err

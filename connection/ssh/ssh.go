@@ -26,6 +26,13 @@ type Connection struct {
 
 // NewConnection creates a new SSH client based on the provided configuration.
 func NewConnection(config *Config) (*Connection, error) {
+	if config == nil {
+		return nil, errors.New("ssh: Config must not be nil")
+	}
+
+	// Work on a copy so the caller's Config is not mutated by defaults().
+	cfgCopy := *config
+	config = &cfgCopy
 
 	// Validate configuration
 	if err := config.validate(); err != nil {
