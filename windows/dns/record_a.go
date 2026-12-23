@@ -97,7 +97,7 @@ func (c *Client) RecordARead(ctx context.Context, params RecordAReadParams) (Rec
 
 	// Convert the output to a RecordA object.
 	if err := r.convertOutput(o); err != nil {
-		return r, fmt.Errorf(cmd, "windows.dns.RecordARead: failed to convert output to RecordA object: %s", err)
+		return r, winerror.Errorf(cmd, "windows.dns.RecordARead: failed to convert output to RecordA object: %s", err)
 	}
 
 	return r, nil
@@ -182,7 +182,7 @@ func (c *Client) RecordACreate(ctx context.Context, params RecordACreateParams) 
 
 	// Convert the output to a RecordA object.
 	if err := r.convertOutput(o); err != nil {
-		return r, fmt.Errorf(cmd, "windows.dns.RecordACreate: failed to convert output to RecordA object: %s", err)
+		return r, winerror.Errorf(cmd, "windows.dns.RecordACreate: failed to convert output to RecordA object: %s", err)
 	}
 
 	return r, nil
@@ -246,7 +246,7 @@ func (c *Client) RecordAUpdate(ctx context.Context, params RecordAUpdateParams) 
 
 	// Convert the output to a RecordA object.
 	if err := r.convertOutput(o); err != nil {
-		return r, fmt.Errorf(cmd, "windows.dns.RecordAUpdate: failed to convert output to RecordA object: %s", err)
+		return r, winerror.Errorf(cmd, "windows.dns.RecordAUpdate: failed to convert output to RecordA object: %s", err)
 	}
 
 	return r, nil

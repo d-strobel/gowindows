@@ -3,11 +3,13 @@ package dns
 import (
 	"context"
 	"net/netip"
+	"strings"
 	"time"
 
 	"github.com/d-strobel/gowindows/connection"
 	mockConnection "github.com/d-strobel/gowindows/connection/mocks"
 	"github.com/d-strobel/gowindows/parsing"
+	"github.com/d-strobel/gowindows/winerror"
 )
 
 // Fixtures
@@ -187,6 +189,25 @@ func (suite *DnsServerUnitTestSuite) TestRecordARead() {
 			_, err := c.RecordARead(ctx, tc.inputParameters)
 			suite.EqualError(err, tc.expectedErr)
 		}
+	})
+}
+
+func (suite *DnsServerUnitTestSuite) TestRecordAReadConvertError() {
+	suite.Run("should return a WinError with the command on invalid output", func() {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		mockConn := mockConnection.NewMockConnection(suite.T())
+		c := &Client{
+			Connection:      mockConn,
+			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+		}
+		cmd := "$r=Get-DnsServerResourceRecord -RRType 'A' -Node -Name 'test' -ZoneName 'test.local' ;if($r.Count -ge 2){ConvertTo-Json $r -Compress}else{ConvertTo-Json @($r) -Compress}"
+		mockConn.EXPECT().
+			RunWithPowershell(ctx, cmd).
+			Return(connection.CmdResult{StdOut: strings.Replace(recordAJson, "2.2.2.2", "invalid", 1)}, nil)
+		_, err := c.RecordARead(ctx, RecordAReadParams{Name: "test", Zone: "test.local"})
+		suite.ErrorContains(err, "windows.dns.RecordARead: failed to convert output to RecordA object:")
+		suite.Equal(cmd, winerror.UnwrapCommand(err))
 	})
 }
 
