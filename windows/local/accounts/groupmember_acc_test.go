@@ -2,6 +2,7 @@ package accounts_test
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/d-strobel/gowindows/windows/local/accounts"
@@ -77,5 +78,34 @@ func (suite *LocalAccTestSuite) TestGroupMember4Delete() {
 		}
 		err := c.GroupMemberDelete(ctx, params)
 		suite.NoError(err)
+	}
+}
+
+// TestGroupMember5ListCount covers groups with zero, one and two members, because
+// PowerShell returns a single object instead of an array for one result.
+func (suite *LocalAccTestSuite) TestGroupMember5ListCount() {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	for i, c := range suite.clients {
+		group := fmt.Sprintf("gowindows-count-test-%d", i)
+		// Make sure the group doesn't exist before and is removed afterwards.
+		_ = c.GroupDelete(ctx, accounts.GroupDeleteParams{Name: group})
+		_, err := c.GroupCreate(ctx, accounts.GroupCreateParams{Name: group})
+		suite.Require().NoError(err)
+		defer func() { suite.NoError(c.GroupDelete(ctx, accounts.GroupDeleteParams{Name: group})) }()
+
+		members, err := c.GroupMemberList(ctx, accounts.GroupMemberListParams{Name: group})
+		suite.Require().NoError(err)
+		suite.Empty(members)
+
+		for count, member := range []string{"Guest", "DefaultAccount"} {
+			err = c.GroupMemberCreate(ctx, accounts.GroupMemberCreateParams{Name: group, Member: member})
+			suite.Require().NoError(err)
+
+			members, err = c.GroupMemberList(ctx, accounts.GroupMemberListParams{Name: group})
+			suite.Require().NoError(err)
+			suite.Len(members, count+1)
+		}
 	}
 }
