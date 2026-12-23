@@ -5,6 +5,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"golang.org/x/crypto/ssh"
@@ -19,11 +20,19 @@ const (
 
 // Config represents the configuration details for establishing an SSH connection.
 type Config struct {
-	Host           string
-	Port           int
-	Username       string
-	Password       string
-	PrivateKey     string
+	// Host is the hostname or IP address of the remote server. Required.
+	Host string
+	// Port is the SSH port of the remote server. Defaults to 22.
+	Port int
+	// Username is the user to authenticate as. Required.
+	Username string
+	// Password is used for password authentication.
+	// One of Password, PrivateKey or PrivateKeyPath is required.
+	Password string
+	// PrivateKey is a PEM encoded private key used for public key authentication.
+	// Takes precedence over PrivateKeyPath.
+	PrivateKey string
+	// PrivateKeyPath is the path to a PEM encoded private key file used for public key authentication.
 	PrivateKeyPath string
 	// HostKey is the expected public host key in authorized_keys format,
 	// e.g. "ssh-ed25519 AAAAC3...". Takes precedence over HostKeyFingerprint and KnownHostsPath.
@@ -34,7 +43,9 @@ type Config struct {
 	// KnownHostsPath defaults to ~/.ssh/known_hosts. It is ignored if Insecure, HostKey or
 	// HostKeyFingerprint is set.
 	KnownHostsPath string
-	Insecure       bool
+	// Insecure disables host key verification. Do not use in production.
+	// Takes precedence over HostKey, HostKeyFingerprint and KnownHostsPath.
+	Insecure bool
 	// Timeout is the maximum time for establishing the TCP connection and the SSH handshake.
 	// Defaults to 30s.
 	Timeout time.Duration
@@ -48,6 +59,14 @@ type Config struct {
 func (config *Config) validate() error {
 	if (config.Host == "" || config.Username == "") || (config.Password == "" && config.PrivateKey == "" && config.PrivateKeyPath == "") {
 		return fmt.Errorf("ssh: Config parameter 'Host', 'Username' and one of 'Password', 'PrivateKey', 'PrivateKeyPath' must be set")
+	}
+
+	if config.HostKeyFingerprint != "" && !strings.HasPrefix(config.HostKeyFingerprint, "SHA256:") {
+		return fmt.Errorf("ssh: Config parameter 'HostKeyFingerprint' must start with 'SHA256:'")
+	}
+
+	if config.KeepAliveInterval < 0 {
+		return fmt.Errorf("ssh: Config parameter 'KeepAliveInterval' must not be negative")
 	}
 
 	return nil
@@ -88,7 +107,7 @@ func (config *Config) knownHostCallback() (ssh.HostKeyCallback, error) {
 		want := config.HostKeyFingerprint
 		return func(_ string, _ net.Addr, key ssh.PublicKey) error {
 			if got := ssh.FingerprintSHA256(key); got != want {
-				return fmt.Errorf("ssh: host key fingerprint mismatch: got %s, want %s", got, want)
+				return fmt.Errorf("host key fingerprint mismatch: got %s, want %s", got, want)
 			}
 			return nil
 		}, nil

@@ -81,6 +81,24 @@ func (suite *SSHUnitTestSuite) TestValidate() {
 					Password: "test",
 				},
 			},
+			{
+				"HostKeyFingerprint without SHA256 prefix",
+				&Config{
+					Host:               "test",
+					Username:           "test",
+					Password:           "test",
+					HostKeyFingerprint: "uwhOzK",
+				},
+			},
+			{
+				"negative KeepAliveInterval",
+				&Config{
+					Host:              "test",
+					Username:          "test",
+					Password:          "test",
+					KeepAliveInterval: -time.Second,
+				},
+			},
 		}
 
 		for _, tc := range tcs {

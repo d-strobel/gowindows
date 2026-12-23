@@ -1,9 +1,19 @@
 package ssh
 
 import (
+	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/binary"
+	"net"
 	"testing"
+	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
+	"go.uber.org/goleak"
+	"golang.org/x/crypto/ssh"
 )
 
 // Unit test suite for all SSH functions.
@@ -28,4 +38,143 @@ func (suite *SSHUnitTestSuite) TestNewConnectionDoesNotMutateConfig() {
 func (suite *SSHUnitTestSuite) TestNewConnectionNilConfig() {
 	_, err := NewConnection(nil)
 	suite.Error(err)
+}
+
+// newTestServer starts an in-process SSH server that handles these exec commands:
+//   - "ok":   writes "out" to stdout, "err" to stderr and exits with 0
+//   - "fail": writes "boom" to stderr and exits with 3
+//   - "hang": blocks until the client closes the session
+//
+// It returns a connected *Connection. Everything is cleaned up with t.Cleanup.
+func newTestServer(t *testing.T) *Connection {
+	t.Helper()
+
+	_, priv, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	signer, err := ssh.NewSignerFromKey(priv)
+	require.NoError(t, err)
+
+	serverConfig := &ssh.ServerConfig{NoClientAuth: true}
+	serverConfig.AddHostKey(signer)
+
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+
+	serverDone := make(chan struct{})
+	go func() {
+		defer close(serverDone)
+		nc, err := l.Accept()
+		if err != nil {
+			return
+		}
+		defer func() { _ = nc.Close() }()
+
+		_, chans, reqs, err := ssh.NewServerConn(nc, serverConfig)
+		if err != nil {
+			return
+		}
+		go ssh.DiscardRequests(reqs)
+
+		for nch := range chans {
+			ch, chReqs, err := nch.Accept()
+			if err != nil {
+				return
+			}
+			go handleSession(ch, chReqs)
+		}
+	}()
+
+	client, err := ssh.Dial("tcp", l.Addr().String(), &ssh.ClientConfig{
+		User:            "test",
+		HostKeyCallback: ssh.InsecureIgnoreHostKey(), //nolint:gosec // test server
+		Timeout:         5 * time.Second,
+	})
+	require.NoError(t, err)
+
+	t.Cleanup(func() {
+		_ = client.Close()
+		_ = l.Close()
+		<-serverDone
+	})
+
+	return &Connection{Client: client}
+}
+
+func handleSession(ch ssh.Channel, reqs <-chan *ssh.Request) {
+	defer func() { _ = ch.Close() }()
+
+	exit := func(code uint32) {
+		payload := make([]byte, 4)
+		binary.BigEndian.PutUint32(payload, code)
+		_, _ = ch.SendRequest("exit-status", false, payload)
+	}
+
+	for req := range reqs {
+		if req.Type != "exec" {
+			_ = req.Reply(false, nil)
+			continue
+		}
+		_ = req.Reply(true, nil)
+
+		// Payload is a uint32 length-prefixed string.
+		cmd := string(req.Payload[4:])
+		switch cmd {
+		case "ok":
+			_, _ = ch.Write([]byte("out"))
+			_, _ = ch.Stderr().Write([]byte("err"))
+			exit(0)
+			return
+		case "fail":
+			_, _ = ch.Stderr().Write([]byte("boom"))
+			exit(3)
+			return
+		case "hang":
+			// Keep draining requests until the client closes the channel.
+		}
+	}
+}
+
+func TestRun(t *testing.T) {
+	// Registered first, so it runs after the server cleanup.
+	t.Cleanup(func() { goleak.VerifyNone(t) })
+
+	c := newTestServer(t)
+
+	t.Run("returns stdout, stderr and exit code 0", func(t *testing.T) {
+		r, err := c.Run(context.Background(), "ok")
+		require.NoError(t, err)
+		assert.Equal(t, "out", r.StdOut)
+		assert.Equal(t, "err", r.StdErr)
+		assert.Equal(t, 0, r.ExitCode)
+	})
+
+	t.Run("returns non-zero exit code without error", func(t *testing.T) {
+		r, err := c.Run(context.Background(), "fail")
+		require.NoError(t, err)
+		assert.Equal(t, "boom", r.StdErr)
+		assert.Equal(t, 3, r.ExitCode)
+	})
+
+	t.Run("returns on context cancellation without leaking goroutines", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+		defer cancel()
+
+		_, err := c.Run(ctx, "hang")
+		assert.ErrorIs(t, err, context.DeadlineExceeded)
+	})
+}
+
+func TestKeepAliveStopsOnClose(t *testing.T) {
+	defer goleak.VerifyNone(t)
+
+	c := newTestServer(t)
+	done := make(chan struct{})
+	go func() { keepAlive(c.Client, time.Hour); close(done) }()
+	require.NoError(t, c.Close())
+
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("keepAlive did not return")
+	}
 }
