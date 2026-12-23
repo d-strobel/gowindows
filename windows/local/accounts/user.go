@@ -28,7 +28,9 @@ func redactSecret(err error, secret string) error {
 	if redacted == msg {
 		return err
 	}
-	return errors.New(redacted)
+	// Flat error on purpose so Unwrap can't leak the secret,
+	// re-parsed to keep the PowerShell error classification.
+	return winerror.FromPwsh(redacted)
 }
 
 // User represents a Windows local user with its properties.

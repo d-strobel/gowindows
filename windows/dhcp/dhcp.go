@@ -9,11 +9,11 @@ import (
 	"encoding/json"
 	"net/netip"
 
-	"errors"
 	"fmt"
 
 	"github.com/d-strobel/gowindows/connection"
 	"github.com/d-strobel/gowindows/parsing"
+	"github.com/d-strobel/gowindows/winerror"
 )
 
 // dhcp is a type constraint for the run function, ensuring it works with specific types.
@@ -74,7 +74,7 @@ func run[T dhcp](ctx context.Context, c *Client, cmd string, t *T) error {
 		}
 
 		if stderr != "" {
-			return errors.New(stderr)
+			return winerror.FromPwsh(stderr)
 		}
 	}
 

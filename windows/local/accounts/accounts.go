@@ -8,10 +8,11 @@ import (
 	"context"
 	"encoding/json"
 
-	"errors"
 	"fmt"
+
 	"github.com/d-strobel/gowindows/connection"
 	"github.com/d-strobel/gowindows/parsing"
+	"github.com/d-strobel/gowindows/winerror"
 )
 
 // accounts is a type constraint for the run function, ensuring it works with specific types.
@@ -62,7 +63,7 @@ func run[T accounts](ctx context.Context, c *Client, cmd string, l *T) error {
 		}
 
 		if stderr != "" {
-			return errors.New(stderr)
+			return winerror.FromPwsh(stderr)
 		}
 	}
 

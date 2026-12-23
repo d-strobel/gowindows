@@ -7,6 +7,7 @@ import (
 
 	"github.com/d-strobel/gowindows/connection"
 	mockConnection "github.com/d-strobel/gowindows/connection/mocks"
+	"github.com/d-strobel/gowindows/winerror"
 	"github.com/stretchr/testify/suite"
 )
 
@@ -120,10 +121,8 @@ func (suite *LocalUnitTestSuite) TestLocalRun() {
 			RunWithPowershell(ctx, cmd).
 			Return(connection.CmdResult{StdOut: "", StdErr: "test-error"}, nil)
 		var g Group
-		expectedErr := errors.New("test-error")
 		err := run(ctx, c, cmd, &g)
-		suite.Error(err)
-		suite.Equal(expectedErr, err)
+		suite.Equal(winerror.FromPwsh("test-error"), err)
 	})
 
 	suite.Run("should return error from json unmarshal with incorrect json", func() {
@@ -176,4 +175,15 @@ func (suite *LocalUnitTestSuite) TestLocalRun() {
 		err := run(ctx, c, cmd, &v)
 		suite.EqualError(err, "command failed with exit code 1")
 	})
+}
+
+func (suite *LocalUnitTestSuite) TestRedactSecretKeepsClassification() {
+	pe := winerror.FromPwsh("New-LocalUser -Password 'secret' failed\n" +
+		"CategoryInfo          : ResourceExists: (u:String) [New-LocalUser], UserExistsException\n" +
+		"FullyQualifiedErrorId : UserExists,Microsoft.PowerShell.Commands.NewLocalUserCommand")
+	err := winerror.Errorf("cmd", "op: %w", redactSecret(pe, "secret"))
+
+	suite.NotContains(err.Error(), "secret'")
+	suite.ErrorIs(err, winerror.ErrAlreadyExists)
+	suite.Equal("UserExists", err.ErrorID)
 }

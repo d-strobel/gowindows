@@ -10,6 +10,7 @@ import (
 	"github.com/d-strobel/gowindows/connection/ssh"
 	"github.com/d-strobel/gowindows/connection/winrm"
 	"github.com/d-strobel/gowindows/windows/local/accounts"
+	"github.com/d-strobel/gowindows/winerror"
 	"github.com/stretchr/testify/suite"
 )
 
@@ -99,6 +100,13 @@ func (suite *LocalAccTestSuite) TestRunErrorHandling() {
 			_, err := c.UserRead(ctx, accounts.UserReadParams{Name: "gowindows-does-not-exist"})
 			suite.Require().Error(err)
 			suite.Contains(err.Error(), "gowindows-does-not-exist")
+			suite.ErrorIs(err, winerror.ErrNotFound)
+		})
+
+		suite.Run(name+": existing object is classified as already exists", func() {
+			_, err := c.GroupCreate(ctx, accounts.GroupCreateParams{Name: "Administrators"})
+			suite.Require().Error(err)
+			suite.ErrorIs(err, winerror.ErrAlreadyExists)
 		})
 
 		suite.Run(name+": warning does not fail the command", func() {

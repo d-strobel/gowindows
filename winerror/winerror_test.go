@@ -3,6 +3,7 @@ package winerror
 import (
 	"context"
 	"errors"
+	"fmt"
 	"github.com/stretchr/testify/suite"
 	"testing"
 )
@@ -104,4 +105,74 @@ func (suite *WinErrorUnitTestSuite) TestErrorfWrap() {
 		suite.ErrorIs(err, context.DeadlineExceeded)
 		suite.EqualError(err, "op: context deadline exceeded")
 	})
+}
+
+func (suite *WinErrorUnitTestSuite) TestUnwrapCommandWrapped() {
+	err := fmt.Errorf("outer: %w", New("test-command", errors.New("error-message")))
+	suite.Equal("test-command", UnwrapCommand(err))
+}
+
+func (suite *WinErrorUnitTestSuite) TestFromPwsh() {
+	tcs := []struct {
+		name     string
+		msg      string
+		category string
+		errorID  string
+		notFound bool
+		exists   bool
+	}{
+		{
+			name: "not found",
+			msg: "Get-LocalUser : User test was not found.\nAt line:1 char:1\n" +
+				"CategoryInfo          : ObjectNotFound: (test:String) [Get-LocalUser], UserNotFoundException\n" +
+				"FullyQualifiedErrorId : UserNotFound,Microsoft.PowerShell.Commands.GetLocalUserCommand",
+			category: "ObjectNotFound",
+			errorID:  "UserNotFound",
+			notFound: true,
+		},
+		{
+			name: "already exists",
+			msg: "Add-DnsServerResourceRecordPTR : Failed to create resource record.\n" +
+				"CategoryInfo          : ResourceExists: (terratest:root/Microsoft/...ResourceRecordPTR) [Add-DnsServerResourceRecordPTR], CimException\n" +
+				"FullyQualifiedErrorId : WIN32 9711,Add-DnsServerResourceRecordPTR",
+			category: "ResourceExists",
+			errorID:  "WIN32 9711",
+			exists:   true,
+		},
+		{
+			name: "other category",
+			msg: "CategoryInfo          : InvalidArgument: (:) [Set-ADOrganizationalUnit], ParameterBindingException\n" +
+				"FullyQualifiedErrorId : NamedParameterNotFound,Microsoft.ActiveDirectory ",
+			category: "InvalidArgument",
+			errorID:  "NamedParameterNotFound",
+		},
+		{
+			name: "no error record fields",
+			msg:  "something failed",
+		},
+	}
+
+	for _, tc := range tcs {
+		suite.Run(tc.name, func() {
+			// Same shape as the windows/** packages: run() error wrapped by Errorf, then by the caller.
+			err := fmt.Errorf("outer: %w", Errorf("cmd", "op: %w", FromPwsh(tc.msg)))
+			suite.EqualError(err, "outer: op: "+tc.msg)
+			suite.Equal(tc.notFound, errors.Is(err, ErrNotFound))
+			suite.Equal(tc.exists, errors.Is(err, ErrAlreadyExists))
+
+			var we *WinError
+			suite.Require().True(errors.As(err, &we))
+			suite.Equal("cmd", we.Command)
+			suite.Equal(tc.category, we.Category)
+			suite.Equal(tc.errorID, we.ErrorID)
+		})
+	}
+}
+
+func (suite *WinErrorUnitTestSuite) TestSentinelWrapped() {
+	// Errors created without PowerShell (e.g. empty results) wrap the sentinel directly.
+	err := Errorf("cmd", "record %w", ErrNotFound)
+	suite.ErrorIs(err, ErrNotFound)
+	suite.NotErrorIs(err, ErrAlreadyExists)
+	suite.Empty(err.Category)
 }

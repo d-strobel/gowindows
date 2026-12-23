@@ -57,7 +57,7 @@ func (c *Client) ExclusionRangeV4Read(ctx context.Context, params ExclusionRange
 
 	// If the output of the command is empty, return an error.
 	if !s.ScopeId.Address.Is4() {
-		return s, winerror.Errorf(cmd, "windows.dhcp.ExclusionRangeV4Read: exclusion range not found")
+		return s, winerror.Errorf(cmd, "windows.dhcp.ExclusionRangeV4Read: exclusion range %w", winerror.ErrNotFound)
 	}
 
 	return s, nil
