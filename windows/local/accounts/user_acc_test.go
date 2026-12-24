@@ -96,21 +96,154 @@ func (suite *LocalAccTestSuite) TestUser4Update() {
 	for i, c := range suite.clients {
 		params := accounts.UserUpdateParams{
 			Name:           fmt.Sprintf("Test-User-%d", i),
-			Description:    "Updated - This is a test user",
-			FullName:       fmt.Sprintf("Updated-Full-Test-User-%d", i),
+			Description:    new("Updated - This is a test user"),
+			FullName:       new(fmt.Sprintf("Updated-Full-Test-User-%d", i)),
 			Password:       "Start123!!!3",
-			AccountExpires: accountExpires,
-			Enabled:        false,
+			AccountExpires: &accountExpires,
+			Enabled:        new(false),
 		}
 		err := c.UserUpdate(ctx, params)
 		suite.Require().NoError(err)
 
 		u, err := c.UserRead(ctx, accounts.UserReadParams{Name: params.Name})
 		suite.Require().NoError(err)
-		suite.Equal(params.Description, u.Description)
-		suite.Equal(params.FullName, u.FullName)
+		suite.Equal(*params.Description, u.Description)
+		suite.Equal(*params.FullName, u.FullName)
 		suite.Equal(accountExpires, u.AccountExpires)
 		suite.False(u.Enabled)
+	}
+}
+
+// TestUser4UpdatePartial verifies that UserUpdate only changes the fields that are set.
+func (suite *LocalAccTestSuite) TestUser4UpdatePartial() {
+	ctx := context.Background()
+
+	accountExpires := time.Now().UTC().AddDate(3, 0, 0).Truncate(time.Hour)
+
+	for i, c := range suite.clients {
+		name := fmt.Sprintf("Test-User-%d", i)
+
+		// Each case builds on the state left by the previous one.
+		tcs := []struct {
+			description string
+			params      accounts.UserUpdateParams
+			// change applies the expected changes to the user read before the update.
+			change func(u *accounts.User)
+		}{
+			{
+				"only Name changes nothing",
+				accounts.UserUpdateParams{Name: name},
+				func(u *accounts.User) {},
+			},
+			{
+				"only Password",
+				accounts.UserUpdateParams{Name: name, Password: "Start123!!!4"},
+				func(u *accounts.User) {},
+			},
+			{
+				"only Description",
+				accounts.UserUpdateParams{Name: name, Description: new("Partial update")},
+				func(u *accounts.User) { u.Description = "Partial update" },
+			},
+			{
+				"only FullName",
+				accounts.UserUpdateParams{Name: name, FullName: new("Partial-Full-Name")},
+				func(u *accounts.User) { u.FullName = "Partial-Full-Name" },
+			},
+			{
+				"clear Description",
+				accounts.UserUpdateParams{Name: name, Description: new("")},
+				func(u *accounts.User) { u.Description = "" },
+			},
+			{
+				"clear FullName",
+				accounts.UserUpdateParams{Name: name, FullName: new("")},
+				func(u *accounts.User) { u.FullName = "" },
+			},
+			{
+				"enable",
+				accounts.UserUpdateParams{Name: name, Enabled: new(true)},
+				func(u *accounts.User) { u.Enabled = true },
+			},
+			{
+				"disable",
+				accounts.UserUpdateParams{Name: name, Enabled: new(false)},
+				func(u *accounts.User) { u.Enabled = false },
+			},
+			{
+				"only AccountExpires",
+				accounts.UserUpdateParams{Name: name, AccountExpires: &accountExpires},
+				func(u *accounts.User) { u.AccountExpires = accountExpires },
+			},
+			{
+				"AccountNeverExpires",
+				accounts.UserUpdateParams{Name: name, AccountNeverExpires: true},
+				func(u *accounts.User) { u.AccountExpires = time.Time{} },
+			},
+			{
+				"UserMayChangePassword on",
+				accounts.UserUpdateParams{Name: name, UserMayChangePassword: new(true)},
+				func(u *accounts.User) { u.UserMayChangePassword = true },
+			},
+			{
+				"UserMayChangePassword off",
+				accounts.UserUpdateParams{Name: name, UserMayChangePassword: new(false)},
+				func(u *accounts.User) { u.UserMayChangePassword = false },
+			},
+			{
+				"PasswordNeverExpires off",
+				accounts.UserUpdateParams{Name: name, PasswordNeverExpires: new(false)},
+				func(u *accounts.User) {},
+			},
+			{
+				"PasswordNeverExpires on",
+				accounts.UserUpdateParams{Name: name, PasswordNeverExpires: new(true)},
+				func(u *accounts.User) {},
+			},
+		}
+
+		for _, tc := range tcs {
+			suite.Run(fmt.Sprintf("%T: %s", c.Connection, tc.description), func() {
+				before, err := c.UserRead(ctx, accounts.UserReadParams{Name: name})
+				suite.Require().NoError(err)
+
+				suite.Require().NoError(c.UserUpdate(ctx, tc.params))
+
+				after, err := c.UserRead(ctx, accounts.UserReadParams{Name: name})
+				suite.Require().NoError(err)
+
+				expected := before
+				tc.change(&expected)
+
+				// PasswordNeverExpires is only visible through PasswordExpires.
+				if tc.params.PasswordNeverExpires != nil {
+					suite.Equal(*tc.params.PasswordNeverExpires, after.PasswordExpires.IsZero())
+					expected.PasswordExpires = after.PasswordExpires
+				}
+
+				// Setting a password moves the password related timestamps.
+				if tc.params.Password != "" {
+					suite.True(after.PasswordLastSet.After(before.PasswordLastSet))
+					expected.PasswordLastSet = after.PasswordLastSet
+					expected.PasswordChangeableDate = after.PasswordChangeableDate
+					expected.PasswordExpires = after.PasswordExpires
+				}
+
+				suite.Equal(expected, after)
+			})
+		}
+
+		// Update by SID instead of Name.
+		u, err := c.UserRead(ctx, accounts.UserReadParams{Name: name})
+		suite.Require().NoError(err)
+
+		err = c.UserUpdate(ctx, accounts.UserUpdateParams{SID: u.SID, Description: new("Updated by SID"), Enabled: new(true)})
+		suite.Require().NoError(err)
+
+		u, err = c.UserRead(ctx, accounts.UserReadParams{Name: name})
+		suite.Require().NoError(err)
+		suite.Equal("Updated by SID", u.Description)
+		suite.True(u.Enabled)
 	}
 }
 

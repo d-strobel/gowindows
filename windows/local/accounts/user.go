@@ -255,78 +255,96 @@ type UserUpdateParams struct {
 
 	// Specifies a comment for the user account.
 	// The maximum length is 48 characters.
-	Description string
+	// Nil leaves it unchanged, an empty string clears it.
+	Description *string
 
 	// Specifies a security ID (SID) of user account.
 	SID string
 
-	// Specifies when the user account expires.
-	// If you don't specify this parameter, the account doesn't expire.
-	AccountExpires time.Time
+	// Specifies when the user account expires. Must be in the future.
+	// Nil leaves it unchanged.
+	AccountExpires *time.Time
+
+	// Removes the expiration date of the user account.
+	// Can't be combined with AccountExpires.
+	AccountNeverExpires bool
 
 	// Indicates whether the account is enabled.
-	Enabled bool
+	// Nil leaves it unchanged.
+	Enabled *bool
 
 	// Specifies the full name for the user account.
 	// The full name differs from the user name of the user account.
-	FullName string
+	// Nil leaves it unchanged, an empty string clears it.
+	FullName *string
 
 	// Specifies a password for the user account.
+	// An empty string leaves it unchanged.
 	Password string
 
 	// Indicates whether the new user's password expires.
-	PasswordNeverExpires bool
+	// Nil leaves it unchanged.
+	PasswordNeverExpires *bool
 
 	// Indicates that the user can change the password on the user account.
-	UserMayChangePassword bool
+	// Nil leaves it unchanged.
+	UserMayChangePassword *bool
 }
 
 // pwshCommand returns a PowerShell command for updating a local user.
 func (params UserUpdateParams) pwshCommand() string {
-	// Base commands
-	cmd1 := []string{"Set-LocalUser"}
-	cmd2 := []string{}
-
-	if params.Enabled {
-		cmd2 = append(cmd2, "Enable-LocalUser")
-	} else {
-		cmd2 = append(cmd2, "Disable-LocalUser")
-	}
-
-	// Add parameters
-	// Prefer SID over Name to identify group
+	// Prefer SID over Name to identify the user
+	identity := fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name))
 	if params.SID != "" {
-		cmd1 = append(cmd1, fmt.Sprintf("-SID %s", parsing.QuotePwshString(params.SID)))
-		cmd2 = append(cmd2, fmt.Sprintf("-SID %s", parsing.QuotePwshString(params.SID)))
-	} else if params.Name != "" {
-		cmd1 = append(cmd1, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
-		cmd2 = append(cmd2, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
+		identity = fmt.Sprintf("-SID %s", parsing.QuotePwshString(params.SID))
 	}
 
-	if params.AccountExpires.Compare(time.Now()) == 1 {
+	// Add only the parameters that are set
+	cmd := []string{"Set-LocalUser", identity}
+
+	if params.AccountExpires != nil {
 		accountExpires := params.AccountExpires.UTC().Format(time.RFC3339)
-		cmd1 = append(cmd1, fmt.Sprintf("-AccountExpires $(Get-Date %s)", parsing.QuotePwshString(accountExpires)))
-	} else {
-		cmd1 = append(cmd1, "-AccountNeverExpires")
+		cmd = append(cmd, fmt.Sprintf("-AccountExpires $(Get-Date %s)", parsing.QuotePwshString(accountExpires)))
 	}
 
-	// Always set Description and FullName to allow removal of these parameters
-	cmd1 = append(cmd1, fmt.Sprintf("-Description %s", parsing.QuotePwshString(params.Description)))
-	cmd1 = append(cmd1, fmt.Sprintf("-FullName %s", parsing.QuotePwshString(params.FullName)))
+	if params.AccountNeverExpires {
+		cmd = append(cmd, "-AccountNeverExpires")
+	}
+
+	if params.Description != nil {
+		cmd = append(cmd, fmt.Sprintf("-Description %s", parsing.QuotePwshString(*params.Description)))
+	}
+
+	if params.FullName != nil {
+		cmd = append(cmd, fmt.Sprintf("-FullName %s", parsing.QuotePwshString(*params.FullName)))
+	}
 
 	if params.Password != "" {
-		cmd1 = append(cmd1, fmt.Sprintf("-Password $(ConvertTo-SecureString -String %s -AsPlainText -Force)", parsing.QuotePwshString(params.Password)))
+		cmd = append(cmd, fmt.Sprintf("-Password $(ConvertTo-SecureString -String %s -AsPlainText -Force)", parsing.QuotePwshString(params.Password)))
 	}
 
-	cmd1 = append(cmd1, fmt.Sprintf("-PasswordNeverExpires:$%t", params.PasswordNeverExpires))
-	cmd1 = append(cmd1, fmt.Sprintf("-UserMayChangePassword:$%t", params.UserMayChangePassword))
+	if params.PasswordNeverExpires != nil {
+		cmd = append(cmd, fmt.Sprintf("-PasswordNeverExpires:$%t", *params.PasswordNeverExpires))
+	}
 
-	// Append second command with a semicolon
-	cmd1 = append(cmd1, fmt.Sprintf(";%s", strings.Join(cmd2, " ")))
-	return strings.Join(cmd1, " ")
+	if params.UserMayChangePassword != nil {
+		cmd = append(cmd, fmt.Sprintf("-UserMayChangePassword:$%t", *params.UserMayChangePassword))
+	}
+
+	// Enabling and disabling are separate cmdlets
+	if params.Enabled != nil {
+		verb := "Disable"
+		if *params.Enabled {
+			verb = "Enable"
+		}
+		cmd = append(cmd, fmt.Sprintf(";%s-LocalUser %s", verb, identity))
+	}
+
+	return strings.Join(cmd, " ")
 }
 
 // UserUpdate updates a local user.
+// Only the fields that are set are changed.
 // It returns a *winerror.WinError if the windows client returns an error.
 func (c *Client) UserUpdate(ctx context.Context, params UserUpdateParams) error {
 	var o userObject
@@ -334,6 +352,15 @@ func (c *Client) UserUpdate(ctx context.Context, params UserUpdateParams) error 
 	// Assert needed parameters
 	if params.Name == "" && params.SID == "" {
 		return errors.New("windows.local.accounts.UserUpdate: user parameter 'Name' or 'SID' must be set")
+	}
+
+	if params.AccountExpires != nil {
+		if params.AccountNeverExpires {
+			return errors.New("windows.local.accounts.UserUpdate: user parameters 'AccountExpires' and 'AccountNeverExpires' are mutually exclusive")
+		}
+		if !params.AccountExpires.After(time.Now()) {
+			return errors.New("windows.local.accounts.UserUpdate: user parameter 'AccountExpires' must be in the future")
+		}
 	}
 
 	// Run command

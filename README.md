@@ -24,6 +24,7 @@ go get github.com/d-strobel/gowindows/v2
 - Results only use standard types: `netip.Addr`, `time.Time`, `time.Duration` and `string`. The `accounts.SID` type is gone, use the `SID` string directly.
 - `dns.Zone.NotifyServers`, `SecondaryServers` and `AllowedDcForNsRecordsAutoCreation` are `[]netip.Addr`.
 - The `parsing` package is internal now.
+- `accounts.UserUpdate` only changes the fields that are set. Optional fields are pointers (e.g. `Enabled: new(false)`). Use `AccountNeverExpires` to remove the expiration date.
 
 ## Usage
 

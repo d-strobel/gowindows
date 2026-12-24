@@ -321,34 +321,54 @@ func (suite *LocalUnitTestSuite) TestUserUpdatePwshCommand() {
 			expectedCmd     string
 		}{
 			{
-				"assert user with Name",
+				"assert user with Name only",
 				UserUpdateParams{Name: "Tester"},
-				"Set-LocalUser -Name 'Tester' -AccountNeverExpires -Description '' -FullName '' -PasswordNeverExpires:$false -UserMayChangePassword:$false ;Disable-LocalUser -Name 'Tester'",
+				"Set-LocalUser -Name 'Tester'",
+			},
+			{
+				"assert user with Name + Password changes nothing else",
+				UserUpdateParams{Name: "Tester", Password: "Start123!!!"},
+				"Set-LocalUser -Name 'Tester' -Password $(ConvertTo-SecureString -String 'Start123!!!' -AsPlainText -Force)",
 			},
 			{
 				"assert user with Name + Enabled",
-				UserUpdateParams{Name: "Tester", Enabled: true},
-				"Set-LocalUser -Name 'Tester' -AccountNeverExpires -Description '' -FullName '' -PasswordNeverExpires:$false -UserMayChangePassword:$false ;Enable-LocalUser -Name 'Tester'",
+				UserUpdateParams{Name: "Tester", Enabled: new(true)},
+				"Set-LocalUser -Name 'Tester' ;Enable-LocalUser -Name 'Tester'",
 			},
 			{
-				"assert user with SID + Enabled",
-				UserUpdateParams{SID: "S-1000", Enabled: true},
-				"Set-LocalUser -SID 'S-1000' -AccountNeverExpires -Description '' -FullName '' -PasswordNeverExpires:$false -UserMayChangePassword:$false ;Enable-LocalUser -SID 'S-1000'",
+				"assert user with SID is preferred + Disabled",
+				UserUpdateParams{Name: "Tester", SID: "S-1000", Enabled: new(false)},
+				"Set-LocalUser -SID 'S-1000' ;Disable-LocalUser -SID 'S-1000'",
 			},
 			{
-				"assert user with Name + AccountExpires",
-				UserUpdateParams{Name: "Tester", AccountExpires: time.Date(3024, time.April, 10, 15, 0, 0, 0, time.UTC)},
-				"Set-LocalUser -Name 'Tester' -AccountExpires $(Get-Date '3024-04-10T15:00:00Z') -Description '' -FullName '' -PasswordNeverExpires:$false -UserMayChangePassword:$false ;Disable-LocalUser -Name 'Tester'",
+				"assert user with AccountExpires",
+				UserUpdateParams{Name: "Tester", AccountExpires: new(time.Date(3024, time.April, 10, 15, 0, 0, 0, time.UTC))},
+				"Set-LocalUser -Name 'Tester' -AccountExpires $(Get-Date '3024-04-10T15:00:00Z')",
 			},
 			{
-				"assert user with Name + Description + FullName",
-				UserUpdateParams{Name: "Tester", Description: "test-description", FullName: "Full-Tester"},
-				"Set-LocalUser -Name 'Tester' -AccountNeverExpires -Description 'test-description' -FullName 'Full-Tester' -PasswordNeverExpires:$false -UserMayChangePassword:$false ;Disable-LocalUser -Name 'Tester'",
+				"assert user with AccountNeverExpires",
+				UserUpdateParams{Name: "Tester", AccountNeverExpires: true},
+				"Set-LocalUser -Name 'Tester' -AccountNeverExpires",
 			},
 			{
-				"assert user with Name + Password + PasswordNeverExpires + UserMayChangePassword",
-				UserUpdateParams{Name: "Tester", Password: "Start123!!!", PasswordNeverExpires: true, UserMayChangePassword: true},
-				"Set-LocalUser -Name 'Tester' -AccountNeverExpires -Description '' -FullName '' -Password $(ConvertTo-SecureString -String 'Start123!!!' -AsPlainText -Force) -PasswordNeverExpires:$true -UserMayChangePassword:$true ;Disable-LocalUser -Name 'Tester'",
+				"assert user with set Description + FullName",
+				UserUpdateParams{Name: "Tester", Description: new("test-description"), FullName: new("Full-Tester")},
+				"Set-LocalUser -Name 'Tester' -Description 'test-description' -FullName 'Full-Tester'",
+			},
+			{
+				"assert user with clear Description + FullName",
+				UserUpdateParams{Name: "Tester", Description: new(""), FullName: new("")},
+				"Set-LocalUser -Name 'Tester' -Description '' -FullName ''",
+			},
+			{
+				"assert user with turn flags on",
+				UserUpdateParams{Name: "Tester", PasswordNeverExpires: new(true), UserMayChangePassword: new(true)},
+				"Set-LocalUser -Name 'Tester' -PasswordNeverExpires:$true -UserMayChangePassword:$true",
+			},
+			{
+				"assert user with turn flags off",
+				UserUpdateParams{Name: "Tester", PasswordNeverExpires: new(false), UserMayChangePassword: new(false)},
+				"Set-LocalUser -Name 'Tester' -PasswordNeverExpires:$false -UserMayChangePassword:$false",
 			},
 		}
 
@@ -371,6 +391,16 @@ func (suite *LocalUnitTestSuite) TestUserUpdate() {
 				"assert error with empty parameters",
 				UserUpdateParams{},
 				"windows.local.accounts.UserUpdate: user parameter 'Name' or 'SID' must be set",
+			},
+			{
+				"assert error with AccountExpires in the past",
+				UserUpdateParams{Name: "Tester", AccountExpires: new(time.Date(2000, time.January, 1, 0, 0, 0, 0, time.UTC))},
+				"windows.local.accounts.UserUpdate: user parameter 'AccountExpires' must be in the future",
+			},
+			{
+				"assert error with AccountExpires and AccountNeverExpires",
+				UserUpdateParams{Name: "Tester", AccountExpires: new(time.Date(3024, time.April, 10, 15, 0, 0, 0, time.UTC)), AccountNeverExpires: true},
+				"windows.local.accounts.UserUpdate: user parameters 'AccountExpires' and 'AccountNeverExpires' are mutually exclusive",
 			},
 		}
 
@@ -399,7 +429,7 @@ func (suite *LocalUnitTestSuite) TestUserUpdateRedactsPassword() {
 			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
-			RunWithPowershell(ctx, "Set-LocalUser -Name 'Tester' -AccountNeverExpires -Description '' -FullName '' -Password $(ConvertTo-SecureString -String 'S3cret' -AsPlainText -Force) -PasswordNeverExpires:$false -UserMayChangePassword:$false ;Disable-LocalUser -Name 'Tester'").
+			RunWithPowershell(ctx, "Set-LocalUser -Name 'Tester' -Password $(ConvertTo-SecureString -String 'S3cret' -AsPlainText -Force)").
 			Return(connection.CmdResult{StdErr: "-String 'S3cret' failed"}, nil)
 		err := c.UserUpdate(ctx, UserUpdateParams{Name: "Tester", Password: "S3cret"})
 		suite.EqualError(err, "windows.local.accounts.UserUpdate: -String '***' failed")
@@ -473,7 +503,7 @@ func (suite *LocalUnitTestSuite) TestUserUpdateKeepsErrorChain() {
 			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
-			RunWithPowershell(ctx, "Set-LocalUser -Name 'Tester' -AccountNeverExpires -Description '' -FullName '' -Password $(ConvertTo-SecureString -String 'S3cret' -AsPlainText -Force) -PasswordNeverExpires:$false -UserMayChangePassword:$false ;Disable-LocalUser -Name 'Tester'").
+			RunWithPowershell(ctx, "Set-LocalUser -Name 'Tester' -Password $(ConvertTo-SecureString -String 'S3cret' -AsPlainText -Force)").
 			Return(connection.CmdResult{}, context.DeadlineExceeded)
 		err := c.UserUpdate(ctx, UserUpdateParams{Name: "Tester", Password: "S3cret"})
 		suite.ErrorIs(err, context.DeadlineExceeded)
