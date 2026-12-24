@@ -11,26 +11,26 @@ import (
 	"github.com/d-strobel/gowindows/v2/winerror"
 )
 
-// RecordCName represents a DNS CName-Record.
-type RecordCName struct {
+// RecordCNAME represents a DNS CName-Record.
+type RecordCNAME struct {
 	DistinguishedName string
 	Name              string
-	CName             string
+	CNAME             string
 	Timestamp         time.Time
 	TimeToLive        time.Duration
 }
 
-// convertOutput converts the unmarshaled JSON output from the recordObject to a RecordCName object.
-func (r *RecordCName) convertOutput(o recordObject) {
+// convertOutput converts the unmarshaled JSON output from the recordObject to a RecordCNAME object.
+func (r *RecordCNAME) convertOutput(o recordObject) {
 	r.DistinguishedName = o.DistinguishedName
 	r.Name = o.Name
 	r.Timestamp = o.Timestamp.Time
 	r.TimeToLive = o.TimeToLive.Duration
-	r.CName = o.RecordData.CimInstanceProperties["HostNameAlias"]
+	r.CNAME = o.RecordData.CimInstanceProperties["HostNameAlias"]
 }
 
-// RecordCNameReadParams represents parameters for the CName-Record read function.
-type RecordCNameReadParams struct {
+// RecordCNAMEReadParams represents parameters for the CName-Record read function.
+type RecordCNAMEReadParams struct {
 	// Specifies the name of the Record.
 	Name string
 
@@ -39,7 +39,7 @@ type RecordCNameReadParams struct {
 }
 
 // pwshCommand returns the PowerShell command to read a CName-Record.
-func (params RecordCNameReadParams) pwshCommand() string {
+func (params RecordCNAMEReadParams) pwshCommand() string {
 	// Base command
 	cmd := []string{"Get-DnsServerResourceRecord -RRType 'CName' -Node"}
 
@@ -52,31 +52,31 @@ func (params RecordCNameReadParams) pwshCommand() string {
 	return strings.Join(cmd, " ")
 }
 
-// RecordCNameRead gets a CName-Record. It returns a RecordCName object.
+// RecordCNAMERead gets a CName-Record. It returns a RecordCNAME object.
 // It returns a *winerror.WinError if the windows client returns an error.
-func (c *Client) RecordCNameRead(ctx context.Context, params RecordCNameReadParams) (RecordCName, error) {
-	var r RecordCName
+func (c *Client) RecordCNAMERead(ctx context.Context, params RecordCNAMEReadParams) (RecordCNAME, error) {
+	var r RecordCNAME
 	var o recordObject
 
 	// Assert needed parameters
 	if params.Name == "" || params.Zone == "" {
-		return r, errors.New("windows.dns.RecordCNameRead: record parameters 'Name' and 'Zone' must be set")
+		return r, errors.New("windows.dns.RecordCNAMERead: record parameters 'Name' and 'Zone' must be set")
 	}
 
 	// Run command
 	cmd := params.pwshCommand()
 	if err := run(ctx, c, cmd, &o); err != nil {
-		return r, winerror.Errorf(cmd, "windows.dns.RecordCNameRead: %w", err)
+		return r, winerror.Errorf(cmd, "windows.dns.RecordCNAMERead: %w", err)
 	}
 
-	// Convert the output to a RecordCName object.
+	// Convert the output to a RecordCNAME object.
 	r.convertOutput(o)
 
 	return r, nil
 }
 
-// RecordCNameCreateParams represents parameters for the CName-Record create function.
-type RecordCNameCreateParams struct {
+// RecordCNAMECreateParams represents parameters for the CName-Record create function.
+type RecordCNAMECreateParams struct {
 	// Specifies the name of the Record.
 	Name string
 
@@ -84,7 +84,7 @@ type RecordCNameCreateParams struct {
 	Zone string
 
 	// Specifies the CName of the record.
-	CName string
+	CNAME string
 
 	// Specifies the time to live (TTL) of the record in seconds.
 	// If not provided, the default is 86400 seconds.
@@ -93,14 +93,14 @@ type RecordCNameCreateParams struct {
 }
 
 // pwshCommand returns the PowerShell command to create a new CName-Record.
-func (params RecordCNameCreateParams) pwshCommand() string {
+func (params RecordCNAMECreateParams) pwshCommand() string {
 	// Base command
 	cmd := []string{"Add-DnsServerResourceRecordCName -AllowUpdateAny:$false -AgeRecord:$false -Confirm:$false -PassThru"}
 
 	// Add parameters
 	cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
 	cmd = append(cmd, fmt.Sprintf("-ZoneName %s", parsing.QuotePwshString(params.Zone)))
-	cmd = append(cmd, fmt.Sprintf("-HostNameAlias %s", parsing.QuotePwshString(params.CName)))
+	cmd = append(cmd, fmt.Sprintf("-HostNameAlias %s", parsing.QuotePwshString(params.CNAME)))
 
 	// Set default TTL if not provided.
 	// New-TimeSpan only allows int32 values.
@@ -117,15 +117,15 @@ func (params RecordCNameCreateParams) pwshCommand() string {
 	return strings.Join(cmd, " ")
 }
 
-// RecordCNameCreate creates a CName-Record. It returns a RecordCName object.
+// RecordCNAMECreate creates a CName-Record. It returns a RecordCNAME object.
 // It returns a *winerror.WinError if the windows client returns an error.
-func (c *Client) RecordCNameCreate(ctx context.Context, params RecordCNameCreateParams) (RecordCName, error) {
-	var r RecordCName
+func (c *Client) RecordCNAMECreate(ctx context.Context, params RecordCNAMECreateParams) (RecordCNAME, error) {
+	var r RecordCNAME
 	var o recordObject
 
 	// Assert needed parameters
-	if params.Name == "" || params.Zone == "" || params.CName == "" {
-		return r, errors.New("windows.dns.RecordCNameCreate: record parameters 'Name', 'Zone' and 'CName' must be set")
+	if params.Name == "" || params.Zone == "" || params.CNAME == "" {
+		return r, errors.New("windows.dns.RecordCNAMECreate: record parameters 'Name', 'Zone' and 'CNAME' must be set")
 	}
 
 	// Run command
@@ -133,21 +133,21 @@ func (c *Client) RecordCNameCreate(ctx context.Context, params RecordCNameCreate
 	if err := run(ctx, c, cmd, &o); err != nil {
 		// Handle record already exists error.
 		if strings.Contains(err.Error(), "ResourceExists") {
-			return r, winerror.Errorf(cmd, "windows.dns.RecordCNameCreate: the specified record already exists")
+			return r, winerror.Errorf(cmd, "windows.dns.RecordCNAMECreate: the specified record already exists")
 		}
 
-		return r, winerror.Errorf(cmd, "windows.dns.RecordCNameCreate: %w", err)
+		return r, winerror.Errorf(cmd, "windows.dns.RecordCNAMECreate: %w", err)
 	}
 
-	// Convert the output to a RecordCName object.
+	// Convert the output to a RecordCNAME object.
 	r.convertOutput(o)
 
 	return r, nil
 }
 
-// RecordCNameUpdateParams represents parameters for the CName-Record update function.
+// RecordCNAMEUpdateParams represents parameters for the CName-Record update function.
 // The CName and TimeToLive can be updated.
-type RecordCNameUpdateParams struct {
+type RecordCNAMEUpdateParams struct {
 	// Specifies the name of the Record.
 	Name string
 
@@ -155,7 +155,7 @@ type RecordCNameUpdateParams struct {
 	Zone string
 
 	// Specifies the CName of the record.
-	CName string
+	CNAME string
 
 	// Specifies the time to live (TTL) of the record in seconds.
 	// Zero leaves it unchanged, a TTL of 0 is not allowed.
@@ -163,7 +163,7 @@ type RecordCNameUpdateParams struct {
 }
 
 // pwshCommand returns the PowerShell command to update a CName-Record.
-func (params RecordCNameUpdateParams) pwshCommand() string {
+func (params RecordCNAMEUpdateParams) pwshCommand() string {
 	// Get command
 	cmd := []string{"$r=Get-DnsServerResourceRecord -RRType 'CName' -Node"}
 	cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
@@ -177,7 +177,7 @@ func (params RecordCNameUpdateParams) pwshCommand() string {
 		seconds := int32(params.TimeToLive.Round(time.Second).Seconds())
 		cmd = append(cmd, fmt.Sprintf(";$n.TimeToLive=New-TimeSpan -Seconds %d", seconds))
 	}
-	cmd = append(cmd, fmt.Sprintf(";$n.RecordData.HostNameAlias=%s", parsing.QuotePwshString(params.CName)))
+	cmd = append(cmd, fmt.Sprintf(";$n.RecordData.HostNameAlias=%s", parsing.QuotePwshString(params.CNAME)))
 	cmd = append(cmd, fmt.Sprintf(";Set-DnsServerResourceRecord -OldInputObject $r -NewInputObject $n -ZoneName %s -PassThru", parsing.QuotePwshString(params.Zone)))
 
 	// Ensure Json Output
@@ -187,31 +187,31 @@ func (params RecordCNameUpdateParams) pwshCommand() string {
 	return strings.Join(cmd, " ")
 }
 
-// RecordCNameUpdate updates a CName-Record. It returns a RecordCName object.
+// RecordCNAMEUpdate updates a CName-Record. It returns a RecordCNAME object.
 // It returns a *winerror.WinError if the windows client returns an error.
-func (c *Client) RecordCNameUpdate(ctx context.Context, params RecordCNameUpdateParams) (RecordCName, error) {
-	var r RecordCName
+func (c *Client) RecordCNAMEUpdate(ctx context.Context, params RecordCNAMEUpdateParams) (RecordCNAME, error) {
+	var r RecordCNAME
 	var o recordObject
 
 	// Assert needed parameters
-	if params.Name == "" || params.Zone == "" || params.CName == "" {
-		return r, errors.New("windows.dns.RecordCNameUpdate: record parameters 'Name', 'Zone' and 'CName' must be set")
+	if params.Name == "" || params.Zone == "" || params.CNAME == "" {
+		return r, errors.New("windows.dns.RecordCNAMEUpdate: record parameters 'Name', 'Zone' and 'CNAME' must be set")
 	}
 
 	// Run command
 	cmd := params.pwshCommand()
 	if err := run(ctx, c, cmd, &o); err != nil {
-		return r, winerror.Errorf(cmd, "windows.dns.RecordCNameUpdate: %w", err)
+		return r, winerror.Errorf(cmd, "windows.dns.RecordCNAMEUpdate: %w", err)
 	}
 
-	// Convert the output to a RecordCName object.
+	// Convert the output to a RecordCNAME object.
 	r.convertOutput(o)
 
 	return r, nil
 }
 
-// RecordCNameDeleteParams represents parameters for the CName-Record delete function.
-type RecordCNameDeleteParams struct {
+// RecordCNAMEDeleteParams represents parameters for the CName-Record delete function.
+type RecordCNAMEDeleteParams struct {
 	// Specifies the name of the Record.
 	Name string
 
@@ -220,25 +220,25 @@ type RecordCNameDeleteParams struct {
 }
 
 // pwshCommand returns the PowerShell command to delete a CName-Record.
-func (params RecordCNameDeleteParams) pwshCommand() string {
+func (params RecordCNAMEDeleteParams) pwshCommand() string {
 	// Base command
 	return fmt.Sprintf("Remove-DnsServerResourceRecord -RRType 'CName' -Force -Name %s -ZoneName %s", parsing.QuotePwshString(params.Name), parsing.QuotePwshString(params.Zone))
 }
 
-// RecordCNameDelete deletes a CName-Record.
+// RecordCNAMEDelete deletes a CName-Record.
 // It returns a *winerror.WinError if the windows client returns an error.
-func (c *Client) RecordCNameDelete(ctx context.Context, params RecordCNameDeleteParams) error {
+func (c *Client) RecordCNAMEDelete(ctx context.Context, params RecordCNAMEDeleteParams) error {
 	var o recordObject
 
 	// Assert needed parameters
 	if params.Name == "" || params.Zone == "" {
-		return errors.New("windows.dns.RecordCNameDelete: record parameters 'Name' and 'Zone' must be set")
+		return errors.New("windows.dns.RecordCNAMEDelete: record parameters 'Name' and 'Zone' must be set")
 	}
 
 	// Run command
 	cmd := params.pwshCommand()
 	if err := run(ctx, c, cmd, &o); err != nil {
-		return winerror.Errorf(cmd, "windows.dns.RecordCNameDelete: %w", err)
+		return winerror.Errorf(cmd, "windows.dns.RecordCNAMEDelete: %w", err)
 	}
 
 	return nil

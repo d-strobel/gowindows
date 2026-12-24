@@ -24,9 +24,9 @@ func TestLocalUnitTestSuite(t *testing.T) {
 func (suite *LocalUnitTestSuite) TestNewClient() {
 	suite.Run("should return a new local client", func() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
-		mockDecodeCliXmlErr := func(s string) (string, error) { return "", nil }
-		actualClient := NewClientWithParser(mockConn, mockDecodeCliXmlErr)
-		expectedClient := &Client{Connection: mockConn, decodeCliXmlErr: mockDecodeCliXmlErr}
+		mockDecodeCLIXMLErr := func(s string) (string, error) { return "", nil }
+		actualClient := NewClientWithParser(mockConn, mockDecodeCLIXMLErr)
+		expectedClient := &Client{Connection: mockConn, decodeCLIXMLErr: mockDecodeCLIXMLErr}
 		suite.IsType(expectedClient, actualClient)
 		suite.Equal(expectedClient.Connection, actualClient.Connection)
 	})
@@ -40,7 +40,7 @@ func (suite *LocalUnitTestSuite) TestLocalRun() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		cmd := "Get-LocalGroup -Name Users | ConvertTo-Json -Compress"
 		mockConn.EXPECT().
@@ -58,7 +58,7 @@ func (suite *LocalUnitTestSuite) TestLocalRun() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		cmd := "Get-LocalGroup | ConvertTo-Json"
 		mockConn.EXPECT().
@@ -79,7 +79,7 @@ func (suite *LocalUnitTestSuite) TestLocalRun() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		cmd := "Remove-LocalGroup -Name Test"
 		mockConn.EXPECT().
@@ -98,7 +98,7 @@ func (suite *LocalUnitTestSuite) TestLocalRun() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		cmd := "Remove-LocalGroup -Name Test"
 		expectedErr := errors.New("test-error")
@@ -117,7 +117,7 @@ func (suite *LocalUnitTestSuite) TestLocalRun() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 		}
 		cmd := "Get-LocalGroup -name Userrs"
 		mockConn.EXPECT().
@@ -134,7 +134,7 @@ func (suite *LocalUnitTestSuite) TestLocalRun() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 		}
 		cmd := "Get-LocalGroup -name Users"
 		mockConn.EXPECT().
@@ -151,7 +151,7 @@ func (suite *LocalUnitTestSuite) TestLocalRun() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		cmd := "Some-Command"
 		mockConn.EXPECT().
@@ -168,7 +168,7 @@ func (suite *LocalUnitTestSuite) TestLocalRun() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 		}
 		cmd := "Some-Command"
 		mockConn.EXPECT().

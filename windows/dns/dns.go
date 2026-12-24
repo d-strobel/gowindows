@@ -36,22 +36,22 @@ type Client struct {
 	// Connection represents a connection.Connection object.
 	Connection connection.Connection
 
-	// decodeCliXmlErr represents a function that decodes a CLIXML error and returns aa  human readable string.
-	decodeCliXmlErr func(string) (string, error)
+	// decodeCLIXMLErr represents a function that decodes a CLIXML error and returns aa  human readable string.
+	decodeCLIXMLErr func(string) (string, error)
 }
 
 // NewClient returns a new instance of the Client.
 func NewClient(conn connection.Connection) *Client {
-	return NewClientWithParser(conn, parsing.DecodeCliXmlErr)
+	return NewClientWithParser(conn, parsing.DecodeCLIXMLErr)
 }
 
 // NewClientWithParser returns a new instance of the Client.
 // It requires a connection and parsing as input parameters.
 func NewClientWithParser(conn connection.Connection, parsing func(string) (string, error)) *Client {
-	return &Client{Connection: conn, decodeCliXmlErr: parsing}
+	return &Client{Connection: conn, decodeCLIXMLErr: parsing}
 }
 
 // run runs a PowerShell command and unmarshals the output into v, see pwsh.Run.
 func run(ctx context.Context, c *Client, cmd string, v any) error {
-	return pwsh.Run(ctx, c.Connection, c.decodeCliXmlErr, cmd, v)
+	return pwsh.Run(ctx, c.Connection, c.decodeCLIXMLErr, cmd, v)
 }

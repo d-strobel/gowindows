@@ -61,7 +61,7 @@ func (suite *DhcpServerUnitTestSuite) TestFailoverV4Read() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "Get-DhcpServerv4Failover -Name 'dhcp-master<-->dhcp-node' | ConvertTo-Json -Compress").
@@ -93,7 +93,7 @@ func (suite *DhcpServerUnitTestSuite) TestFailoverV4Read() {
 			mockConn := mockConnection.NewMockConnection(suite.T())
 			c := &Client{
 				Connection:      mockConn,
-				decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+				decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 			}
 			_, err := c.FailoverV4Read(ctx, tc.inputParameters)
 			suite.EqualError(err, tc.expectedErr)
@@ -163,7 +163,7 @@ func (suite *DhcpServerUnitTestSuite) TestFailoverV4Create() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "Add-DhcpServerv4Failover -PassThru -Confirm:$false -Name 'dhcp-master<-->dhcp-node' -PartnerServer '192.168.5.2' -ScopeId @('192.168.10.0','192.168.20.0')").
@@ -218,7 +218,7 @@ func (suite *DhcpServerUnitTestSuite) TestFailoverV4Create() {
 			mockConn := mockConnection.NewMockConnection(suite.T())
 			c := &Client{
 				Connection:      mockConn,
-				decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+				decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 			}
 			_, err := c.FailoverV4Create(ctx, tc.inputParameters)
 			suite.EqualError(err, tc.expectedErr)

@@ -128,26 +128,26 @@ func (suite *CLIXMLUnitTestSuite) TestStringSlice() {
 func (suite *CLIXMLUnitTestSuite) TestDecodeCLIXML() {
 
 	suite.Run("should return expected result", func() {
-		actualResult, err := DecodeCliXmlErr(suite.cliXMLError)
+		actualResult, err := DecodeCLIXMLErr(suite.cliXMLError)
 		suite.Require().NoError(err)
 		suite.Equal(suite.expectedString, actualResult)
 	})
 	suite.Run("should return error if not a clixml string", func() {
-		actualResult, err := DecodeCliXmlErr("")
+		actualResult, err := DecodeCLIXMLErr("")
 		suite.Error(err)
 		suite.Equal("", actualResult)
 	})
 	suite.Run("should ignore warning, verbose and debug records", func() {
 		in := `#< CLIXML
 <Objs Version="1.1.0.1" xmlns="http://schemas.microsoft.com/powershell/2004/04"><S S="warning">careful_x000D__x000A_</S><S S="verbose">chatty_x000D__x000A_</S><S S="debug">dbg_x000D__x000A_</S><S S="Error">boom_x000D__x000A_</S></Objs>`
-		actualResult, err := DecodeCliXmlErr(in)
+		actualResult, err := DecodeCLIXMLErr(in)
 		suite.Require().NoError(err)
 		suite.Equal("boom", actualResult)
 	})
 	suite.Run("should return empty string without error records", func() {
 		in := `#< CLIXML
 <Objs Version="1.1.0.1" xmlns="http://schemas.microsoft.com/powershell/2004/04"><S S="warning">careful_x000D__x000A_</S></Objs>`
-		actualResult, err := DecodeCliXmlErr(in)
+		actualResult, err := DecodeCLIXMLErr(in)
 		suite.Require().NoError(err)
 		suite.Equal("", actualResult)
 	})

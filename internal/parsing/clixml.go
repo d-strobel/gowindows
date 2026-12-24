@@ -67,13 +67,13 @@ func (x *clixml) stringSlice() []string {
 	return result
 }
 
-// DecodeCliXmlErr converts a CLIXML error string to a
+// DecodeCLIXMLErr converts a CLIXML error string to a
 // human-readable PowerShell error message.
 // Only error records are returned; it returns an empty string if there are none.
-func DecodeCliXmlErr(text string) (string, error) {
+func DecodeCLIXMLErr(text string) (string, error) {
 	// Check if input string is a valid CLIXML document
 	if !strings.Contains(text, "#< CLIXML") {
-		return "", errors.New("parsing.DecodeCliXmlErr: the input string is not a CLIXML error string")
+		return "", errors.New("parsing.DecodeCLIXMLErr: the input string is not a CLIXML error string")
 	}
 
 	clixml := &clixml{}

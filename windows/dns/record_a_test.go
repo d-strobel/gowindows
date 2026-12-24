@@ -144,7 +144,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordARead() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "$r=Get-DnsServerResourceRecord -RRType 'A' -Node -Name 'test' -ZoneName 'test.local' ;ConvertTo-Json -InputObject @($r) -Compress").
@@ -184,7 +184,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordARead() {
 			mockConn := mockConnection.NewMockConnection(suite.T())
 			c := &Client{
 				Connection:      mockConn,
-				decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+				decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 			}
 			_, err := c.RecordARead(ctx, tc.inputParameters)
 			suite.EqualError(err, tc.expectedErr)
@@ -199,7 +199,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordAReadConvertError() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		cmd := "$r=Get-DnsServerResourceRecord -RRType 'A' -Node -Name 'test' -ZoneName 'test.local' ;ConvertTo-Json -InputObject @($r) -Compress"
 		mockConn.EXPECT().
@@ -252,7 +252,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordACreate() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "$r=Add-DnsServerResourceRecordA -AllowUpdateAny:$false -CreatePtr:$false -AgeRecord:$false -Confirm:$false -PassThru -Name 'test' -ZoneName 'test.local' -TimeToLive $(New-TimeSpan -Seconds 3600) -IPv4Address @('1.1.1.1') ;ConvertTo-Json -InputObject @($r) -Compress").
@@ -268,7 +268,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordACreate() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "$r=Add-DnsServerResourceRecordA -AllowUpdateAny:$false -CreatePtr:$false -AgeRecord:$false -Confirm:$false -PassThru -Name 'test' -ZoneName 'test.local' -TimeToLive $(New-TimeSpan -Seconds 3600) -IPv4Address @('1.1.1.1') ;ConvertTo-Json -InputObject @($r) -Compress").
@@ -284,7 +284,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordACreate() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 		}
 		_, err := c.RecordACreate(ctx, RecordACreateParams{Name: "test", Zone: "test.local", Addresses: []netip.Addr{netip.MustParseAddr("fe80:0010::")}, TimeToLive: time.Second * 3600})
 		suite.EqualError(err, "windows.dns.RecordACreate: record parameter 'Addresses' must be a list of IPv4 addresses")
@@ -322,7 +322,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordAUpdate() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "$nr=@();Get-DnsServerResourceRecord -RRType 'A' -Node -Name 'test' -ZoneName 'test.local' | ForEach-Object{$r=$_;$n=[ciminstance]::new($r);$n.TimeToLive=New-TimeSpan -Seconds 3600 ;$nr+=Set-DnsServerResourceRecord -OldInputObject $r -NewInputObject $n -ZoneName 'test.local' -PassThru} ;ConvertTo-Json -InputObject @($nr) -Compress").
@@ -363,7 +363,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordADelete() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "Remove-DnsServerResourceRecord -RRType 'A' -Force -Name 'test' -ZoneName 'test.local'").

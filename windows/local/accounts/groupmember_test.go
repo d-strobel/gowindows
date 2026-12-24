@@ -75,7 +75,7 @@ func (suite *LocalUnitTestSuite) TestGroupMemberRead() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "Get-LocalGroupMember -Name 'Administrators' -Member 'Administrator' | ConvertTo-Json -Compress").
@@ -110,7 +110,7 @@ func (suite *LocalUnitTestSuite) TestGroupMemberRead() {
 			mockConn := mockConnection.NewMockConnection(suite.T())
 			c := &Client{
 				Connection:      mockConn,
-				decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+				decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 			}
 			_, err := c.GroupMemberRead(ctx, tc.inputParameters)
 			suite.EqualError(err, tc.expectedErr)
@@ -124,7 +124,7 @@ func (suite *LocalUnitTestSuite) TestGroupMemberRead() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "Get-LocalGroupMember -Name 'Administrator' -Member 'Test' | ConvertTo-Json -Compress").
@@ -174,7 +174,7 @@ func (suite *LocalUnitTestSuite) TestGroupMemberList() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "$gm=Get-LocalGroupMember -Name 'Administrators' ;ConvertTo-Json -InputObject @($gm) -Compress").
@@ -190,7 +190,7 @@ func (suite *LocalUnitTestSuite) TestGroupMemberList() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "$gm=Get-LocalGroupMember -Name 'Administrators' ;ConvertTo-Json -InputObject @($gm) -Compress").
@@ -254,7 +254,7 @@ func (suite *LocalUnitTestSuite) TestGroupMemberCreate() {
 			mockConn := mockConnection.NewMockConnection(suite.T())
 			c := &Client{
 				Connection:      mockConn,
-				decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+				decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 			}
 			err := c.GroupMemberCreate(ctx, tc.inputParameters)
 			suite.EqualError(err, tc.expectedErr)
@@ -316,7 +316,7 @@ func (suite *LocalUnitTestSuite) TestGroupMemberDelete() {
 			mockConn := mockConnection.NewMockConnection(suite.T())
 			c := &Client{
 				Connection:      mockConn,
-				decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+				decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 			}
 			err := c.GroupMemberDelete(ctx, tc.inputParameters)
 			suite.EqualError(err, tc.expectedErr)

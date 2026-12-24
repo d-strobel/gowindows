@@ -13,7 +13,7 @@ import (
 // Run runs a PowerShell command against a Windows system, handles the command results,
 // and unmarshals the JSON output into v, which must be a pointer.
 // v is left untouched if the command has no output.
-func Run(ctx context.Context, conn connection.Connection, decodeCliXmlErr func(string) (string, error), cmd string, v any) error {
+func Run(ctx context.Context, conn connection.Connection, decodeCLIXMLErr func(string) (string, error), cmd string, v any) error {
 	// Run the command
 	result, err := conn.RunWithPowershell(ctx, cmd)
 	if err != nil {
@@ -22,7 +22,7 @@ func Run(ctx context.Context, conn connection.Connection, decodeCliXmlErr func(s
 
 	// Handle stderr
 	if result.StdErr != "" {
-		stderr, err := decodeCliXmlErr(result.StdErr)
+		stderr, err := decodeCLIXMLErr(result.StdErr)
 		if err != nil {
 			return err
 		}

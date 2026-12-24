@@ -119,7 +119,7 @@ func (suite *LocalUnitTestSuite) TestUserRead() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "Get-LocalUser -Name 'Administrator' | ConvertTo-Json -Compress").
@@ -154,7 +154,7 @@ func (suite *LocalUnitTestSuite) TestUserRead() {
 			mockConn := mockConnection.NewMockConnection(suite.T())
 			c := &Client{
 				Connection:      mockConn,
-				decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+				decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 			}
 			_, err := c.UserRead(ctx, tc.inputParameters)
 			suite.EqualError(err, tc.expectedErr)
@@ -167,7 +167,7 @@ func (suite *LocalUnitTestSuite) TestUserRead() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "Get-LocalUser -Name 'Administrator' | ConvertTo-Json -Compress").
@@ -185,7 +185,7 @@ func (suite *LocalUnitTestSuite) TestUserList() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "ConvertTo-Json -InputObject @(Get-LocalUser) -Compress").
@@ -201,7 +201,7 @@ func (suite *LocalUnitTestSuite) TestUserList() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "ConvertTo-Json -InputObject @(Get-LocalUser) -Compress").
@@ -276,7 +276,7 @@ func (suite *LocalUnitTestSuite) TestUserCreate() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "New-LocalUser -Name 'Test-User' -Description 'This is a test user' -AccountExpires $(Get-Date '3000-11-10T16:00:00Z') -Disabled:$false -FullName 'Full-Test-User' -NoPassword -UserMayNotChangePassword:$false | ConvertTo-Json -Compress").
@@ -301,7 +301,7 @@ func (suite *LocalUnitTestSuite) TestUserCreateRedactsPassword() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "New-LocalUser -Name 'Tester' -AccountNeverExpires -Disabled -Password $(ConvertTo-SecureString -String 'S3cr''et' -AsPlainText -Force) -PasswordNeverExpires:$false -UserMayNotChangePassword | ConvertTo-Json -Compress").
@@ -419,7 +419,7 @@ func (suite *LocalUnitTestSuite) TestUserUpdate() {
 			mockConn := mockConnection.NewMockConnection(suite.T())
 			c := &Client{
 				Connection:      mockConn,
-				decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+				decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 			}
 			err := c.UserUpdate(ctx, tc.inputParameters)
 			suite.EqualError(err, tc.expectedErr)
@@ -434,7 +434,7 @@ func (suite *LocalUnitTestSuite) TestUserUpdateRedactsPassword() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "Set-LocalUser -Name 'Tester' -Password $(ConvertTo-SecureString -String 'S3cret' -AsPlainText -Force)").
@@ -494,7 +494,7 @@ func (suite *LocalUnitTestSuite) TestUserDelete() {
 			mockConn := mockConnection.NewMockConnection(suite.T())
 			c := &Client{
 				Connection:      mockConn,
-				decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+				decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 			}
 			err := c.UserDelete(ctx, tc.inputParameters)
 			suite.EqualError(err, tc.expectedErr)
@@ -508,7 +508,7 @@ func (suite *LocalUnitTestSuite) TestUserUpdateKeepsErrorChain() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "Set-LocalUser -Name 'Tester' -Password $(ConvertTo-SecureString -String 'S3cret' -AsPlainText -Force)").

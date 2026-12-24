@@ -22,9 +22,9 @@ func TestDnsServerUnitTestSuite(t *testing.T) {
 func (suite *DnsServerUnitTestSuite) TestNewClient() {
 	suite.Run("should return a new dns server client", func() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
-		mockDecodeCliXmlErr := func(s string) (string, error) { return "", nil }
-		actualClient := NewClientWithParser(mockConn, mockDecodeCliXmlErr)
-		expectedClient := &Client{Connection: mockConn, decodeCliXmlErr: mockDecodeCliXmlErr}
+		mockDecodeCLIXMLErr := func(s string) (string, error) { return "", nil }
+		actualClient := NewClientWithParser(mockConn, mockDecodeCLIXMLErr)
+		expectedClient := &Client{Connection: mockConn, decodeCLIXMLErr: mockDecodeCLIXMLErr}
 		suite.IsType(expectedClient, actualClient)
 		suite.Equal(expectedClient.Connection, actualClient.Connection)
 	})
@@ -38,7 +38,7 @@ func (suite *DnsServerUnitTestSuite) TestDnsServerRun() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		cmd := "Get-DnsServerZone -Name Test | ConvertTo-Json -Compress"
 		mockConn.EXPECT().
@@ -56,7 +56,7 @@ func (suite *DnsServerUnitTestSuite) TestDnsServerRun() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		cmd := "Some-Command"
 		mockConn.EXPECT().
@@ -73,7 +73,7 @@ func (suite *DnsServerUnitTestSuite) TestDnsServerRun() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 		}
 		cmd := "Some-Command"
 		mockConn.EXPECT().

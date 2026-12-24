@@ -120,7 +120,7 @@ func (suite *DnsServerUnitTestSuite) TestZoneRead() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "Get-DnsServerZone -Name 'test.local' | "+zoneSelect+" | ConvertTo-Json -Compress").
@@ -173,7 +173,7 @@ func (suite *DnsServerUnitTestSuite) TestZoneRead() {
 			mockConn := mockConnection.NewMockConnection(suite.T())
 			c := &Client{
 				Connection:      mockConn,
-				decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+				decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 			}
 			_, err := c.ZoneRead(ctx, tc.inputParameters)
 			suite.EqualError(err, tc.expectedErr)
@@ -186,7 +186,7 @@ func (suite *DnsServerUnitTestSuite) TestZoneRead() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "Get-DnsServerZone -Name 'test.local' | "+zoneSelect+" | ConvertTo-Json -Compress").
@@ -204,7 +204,7 @@ func (suite *DnsServerUnitTestSuite) TestZoneList() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		cmd := "ConvertTo-Json -InputObject @(Get-DnsServerZone | " + zoneSelect + ") -Compress"
 		mockConn.EXPECT().
@@ -221,7 +221,7 @@ func (suite *DnsServerUnitTestSuite) TestZoneList() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		cmd := "ConvertTo-Json -InputObject @(Get-DnsServerZone | " + zoneSelect + ") -Compress"
 		mockConn.EXPECT().

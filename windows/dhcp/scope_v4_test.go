@@ -62,7 +62,7 @@ func (suite *DhcpServerUnitTestSuite) TestScopeV4Read() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "Get-DhcpServerv4Scope -ScopeId '192.168.10.0' | ConvertTo-Json -Compress").
@@ -99,7 +99,7 @@ func (suite *DhcpServerUnitTestSuite) TestScopeV4Read() {
 			mockConn := mockConnection.NewMockConnection(suite.T())
 			c := &Client{
 				Connection:      mockConn,
-				decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+				decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 			}
 			_, err := c.ScopeV4Read(ctx, tc.inputParameters)
 			suite.EqualError(err, tc.expectedErr)
@@ -162,7 +162,7 @@ func (suite *DhcpServerUnitTestSuite) TestScopeV4Create() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "Add-DhcpServerv4Scope -PassThru -Confirm:$false -Name 'test' -StartRange '192.168.10.5' -EndRange '192.168.10.10' -SubnetMask '255.255.255.0' -State 'InActive' | ConvertTo-Json -Compress").
@@ -212,7 +212,7 @@ func (suite *DhcpServerUnitTestSuite) TestScopeV4Create() {
 			mockConn := mockConnection.NewMockConnection(suite.T())
 			c := &Client{
 				Connection:      mockConn,
-				decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+				decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 			}
 			_, err := c.ScopeV4Create(ctx, tc.inputParameters)
 			suite.EqualError(err, tc.expectedErr)
@@ -286,7 +286,7 @@ func (suite *DhcpServerUnitTestSuite) TestScopeV4Update() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "Set-DhcpServerv4Scope -PassThru -Confirm:$false -ScopeId '192.168.10.0' -Name 'test' -StartRange '192.168.10.5' -EndRange '192.168.10.10' | ConvertTo-Json -Compress").
@@ -336,7 +336,7 @@ func (suite *DhcpServerUnitTestSuite) TestScopeV4Update() {
 			mockConn := mockConnection.NewMockConnection(suite.T())
 			c := &Client{
 				Connection:      mockConn,
-				decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+				decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 			}
 			_, err := c.ScopeV4Update(ctx, tc.inputParameters)
 			suite.EqualError(err, tc.expectedErr)
@@ -376,7 +376,7 @@ func (suite *DhcpServerUnitTestSuite) TestScopeV4Delete() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "Remove-DhcpServerv4Scope -Confirm:$false -ScopeId '192.168.10.0'").
@@ -407,7 +407,7 @@ func (suite *DhcpServerUnitTestSuite) TestScopeV4Delete() {
 			mockConn := mockConnection.NewMockConnection(suite.T())
 			c := &Client{
 				Connection:      mockConn,
-				decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+				decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 			}
 			err := c.ScopeV4Delete(ctx, tc.inputParameters)
 			suite.EqualError(err, tc.expectedErr)

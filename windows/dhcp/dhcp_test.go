@@ -22,9 +22,9 @@ func TestDhcpServerUnitTestSuite(t *testing.T) {
 func (suite *DhcpServerUnitTestSuite) TestNewClient() {
 	suite.Run("should return a new dhcp client", func() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
-		mockDecodeCliXmlErr := func(s string) (string, error) { return "", nil }
-		actualClient := NewClientWithParser(mockConn, mockDecodeCliXmlErr)
-		expectedClient := &Client{Connection: mockConn, decodeCliXmlErr: mockDecodeCliXmlErr}
+		mockDecodeCLIXMLErr := func(s string) (string, error) { return "", nil }
+		actualClient := NewClientWithParser(mockConn, mockDecodeCLIXMLErr)
+		expectedClient := &Client{Connection: mockConn, decodeCLIXMLErr: mockDecodeCLIXMLErr}
 		suite.IsType(expectedClient, actualClient)
 		suite.Equal(expectedClient.Connection, actualClient.Connection)
 	})
@@ -37,7 +37,7 @@ func (suite *DhcpServerUnitTestSuite) TestDhcpRun() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		cmd := "Get-DhcpServerv4Scope -ScopeId '192.168.10.0' | ConvertTo-Json -Compress"
 		mockConn.EXPECT().
@@ -55,7 +55,7 @@ func (suite *DhcpServerUnitTestSuite) TestDhcpRun() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		cmd := "Some-Command"
 		mockConn.EXPECT().
@@ -72,7 +72,7 @@ func (suite *DhcpServerUnitTestSuite) TestDhcpRun() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 		}
 		cmd := "Some-Command"
 		mockConn.EXPECT().
