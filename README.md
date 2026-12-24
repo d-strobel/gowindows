@@ -128,7 +128,54 @@ The default is no limit.
 winrmConfig.MaxConcurrentCommands = 5
 ```
 
+## Requirements and behaviour
+### Supported systems
+Commands run with Windows PowerShell 5.1 (`powershell.exe`) on the remote host, PowerShell 7 is not used.
+The acceptance tests run against Windows Server 2022. Other versions are not tested.
+
+The remote host needs an OpenSSH server or a WinRM listener, and the PowerShell module of what you manage
+(`Microsoft.PowerShell.LocalAccounts`, `DnsServer`, `DhcpServer`).
+
+### Permissions
+The user needs the permissions of the underlying cmdlets. In general this means a member of the local
+`Administrators` group, on a domain controller an account with the matching domain rights.
+The library is only tested with administrator accounts, lesser privileged roles are not tested.
+
+### Concurrency
+Connections and clients can be shared between goroutines, see `MaxConcurrentCommands` above.
+Concurrent use of WinRM with `UseNTLM` is not tested, NTLM authenticates the TCP connection.
+Set `MaxConcurrentCommands = 1` if you see sporadic authentication errors.
+
+A connection does not reconnect. Create a new one if it breaks.
+
+### Error handling
+Errors returned by the remote host are of type `*winerror.WinError`.
+
+```go
+_, err := c.LocalAccounts.UserRead(ctx, accounts.UserReadParams{Name: "jdoe"})
+switch {
+case errors.Is(err, winerror.ErrNotFound):
+	// The user doesn't exist.
+case winerror.IsTransient(err):
+	// Connection reset or server limit, a retry may succeed.
+	// The command may already have run on the server.
+}
+```
+
+`winerror.ErrAlreadyExists` is matched if an object to create already exists.
+
+### Security
+* All string parameters of the library functions are quoted before they are put into a PowerShell command.
+* `Run` and `RunWithPowershell` of a connection execute the given string as it is. Never build it from untrusted input.
+* Passwords are redacted in `WinError.Command` and in error messages. The command still contains names and other
+  parameters, treat it as debug output. Passwords are part of the command on the remote host, check what your
+  PowerShell script block logging records.
+* SSH verifies the host key, don't set `Insecure` in production.
+* Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
+
 ## Development
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ### Conventional Commits
 **gowindows** follows the conventional commit guidelines. For more information, see [conventionalcommits.org](https://www.conventionalcommits.org/).
 Commit messages of pull requests are checked in CI with [cocogitto](https://docs.cocogitto.io/).
@@ -154,6 +201,9 @@ follow the progress at http://127.0.0.1:8006 and http://127.0.0.1:8007:
 make docker-up                          # Docker
 make docker-up COMPOSE="podman compose" # Podman
 ```
+
+The keys and certificates in `connection/*/fixtures` are throwaway test credentials for these machines.
+Never use them anywhere else.
 
 Run acceptance tests (connection settings are read from `docker/test.env`):
 ```bash

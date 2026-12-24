@@ -228,7 +228,7 @@ func (params GroupDeleteParams) pwshCommand() string {
 	cmd := []string{"Remove-LocalGroup"}
 
 	// Add parameters
-	// Prefer SID over Name to identifiy group
+	// Prefer SID over Name to identify the group
 	if params.SID != "" {
 		cmd = append(cmd, fmt.Sprintf("-SID %s", parsing.QuotePwshString(params.SID)))
 	} else if params.Name != "" {

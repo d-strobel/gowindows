@@ -42,7 +42,7 @@ type GroupMemberReadParams struct {
 	Member string
 }
 
-// pwshCommad returns a PowerShell command for reading a local group member.
+// pwshCommand returns a PowerShell command for reading a local group member.
 func (params GroupMemberReadParams) pwshCommand() string {
 	// Base command
 	cmd := []string{"Get-LocalGroupMember"}

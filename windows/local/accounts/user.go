@@ -160,7 +160,7 @@ type UserCreateParams struct {
 	// Must be in the future. If you don't specify this parameter, the account doesn't expire.
 	AccountExpires time.Time
 
-	// Indicates wheter the account is enabled.
+	// Indicates whether the account is enabled.
 	Enabled bool
 
 	// Specifies the full name for the user account.
@@ -398,7 +398,7 @@ func (params UserDeleteParams) pwshCommand() string {
 	cmd := []string{"Remove-LocalUser"}
 
 	// Add parameters
-	// Prefer SID over Name to identifiy group
+	// Prefer SID over Name to identify the user
 	if params.SID != "" {
 		cmd = append(cmd, fmt.Sprintf("-SID %s", parsing.QuotePwshString(params.SID)))
 	} else if params.Name != "" {

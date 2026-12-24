@@ -17,7 +17,7 @@ type Client struct {
 	// Connection runs the commands. It is exported so it can be closed.
 	Connection connection.Connection
 
-	// decodeCLIXMLErr represents a function that decodes a CLIXML error and returns aa  human readable string.
+	// decodeCLIXMLErr represents a function that decodes a CLIXML error and returns a human readable string.
 	decodeCLIXMLErr func(string) (string, error)
 }
 
