@@ -2,13 +2,18 @@ package ssh_test
 
 import (
 	"context"
+	"crypto/ed25519"
+	"net"
 	"os"
+	"path/filepath"
 	"strconv"
 	"sync"
 	"testing"
 
 	"github.com/d-strobel/gowindows/v2/connection/ssh"
 	"github.com/stretchr/testify/suite"
+	gossh "golang.org/x/crypto/ssh"
+	"golang.org/x/crypto/ssh/knownhosts"
 )
 
 // Init acceptance test suite for SSH
@@ -80,6 +85,7 @@ func (suite *SSHAccTestSuite) SetupSuite() {
 		Port:     suite.port,
 		Username: suite.username,
 		Password: suite.password,
+		Insecure: true,
 	}
 	suite.connection, err = ssh.NewConnection(sshConfig)
 	suite.Require().NoError(err)
@@ -107,6 +113,7 @@ func (suite *SSHAccTestSuite) TestNewConnection() {
 			Port:     suite.port,
 			Username: suite.username,
 			Password: suite.password,
+			Insecure: true,
 		}
 
 		conn, err := ssh.NewConnection(&sshConfig)
@@ -120,6 +127,7 @@ func (suite *SSHAccTestSuite) TestNewConnection() {
 			Port:           suite.port,
 			Username:       suite.username,
 			PrivateKeyPath: suite.privateKeyPathED25519,
+			Insecure:       true,
 		}
 
 		conn, err := ssh.NewConnection(&sshConfig)
@@ -133,6 +141,7 @@ func (suite *SSHAccTestSuite) TestNewConnection() {
 			Port:           suite.port,
 			Username:       suite.username,
 			PrivateKeyPath: suite.privateKeyPathRSA,
+			Insecure:       true,
 		}
 
 		conn, err := ssh.NewConnection(&sshConfig)
@@ -146,6 +155,7 @@ func (suite *SSHAccTestSuite) TestNewConnection() {
 			Port:       suite.port,
 			Username:   suite.username,
 			PrivateKey: suite.privateKeyED25519,
+			Insecure:   true,
 		}
 		conn, err := ssh.NewConnection(&sshConfig)
 		suite.NoError(err)
@@ -158,6 +168,7 @@ func (suite *SSHAccTestSuite) TestNewConnection() {
 			Port:       suite.port,
 			Username:   suite.username,
 			PrivateKey: suite.privateKeyRSA,
+			Insecure:   true,
 		}
 
 		conn, err := ssh.NewConnection(&sshConfig)
@@ -259,4 +270,53 @@ func (suite *SSHAccTestSuite) TestConcurrentRun() {
 		}()
 	}
 	wg.Wait()
+}
+
+// TestKnownHosts verifies the host key check against a known_hosts file,
+// independent of the known_hosts file of the machine running the test.
+func (suite *SSHAccTestSuite) TestKnownHosts() {
+	address := net.JoinHostPort(suite.host, strconv.Itoa(suite.port))
+
+	// The key changes with every installation of the test machine, so read it first.
+	var hostKey gossh.PublicKey
+	// Without credentials the dial fails, but only after the host key was received.
+	_, err := gossh.Dial("tcp", address, &gossh.ClientConfig{
+		HostKeyCallback: func(_ string, _ net.Addr, key gossh.PublicKey) error {
+			hostKey = key
+			return nil
+		},
+	})
+	suite.Require().NotNil(hostKey, "no host key received: %v", err)
+
+	connect := func(key gossh.PublicKey) error {
+		path := filepath.Join(suite.T().TempDir(), "known_hosts")
+		line := knownhosts.Line([]string{address}, key)
+		suite.Require().NoError(os.WriteFile(path, []byte(line+"\n"), 0o600))
+
+		conn, err := ssh.NewConnection(&ssh.Config{
+			Host:           suite.host,
+			Port:           suite.port,
+			Username:       suite.username,
+			Password:       suite.password,
+			KnownHostsPath: path,
+		})
+		if err != nil {
+			return err
+		}
+		return conn.Close()
+	}
+
+	suite.Run("should connect if the host key is known", func() {
+		suite.NoError(connect(hostKey))
+	})
+
+	suite.Run("should fail if the host key does not match", func() {
+		public, _, err := ed25519.GenerateKey(nil)
+		suite.Require().NoError(err)
+		otherKey, err := gossh.NewPublicKey(public)
+		suite.Require().NoError(err)
+
+		var keyErr *knownhosts.KeyError
+		suite.ErrorAs(connect(otherKey), &keyErr)
+	})
 }

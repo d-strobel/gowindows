@@ -61,6 +61,7 @@ func (suite *GowindowsAccTestSuite) TestNewClient() {
 			Port:     suite.sshPort,
 			Username: suite.username,
 			Password: suite.password,
+			Insecure: true,
 		}
 
 		conn, err := ssh.NewConnection(sshConfig)
