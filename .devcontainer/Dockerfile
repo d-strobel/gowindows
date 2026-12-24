@@ -1,21 +1,14 @@
 FROM mcr.microsoft.com/devcontainers/base:trixie
 
-ARG GO_VERSION
-ARG GO_ARCH
-
 RUN apt-get update && apt-get install -y \
     fish \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Go
-RUN wget --quiet https://go.dev/dl/go${GO_VERSION}.${GO_ARCH}.tar.gz \
-    && tar -C /usr/local/ -xzf go${GO_VERSION}.${GO_ARCH}.tar.gz
-
 # Switch to user
 USER vscode
 
-# Add go to PATH
-ENV PATH="/usr/local/go/bin:/home/vscode/go/bin:${PATH}"
+# Install mise, the tools are defined in mise.toml
+RUN curl -fsSL https://mise.run | sh
 
-# Install go tooling
-RUN go install golang.org/x/tools/gopls@latest
+# Shims make the tools available to non-interactive processes like the IDE
+ENV PATH="/home/vscode/.local/share/mise/shims:/home/vscode/.local/bin:${PATH}"

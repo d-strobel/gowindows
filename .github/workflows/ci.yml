@@ -57,15 +57,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      # Go and golangci-lint versions come from mise.toml.
+      - uses: jdx/mise-action@v5
         with:
-          go-version: stable
-          check-latest: true
+          install_args: go golangci-lint
       # The acceptance tag also vets the acceptance tests, which don't run in CI.
       - run: go vet -tags acceptance ./...
       - uses: golangci/golangci-lint-action@v10
         with:
-          version: v2.16.0
+          install-mode: none
 
   vulncheck:
     runs-on: ubuntu-latest
