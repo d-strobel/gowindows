@@ -272,12 +272,11 @@ func (suite *SSHAccTestSuite) TestConcurrentRun() {
 	wg.Wait()
 }
 
-// TestKnownHosts verifies the host key check against a known_hosts file,
-// independent of the known_hosts file of the machine running the test.
-func (suite *SSHAccTestSuite) TestKnownHosts() {
+// readHostKey returns the host key of the test machine,
+// it changes with every installation.
+func (suite *SSHAccTestSuite) readHostKey() gossh.PublicKey {
 	address := net.JoinHostPort(suite.host, strconv.Itoa(suite.port))
 
-	// The key changes with every installation of the test machine, so read it first.
 	var hostKey gossh.PublicKey
 	// Without credentials the dial fails, but only after the host key was received.
 	_, err := gossh.Dial("tcp", address, &gossh.ClientConfig{
@@ -287,6 +286,26 @@ func (suite *SSHAccTestSuite) TestKnownHosts() {
 		},
 	})
 	suite.Require().NotNil(hostKey, "no host key received: %v", err)
+
+	return hostKey
+}
+
+// otherHostKey returns a key that doesn't belong to the test machine.
+func (suite *SSHAccTestSuite) otherHostKey() gossh.PublicKey {
+	public, _, err := ed25519.GenerateKey(nil)
+	suite.Require().NoError(err)
+	key, err := gossh.NewPublicKey(public)
+	suite.Require().NoError(err)
+
+	return key
+}
+
+// TestKnownHosts verifies the host key check against a known_hosts file,
+// independent of the known_hosts file of the machine running the test.
+func (suite *SSHAccTestSuite) TestKnownHosts() {
+	address := net.JoinHostPort(suite.host, strconv.Itoa(suite.port))
+
+	hostKey := suite.readHostKey()
 
 	connect := func(key gossh.PublicKey) error {
 		path := filepath.Join(suite.T().TempDir(), "known_hosts")
@@ -311,12 +330,44 @@ func (suite *SSHAccTestSuite) TestKnownHosts() {
 	})
 
 	suite.Run("should fail if the host key does not match", func() {
-		public, _, err := ed25519.GenerateKey(nil)
-		suite.Require().NoError(err)
-		otherKey, err := gossh.NewPublicKey(public)
-		suite.Require().NoError(err)
-
 		var keyErr *knownhosts.KeyError
-		suite.ErrorAs(connect(otherKey), &keyErr)
+		suite.ErrorAs(connect(suite.otherHostKey()), &keyErr)
+	})
+}
+
+// TestPinnedHostKey verifies the host key check with HostKey and HostKeyFingerprint.
+func (suite *SSHAccTestSuite) TestPinnedHostKey() {
+	hostKey := suite.readHostKey()
+	otherKey := suite.otherHostKey()
+
+	connect := func(config ssh.Config) error {
+		config.Host = suite.host
+		config.Port = suite.port
+		config.Username = suite.username
+		config.Password = suite.password
+
+		conn, err := ssh.NewConnection(&config)
+		if err != nil {
+			return err
+		}
+		return conn.Close()
+	}
+
+	suite.Run("should connect with the correct HostKey", func() {
+		suite.NoError(connect(ssh.Config{HostKey: string(gossh.MarshalAuthorizedKey(hostKey))}))
+	})
+
+	suite.Run("should fail with a wrong HostKey", func() {
+		err := connect(ssh.Config{HostKey: string(gossh.MarshalAuthorizedKey(otherKey))})
+		suite.ErrorContains(err, "host key mismatch")
+	})
+
+	suite.Run("should connect with the correct HostKeyFingerprint", func() {
+		suite.NoError(connect(ssh.Config{HostKeyFingerprint: gossh.FingerprintSHA256(hostKey)}))
+	})
+
+	suite.Run("should fail with a wrong HostKeyFingerprint", func() {
+		err := connect(ssh.Config{HostKeyFingerprint: gossh.FingerprintSHA256(otherKey)})
+		suite.ErrorContains(err, "host key fingerprint mismatch")
 	})
 }
