@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/d-strobel/gowindows/v2/connection"
 	"github.com/stretchr/testify/suite"
@@ -168,4 +169,22 @@ func (suite *WinRMUnitTestSuite) TestRunCallsCommandHook() {
 	suite.Require().Error(err)
 	suite.Require().Len(got, 1)
 	suite.Equal(err, got[0].Err)
+}
+
+func (suite *WinRMUnitTestSuite) TestRunMaxConcurrentCommands() {
+	c, err := NewConnection(&Config{Host: "localhost", Username: "u", Password: "p", MaxConcurrentCommands: 1})
+	suite.Require().NoError(err)
+
+	// Occupy the only slot, so Run must give up without contacting the server.
+	suite.Require().NoError(c.limiter.Acquire(context.Background()))
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
+	defer cancel()
+	_, err = c.Run(ctx, "whoami")
+	suite.ErrorIs(err, context.DeadlineExceeded)
+}
+
+func (suite *WinRMUnitTestSuite) TestNewConnectionNegativeMaxConcurrentCommands() {
+	_, err := NewConnection(&Config{Host: "localhost", Username: "u", Password: "p", MaxConcurrentCommands: -1})
+	suite.ErrorContains(err, "MaxConcurrentCommands")
 }

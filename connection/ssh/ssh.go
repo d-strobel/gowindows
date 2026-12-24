@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/d-strobel/gowindows/v2/connection"
+	"github.com/d-strobel/gowindows/v2/internal/limiter"
 	"github.com/d-strobel/gowindows/v2/internal/parsing"
 	"golang.org/x/crypto/ssh"
 )
@@ -28,6 +29,7 @@ type Connection struct {
 	Client *ssh.Client
 
 	onCommand connection.CommandHook
+	limiter   limiter.Limiter
 }
 
 // NewConnection creates a new SSH client based on the provided configuration.
@@ -83,7 +85,7 @@ func NewConnection(config *Config) (*Connection, error) {
 		go keepAlive(client, config.KeepAliveInterval)
 	}
 
-	return &Connection{Client: client, onCommand: config.OnCommand}, nil
+	return &Connection{Client: client, onCommand: config.OnCommand, limiter: limiter.New(config.MaxConcurrentCommands)}, nil
 }
 
 // keepAlive sends keepalive requests until the client is closed.
@@ -133,6 +135,12 @@ func (c *Connection) RunWithPowershell(ctx context.Context, cmd string) (connect
 // It returns the result of the command execution, including stdout, stderr and the exit code.
 // A non-zero exit code is not treated as an error.
 func (c *Connection) Run(ctx context.Context, cmd string) (connection.CmdResult, error) {
+	// Waiting for a free slot is not part of the duration reported to the hook.
+	if err := c.limiter.Acquire(ctx); err != nil {
+		return connection.CmdResult{}, err
+	}
+	defer c.limiter.Release()
+
 	return c.onCommand.Observe(ctx, func() (connection.CmdResult, error) { return c.run(ctx, cmd) })
 }
 

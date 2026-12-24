@@ -54,12 +54,21 @@ type Config struct {
 	// Timeout is the maximum time to wait for the response headers of a single WinRM request.
 	// Defaults to 60s. Use the context of Run to limit the duration of a command.
 	Timeout time.Duration
+	// MaxConcurrentCommands limits how many commands this connection runs at the same time.
+	// Further calls of Run wait for a free slot or until their context is done.
+	// The WinRM server limits the shells per user (MaxShellsPerUser) across all connections.
+	// Zero means no limit.
+	MaxConcurrentCommands int
 	// OnCommand is called after every command execution. Optional.
 	OnCommand connection.CommandHook
 }
 
 // validate validates the WinRM configuration.
 func (config *Config) validate() error {
+	if config.MaxConcurrentCommands < 0 {
+		return errors.New("winrm: Config parameter 'MaxConcurrentCommands' must not be negative")
+	}
+
 	if config.ClientCert != "" || config.ClientKey != "" {
 		if config.Host == "" || config.ClientCert == "" || config.ClientKey == "" {
 			return errors.New("winrm: Config parameter 'Host', 'ClientCert', and 'ClientKey' must be set")

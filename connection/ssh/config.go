@@ -54,6 +54,11 @@ type Config struct {
 	// the connection is closed so that subsequent Run calls fail fast instead of hanging.
 	// Zero disables keepalive.
 	KeepAliveInterval time.Duration
+	// MaxConcurrentCommands limits how many commands this connection runs at the same time.
+	// Further calls of Run wait for a free slot or until their context is done.
+	// The OpenSSH server limits the sessions per connection (MaxSessions, default 10).
+	// Zero means no limit.
+	MaxConcurrentCommands int
 	// OnCommand is called after every command execution. Optional.
 	OnCommand connection.CommandHook
 }
@@ -70,6 +75,10 @@ func (config *Config) validate() error {
 
 	if config.KeepAliveInterval < 0 {
 		return fmt.Errorf("ssh: Config parameter 'KeepAliveInterval' must not be negative")
+	}
+
+	if config.MaxConcurrentCommands < 0 {
+		return fmt.Errorf("ssh: Config parameter 'MaxConcurrentCommands' must not be negative")
 	}
 
 	return nil

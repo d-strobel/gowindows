@@ -12,6 +12,7 @@ import (
 	"errors"
 
 	"github.com/d-strobel/gowindows/v2/connection"
+	"github.com/d-strobel/gowindows/v2/internal/limiter"
 	"github.com/d-strobel/gowindows/v2/internal/parsing"
 	"github.com/masterzen/winrm"
 )
@@ -21,6 +22,7 @@ type Connection struct {
 	Client *winrm.Client
 
 	onCommand connection.CommandHook
+	limiter   limiter.Limiter
 }
 
 // NewConnection creates a new WinRM client based on the provided WinRM configuration.
@@ -65,7 +67,7 @@ func NewConnection(config *Config) (*Connection, error) {
 		return nil, err
 	}
 
-	return &Connection{Client: client, onCommand: config.OnCommand}, nil
+	return &Connection{Client: client, onCommand: config.OnCommand, limiter: limiter.New(config.MaxConcurrentCommands)}, nil
 }
 
 // transportDecorator returns the transport for the configured authentication method.
@@ -102,6 +104,12 @@ func (c *Connection) RunWithPowershell(ctx context.Context, cmd string) (connect
 // Run runs a command using the configured WinRM connection and context.
 // It returns a connection.CMDResult object, including stdout and stderr.
 func (c *Connection) Run(ctx context.Context, cmd string) (connection.CmdResult, error) {
+	// Waiting for a free slot is not part of the duration reported to the hook.
+	if err := c.limiter.Acquire(ctx); err != nil {
+		return connection.CmdResult{}, err
+	}
+	defer c.limiter.Release()
+
 	return c.onCommand.Observe(ctx, func() (connection.CmdResult, error) { return c.run(ctx, cmd) })
 }
 

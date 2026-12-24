@@ -122,6 +122,18 @@ sshConfig.OnCommand = func(ctx context.Context, info connection.CommandInfo) {
 }
 ```
 
+### Cost per call and concurrency
+Every function call starts at least one new `powershell.exe` on the remote host (over WinRM also a new shell),
+which typically costs several hundred milliseconds or more. This adds up when you work with many objects.
+
+If you call functions concurrently, set `MaxConcurrentCommands` in `ssh.Config` or `winrm.Config` to stay below
+the server limits (OpenSSH `MaxSessions` per connection, WinRM `MaxShellsPerUser` per user).
+The default is no limit.
+
+```go
+winrmConfig.MaxConcurrentCommands = 5
+```
+
 ## Development
 ### Conventional Commits
 **gowindows** follows the conventional commit guidelines. For more information, see [conventionalcommits.org](https://www.conventionalcommits.org/).

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/d-strobel/gowindows/v2/connection"
+	"github.com/d-strobel/gowindows/v2/internal/limiter"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
@@ -199,4 +200,36 @@ func TestKeepAliveStopsOnClose(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("keepAlive did not return")
 	}
+}
+
+func (suite *SSHUnitTestSuite) TestRunMaxConcurrentCommands() {
+	c := newTestServer(suite.T())
+	c.limiter = limiter.New(1)
+
+	// Occupy the only slot.
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		_, err := c.Run(ctx, "hang")
+		done <- err
+	}()
+	suite.Require().Eventually(func() bool { return len(c.limiter) == 1 }, time.Second, time.Millisecond)
+
+	waitCtx, waitCancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer waitCancel()
+	_, err := c.Run(waitCtx, "ok")
+	suite.ErrorIs(err, context.DeadlineExceeded)
+
+	// A canceled command frees its slot.
+	cancel()
+	suite.ErrorIs(<-done, context.Canceled)
+	r, err := c.Run(context.Background(), "ok")
+	suite.Require().NoError(err)
+	suite.Equal("out", r.StdOut)
+}
+
+func (suite *SSHUnitTestSuite) TestNewConnectionNegativeMaxConcurrentCommands() {
+	_, err := NewConnection(&Config{Host: "localhost", Username: "u", Password: "p", MaxConcurrentCommands: -1})
+	suite.ErrorContains(err, "MaxConcurrentCommands")
 }
