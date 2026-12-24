@@ -73,10 +73,7 @@ func (suite *LocalAccTestSuite) TestGroup4Update() {
 			Name:        fmt.Sprintf("Test-Group-%d", i),
 			Description: new("This is a test group updated"),
 		}
-		err := c.GroupUpdate(ctx, params)
-		suite.Require().NoError(err)
-
-		g, err := c.GroupRead(ctx, accounts.GroupReadParams{Name: params.Name})
+		g, err := c.GroupUpdate(ctx, params)
 		suite.Require().NoError(err)
 		suite.Equal(*params.Description, g.Description)
 	}
@@ -92,18 +89,18 @@ func (suite *LocalAccTestSuite) TestGroup4UpdateClear() {
 		before, err := c.GroupRead(ctx, accounts.GroupReadParams{Name: name})
 		suite.Require().NoError(err)
 
-		suite.Require().NoError(c.GroupUpdate(ctx, accounts.GroupUpdateParams{Name: name, Description: new("")}))
+		_, err = c.GroupUpdate(ctx, accounts.GroupUpdateParams{Name: name, Description: new("")})
+		suite.Require().NoError(err)
 
 		g, err := c.GroupRead(ctx, accounts.GroupReadParams{Name: name})
 		suite.Require().NoError(err)
 		suite.Empty(strings.TrimSpace(g.Description))
 		suite.Equal(before.SID, g.SID)
 
-		suite.Require().NoError(c.GroupUpdate(ctx, accounts.GroupUpdateParams{SID: before.SID, Description: new("Updated by SID")}))
-
-		g, err = c.GroupRead(ctx, accounts.GroupReadParams{Name: name})
+		updated, err := c.GroupUpdate(ctx, accounts.GroupUpdateParams{SID: before.SID, Description: new("Updated by SID")})
 		suite.Require().NoError(err)
-		suite.Equal("Updated by SID", g.Description)
+		suite.Equal("Updated by SID", updated.Description)
+		suite.Equal(before.SID, updated.SID)
 	}
 }
 

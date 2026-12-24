@@ -344,26 +344,30 @@ func (params UserUpdateParams) pwshCommand() string {
 		cmd = append(cmd, fmt.Sprintf(";%s-LocalUser %s", verb, identity))
 	}
 
+	// Set-LocalUser has no output, so read the updated user in the same call.
+	cmd = append(cmd, fmt.Sprintf(";Get-LocalUser %s | ConvertTo-Json -Compress", identity))
+
 	return strings.Join(cmd, " ")
 }
 
-// UserUpdate updates a local user.
+// UserUpdate updates a local user and returns the updated User object.
 // Only the fields that are set are changed.
 // It returns a *winerror.WinError if the windows client returns an error.
-func (c *Client) UserUpdate(ctx context.Context, params UserUpdateParams) error {
+func (c *Client) UserUpdate(ctx context.Context, params UserUpdateParams) (User, error) {
+	var u User
 	var o userObject
 
 	// Assert needed parameters
 	if params.Name == "" && params.SID == "" {
-		return errors.New("windows.local.accounts.UserUpdate: user parameter 'Name' or 'SID' must be set")
+		return u, errors.New("windows.local.accounts.UserUpdate: user parameter 'Name' or 'SID' must be set")
 	}
 
 	if params.AccountExpires != nil {
 		if params.AccountNeverExpires {
-			return errors.New("windows.local.accounts.UserUpdate: user parameters 'AccountExpires' and 'AccountNeverExpires' are mutually exclusive")
+			return u, errors.New("windows.local.accounts.UserUpdate: user parameters 'AccountExpires' and 'AccountNeverExpires' are mutually exclusive")
 		}
 		if !params.AccountExpires.After(time.Now()) {
-			return errors.New("windows.local.accounts.UserUpdate: user parameter 'AccountExpires' must be in the future")
+			return u, errors.New("windows.local.accounts.UserUpdate: user parameter 'AccountExpires' must be in the future")
 		}
 	}
 
@@ -373,10 +377,10 @@ func (c *Client) UserUpdate(ctx context.Context, params UserUpdateParams) error 
 		if redacted.Password != "" {
 			redacted.Password = redactedSecret
 		}
-		return winerror.Errorf(redacted.pwshCommand(), "windows.local.accounts.UserUpdate: %w", redactSecret(err, params.Password))
+		return u, winerror.Errorf(redacted.pwshCommand(), "windows.local.accounts.UserUpdate: %w", redactSecret(err, params.Password))
 	}
 
-	return nil
+	return o.convert(), nil
 }
 
 // UserDeleteParams represents parameters for the UserDelete function.

@@ -247,22 +247,22 @@ func (suite *LocalUnitTestSuite) TestGroupUpdatePwshCommand() {
 			{
 				"assert with Name and Desctiption parameter",
 				GroupUpdateParams{Name: "Test", Description: new("Testing")},
-				"Set-LocalGroup -Name 'Test' -Description 'Testing'",
+				"Set-LocalGroup -Name 'Test' -Description 'Testing' ;Get-LocalGroup -Name 'Test' | ConvertTo-Json -Compress",
 			},
 			{
 				"assert with SID and Desctiption parameter",
 				GroupUpdateParams{SID: "S-12345", Description: new("Testing")},
-				"Set-LocalGroup -SID 'S-12345' -Description 'Testing'",
+				"Set-LocalGroup -SID 'S-12345' -Description 'Testing' ;Get-LocalGroup -SID 'S-12345' | ConvertTo-Json -Compress",
 			},
 			{
 				"assert with Name, SID and Desctiption parameter",
 				GroupUpdateParams{Name: "Test", SID: "S-12345", Description: new("Testing")},
-				"Set-LocalGroup -SID 'S-12345' -Description 'Testing'",
+				"Set-LocalGroup -SID 'S-12345' -Description 'Testing' ;Get-LocalGroup -SID 'S-12345' | ConvertTo-Json -Compress",
 			},
 			{
 				"assert clearing the description",
 				GroupUpdateParams{Name: "Test", Description: new("")},
-				"Set-LocalGroup -Name 'Test' -Description ' '",
+				"Set-LocalGroup -Name 'Test' -Description ' ' ;Get-LocalGroup -Name 'Test' | ConvertTo-Json -Compress",
 			},
 		}
 
@@ -307,7 +307,7 @@ func (suite *LocalUnitTestSuite) TestGroupUpdate() {
 				Connection:      mockConn,
 				decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 			}
-			err := c.GroupUpdate(ctx, tc.inputParameters)
+			_, err := c.GroupUpdate(ctx, tc.inputParameters)
 			suite.EqualError(err, tc.expectedErr)
 			mockConn.AssertNotCalled(suite.T(), "RunWithPowershell")
 		}
@@ -322,9 +322,9 @@ func (suite *LocalUnitTestSuite) TestGroupUpdate() {
 			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
-			RunWithPowershell(ctx, "Set-LocalGroup -Name 'Test' -Description 'Test'").
+			RunWithPowershell(ctx, "Set-LocalGroup -Name 'Test' -Description 'Test' ;Get-LocalGroup -Name 'Test' | ConvertTo-Json -Compress").
 			Return(connection.CmdResult{}, errors.New("test-error"))
-		err := c.GroupUpdate(ctx, GroupUpdateParams{Name: "Test", Description: new("Test")})
+		_, err := c.GroupUpdate(ctx, GroupUpdateParams{Name: "Test", Description: new("Test")})
 		suite.EqualError(err, "windows.local.accounts.GroupUpdate: test-error")
 	})
 }
@@ -404,5 +404,19 @@ func (suite *LocalUnitTestSuite) TestGroupDelete() {
 			Return(connection.CmdResult{}, errors.New("test-error"))
 		err := c.GroupDelete(ctx, GroupDeleteParams{Name: "Test"})
 		suite.EqualError(err, "windows.local.accounts.GroupDelete: test-error")
+	})
+}
+
+func (suite *LocalUnitTestSuite) TestGroupUpdateReturnsGroup() {
+	suite.Run("should return the updated group", func() {
+		ctx := context.Background()
+		mockConn := mockConnection.NewMockConnection(suite.T())
+		c := &Client{Connection: mockConn}
+		mockConn.EXPECT().
+			RunWithPowershell(ctx, "Set-LocalGroup -Name 'Test' -Description 'new' ;Get-LocalGroup -Name 'Test' | ConvertTo-Json -Compress").
+			Return(connection.CmdResult{StdOut: `{"Name":"Test","Description":"new","SID":{"Value":"S-1000"}}`}, nil)
+		g, err := c.GroupUpdate(ctx, GroupUpdateParams{Name: "Test", Description: new("new")})
+		suite.Require().NoError(err)
+		suite.Equal(Group{Name: "Test", Description: "new", SID: "S-1000"}, g)
 	})
 }

@@ -102,10 +102,7 @@ func (suite *LocalAccTestSuite) TestUser4Update() {
 			AccountExpires: &accountExpires,
 			Enabled:        new(false),
 		}
-		err := c.UserUpdate(ctx, params)
-		suite.Require().NoError(err)
-
-		u, err := c.UserRead(ctx, accounts.UserReadParams{Name: params.Name})
+		u, err := c.UserUpdate(ctx, params)
 		suite.Require().NoError(err)
 		suite.Equal(*params.Description, u.Description)
 		suite.Equal(*params.FullName, u.FullName)
@@ -207,7 +204,8 @@ func (suite *LocalAccTestSuite) TestUser4UpdatePartial() {
 				before, err := c.UserRead(ctx, accounts.UserReadParams{Name: name})
 				suite.Require().NoError(err)
 
-				suite.Require().NoError(c.UserUpdate(ctx, tc.params))
+				updated, err := c.UserUpdate(ctx, tc.params)
+				suite.Require().NoError(err)
 
 				after, err := c.UserRead(ctx, accounts.UserReadParams{Name: name})
 				suite.Require().NoError(err)
@@ -230,6 +228,7 @@ func (suite *LocalAccTestSuite) TestUser4UpdatePartial() {
 				}
 
 				suite.Equal(expected, after)
+				suite.Equal(after, updated)
 			})
 		}
 
@@ -237,7 +236,7 @@ func (suite *LocalAccTestSuite) TestUser4UpdatePartial() {
 		u, err := c.UserRead(ctx, accounts.UserReadParams{Name: name})
 		suite.Require().NoError(err)
 
-		err = c.UserUpdate(ctx, accounts.UserUpdateParams{SID: u.SID, Description: new("Updated by SID"), Enabled: new(true)})
+		_, err = c.UserUpdate(ctx, accounts.UserUpdateParams{SID: u.SID, Description: new("Updated by SID"), Enabled: new(true)})
 		suite.Require().NoError(err)
 
 		u, err = c.UserRead(ctx, accounts.UserReadParams{Name: name})

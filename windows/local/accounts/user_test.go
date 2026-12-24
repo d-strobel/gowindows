@@ -331,52 +331,52 @@ func (suite *LocalUnitTestSuite) TestUserUpdatePwshCommand() {
 			{
 				"assert user with Name only",
 				UserUpdateParams{Name: "Tester"},
-				"Set-LocalUser -Name 'Tester'",
+				"Set-LocalUser -Name 'Tester' ;Get-LocalUser -Name 'Tester' | ConvertTo-Json -Compress",
 			},
 			{
 				"assert user with Name + Password changes nothing else",
 				UserUpdateParams{Name: "Tester", Password: "Start123!!!"},
-				"Set-LocalUser -Name 'Tester' -Password $(ConvertTo-SecureString -String 'Start123!!!' -AsPlainText -Force)",
+				"Set-LocalUser -Name 'Tester' -Password $(ConvertTo-SecureString -String 'Start123!!!' -AsPlainText -Force) ;Get-LocalUser -Name 'Tester' | ConvertTo-Json -Compress",
 			},
 			{
 				"assert user with Name + Enabled",
 				UserUpdateParams{Name: "Tester", Enabled: new(true)},
-				"Set-LocalUser -Name 'Tester' ;Enable-LocalUser -Name 'Tester'",
+				"Set-LocalUser -Name 'Tester' ;Enable-LocalUser -Name 'Tester' ;Get-LocalUser -Name 'Tester' | ConvertTo-Json -Compress",
 			},
 			{
 				"assert user with SID is preferred + Disabled",
 				UserUpdateParams{Name: "Tester", SID: "S-1000", Enabled: new(false)},
-				"Set-LocalUser -SID 'S-1000' ;Disable-LocalUser -SID 'S-1000'",
+				"Set-LocalUser -SID 'S-1000' ;Disable-LocalUser -SID 'S-1000' ;Get-LocalUser -SID 'S-1000' | ConvertTo-Json -Compress",
 			},
 			{
 				"assert user with AccountExpires",
 				UserUpdateParams{Name: "Tester", AccountExpires: new(time.Date(3024, time.April, 10, 15, 0, 0, 0, time.UTC))},
-				"Set-LocalUser -Name 'Tester' -AccountExpires $(Get-Date '3024-04-10T15:00:00Z')",
+				"Set-LocalUser -Name 'Tester' -AccountExpires $(Get-Date '3024-04-10T15:00:00Z') ;Get-LocalUser -Name 'Tester' | ConvertTo-Json -Compress",
 			},
 			{
 				"assert user with AccountNeverExpires",
 				UserUpdateParams{Name: "Tester", AccountNeverExpires: true},
-				"Set-LocalUser -Name 'Tester' -AccountNeverExpires",
+				"Set-LocalUser -Name 'Tester' -AccountNeverExpires ;Get-LocalUser -Name 'Tester' | ConvertTo-Json -Compress",
 			},
 			{
 				"assert user with set Description + FullName",
 				UserUpdateParams{Name: "Tester", Description: new("test-description"), FullName: new("Full-Tester")},
-				"Set-LocalUser -Name 'Tester' -Description 'test-description' -FullName 'Full-Tester'",
+				"Set-LocalUser -Name 'Tester' -Description 'test-description' -FullName 'Full-Tester' ;Get-LocalUser -Name 'Tester' | ConvertTo-Json -Compress",
 			},
 			{
 				"assert user with clear Description + FullName",
 				UserUpdateParams{Name: "Tester", Description: new(""), FullName: new("")},
-				"Set-LocalUser -Name 'Tester' -Description '' -FullName ''",
+				"Set-LocalUser -Name 'Tester' -Description '' -FullName '' ;Get-LocalUser -Name 'Tester' | ConvertTo-Json -Compress",
 			},
 			{
 				"assert user with turn flags on",
 				UserUpdateParams{Name: "Tester", PasswordNeverExpires: new(true), UserMayChangePassword: new(true)},
-				"Set-LocalUser -Name 'Tester' -PasswordNeverExpires:$true -UserMayChangePassword:$true",
+				"Set-LocalUser -Name 'Tester' -PasswordNeverExpires:$true -UserMayChangePassword:$true ;Get-LocalUser -Name 'Tester' | ConvertTo-Json -Compress",
 			},
 			{
 				"assert user with turn flags off",
 				UserUpdateParams{Name: "Tester", PasswordNeverExpires: new(false), UserMayChangePassword: new(false)},
-				"Set-LocalUser -Name 'Tester' -PasswordNeverExpires:$false -UserMayChangePassword:$false",
+				"Set-LocalUser -Name 'Tester' -PasswordNeverExpires:$false -UserMayChangePassword:$false ;Get-LocalUser -Name 'Tester' | ConvertTo-Json -Compress",
 			},
 		}
 
@@ -421,7 +421,7 @@ func (suite *LocalUnitTestSuite) TestUserUpdate() {
 				Connection:      mockConn,
 				decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 			}
-			err := c.UserUpdate(ctx, tc.inputParameters)
+			_, err := c.UserUpdate(ctx, tc.inputParameters)
 			suite.EqualError(err, tc.expectedErr)
 		}
 	})
@@ -437,9 +437,9 @@ func (suite *LocalUnitTestSuite) TestUserUpdateRedactsPassword() {
 			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
-			RunWithPowershell(ctx, "Set-LocalUser -Name 'Tester' -Password $(ConvertTo-SecureString -String 'S3cret' -AsPlainText -Force)").
+			RunWithPowershell(ctx, "Set-LocalUser -Name 'Tester' -Password $(ConvertTo-SecureString -String 'S3cret' -AsPlainText -Force) ;Get-LocalUser -Name 'Tester' | ConvertTo-Json -Compress").
 			Return(connection.CmdResult{StdErr: "-String 'S3cret' failed"}, nil)
-		err := c.UserUpdate(ctx, UserUpdateParams{Name: "Tester", Password: "S3cret"})
+		_, err := c.UserUpdate(ctx, UserUpdateParams{Name: "Tester", Password: "S3cret"})
 		suite.EqualError(err, "windows.local.accounts.UserUpdate: -String '***' failed")
 		suite.NotContains(winerror.UnwrapCommand(err), "S3cret")
 	})
@@ -511,9 +511,9 @@ func (suite *LocalUnitTestSuite) TestUserUpdateKeepsErrorChain() {
 			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
-			RunWithPowershell(ctx, "Set-LocalUser -Name 'Tester' -Password $(ConvertTo-SecureString -String 'S3cret' -AsPlainText -Force)").
+			RunWithPowershell(ctx, "Set-LocalUser -Name 'Tester' -Password $(ConvertTo-SecureString -String 'S3cret' -AsPlainText -Force) ;Get-LocalUser -Name 'Tester' | ConvertTo-Json -Compress").
 			Return(connection.CmdResult{}, context.DeadlineExceeded)
-		err := c.UserUpdate(ctx, UserUpdateParams{Name: "Tester", Password: "S3cret"})
+		_, err := c.UserUpdate(ctx, UserUpdateParams{Name: "Tester", Password: "S3cret"})
 		suite.ErrorIs(err, context.DeadlineExceeded)
 	})
 }
@@ -530,5 +530,19 @@ func (suite *LocalUnitTestSuite) TestGroupReadKeepsErrorChain() {
 		suite.ErrorIs(err, context.Canceled)
 		var winErr *winerror.WinError
 		suite.ErrorAs(err, &winErr)
+	})
+}
+
+func (suite *LocalUnitTestSuite) TestUserUpdateReturnsUser() {
+	suite.Run("should return the updated user", func() {
+		ctx := context.Background()
+		mockConn := mockConnection.NewMockConnection(suite.T())
+		c := &Client{Connection: mockConn}
+		mockConn.EXPECT().
+			RunWithPowershell(ctx, "Set-LocalUser -Name 'Tester' -Description 'new' ;Get-LocalUser -Name 'Tester' | ConvertTo-Json -Compress").
+			Return(connection.CmdResult{StdOut: `{"Name":"Tester","Description":"new","SID":{"Value":"S-1000"}}`}, nil)
+		u, err := c.UserUpdate(ctx, UserUpdateParams{Name: "Tester", Description: new("new")})
+		suite.Require().NoError(err)
+		suite.Equal(User{Name: "Tester", Description: "new", SID: "S-1000"}, u)
 	})
 }

@@ -168,16 +168,14 @@ type GroupUpdateParams struct {
 
 // pwshCommand returns the PowerShell command to update a local group.
 func (params GroupUpdateParams) pwshCommand() string {
-	// Base command
-	cmd := []string{"Set-LocalGroup"}
-
-	// Add parameters
-	// Prefer SID over Name to identifiy group
+	// Prefer SID over Name to identify the group
+	identity := fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name))
 	if params.SID != "" {
-		cmd = append(cmd, fmt.Sprintf("-SID %s", parsing.QuotePwshString(params.SID)))
-	} else if params.Name != "" {
-		cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
+		identity = fmt.Sprintf("-SID %s", parsing.QuotePwshString(params.SID))
 	}
+
+	// Base command
+	cmd := []string{"Set-LocalGroup", identity}
 
 	// Set-LocalGroup doesn't accept an empty description.
 	description := *params.Description
@@ -186,29 +184,33 @@ func (params GroupUpdateParams) pwshCommand() string {
 	}
 	cmd = append(cmd, fmt.Sprintf("-Description %s", parsing.QuotePwshString(description)))
 
+	// Set-LocalGroup has no output, so read the updated group in the same call.
+	cmd = append(cmd, fmt.Sprintf(";Get-LocalGroup %s | ConvertTo-Json -Compress", identity))
+
 	return strings.Join(cmd, " ")
 }
 
-// GroupUpdate updates a local group.
+// GroupUpdate updates a local group and returns the updated Group object.
 // It returns a *winerror.WinError if the windows client returns an error.
-func (c *Client) GroupUpdate(ctx context.Context, params GroupUpdateParams) error {
+func (c *Client) GroupUpdate(ctx context.Context, params GroupUpdateParams) (Group, error) {
+	var g Group
 	var o groupObject
 
 	// Assert needed parameters
 	if params.Name == "" && params.SID == "" {
-		return errors.New("windows.local.accounts.GroupUpdate: group parameter 'Name' or 'SID' must be set")
+		return g, errors.New("windows.local.accounts.GroupUpdate: group parameter 'Name' or 'SID' must be set")
 	}
 	if params.Description == nil {
-		return errors.New("windows.local.accounts.GroupUpdate: group parameter 'Description' must be set")
+		return g, errors.New("windows.local.accounts.GroupUpdate: group parameter 'Description' must be set")
 	}
 
 	// Run command
 	cmd := params.pwshCommand()
 	if err := run(ctx, c, cmd, &o); err != nil {
-		return winerror.Errorf(cmd, "windows.local.accounts.GroupUpdate: %w", err)
+		return g, winerror.Errorf(cmd, "windows.local.accounts.GroupUpdate: %w", err)
 	}
 
-	return nil
+	return o.convert(), nil
 }
 
 // GroupDeleteParams represents parameters for the GroupDelete function.
