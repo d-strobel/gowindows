@@ -1,6 +1,6 @@
 # gowindows
 <!-- Badges -->
-[![Build][build badge]][build page]
+[![CI][ci badge]][ci page]
 [![GoDoc][godoc badge]][godoc page]
 [![GoReport][goreport badge]][goreport page]
 [![Conventional Commits][convention badge]][convention page]
@@ -189,8 +189,8 @@ This project is licensed under the [Mozilla Public License Version 2.0](LICENSE)
 [goreport badge]: https://goreportcard.com/badge/github.com/d-strobel/gowindows/v2
 [goreport page]: https://goreportcard.com/report/github.com/d-strobel/gowindows/v2
 
-[build badge]: https://github.com/d-strobel/gowindows/actions/workflows/build.yml/badge.svg
-[build page]: https://github.com/d-strobel/gowindows/actions/workflows/build.yml
+[ci badge]: https://github.com/d-strobel/gowindows/actions/workflows/ci.yml/badge.svg
+[ci page]: https://github.com/d-strobel/gowindows/actions/workflows/ci.yml
 
 [convention badge]: https://img.shields.io/badge/Conventional%20Commits-1.0.0-%23FE5196?logo=conventionalcommits&logoColor=white
 [convention page]: https://conventionalcommits.org

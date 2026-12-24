@@ -1,0 +1,95 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Fail instead of silently downloading a newer Go than the job asks for.
+  GOTOOLCHAIN: local
+
+jobs:
+  commits:
+    # Needs the PR base/head range; commits on main were checked in their PR.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          # The PR commits themselves, not GitHub's merge commit.
+          ref: ${{ github.event.pull_request.head.sha }}
+      # Conventional Commits, only the commits of this PR.
+      - uses: cocogitto/cocogitto-action@v4.2.0
+        with:
+          command: check
+          args: --ignore-merge-commits ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Minimum version, taken from go.mod.
+          - go-version-file: go.mod
+          - go-version: stable
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: ${{ matrix.go-version }}
+          go-version-file: ${{ matrix.go-version-file }}
+      - run: go version
+      - run: go mod download
+      - run: go build ./...
+      - run: go test -short -race -cover ./...
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          check-latest: true
+      # The acceptance tag also vets the acceptance tests, which don't run in CI.
+      - run: go vet -tags acceptance ./...
+      - uses: golangci/golangci-lint-action@v10
+        with:
+          version: v2.16.0
+
+  vulncheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          # Latest patch release, otherwise fixed stdlib vulnerabilities are reported.
+          go-version: stable
+          check-latest: true
+      - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Check that go.mod and go.sum are tidy
+        run: go mod tidy -diff
+      - run: make generate
+      - name: Check for uncommitted generated code
+        run: |
+          git add --all
+          git diff --cached --exit-code || \
+            (echo; echo "Unexpected difference after code generation. Run 'make generate' and commit."; exit 1)
