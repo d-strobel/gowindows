@@ -63,7 +63,7 @@ jobs:
           install_args: go golangci-lint
       # The acceptance tag also vets the acceptance tests, which don't run in CI.
       - run: go vet -tags acceptance ./...
-      - uses: golangci/golangci-lint-action@v10
+      - uses: golangci/golangci-lint-action@v10.0.0
         with:
           install-mode: none
 
