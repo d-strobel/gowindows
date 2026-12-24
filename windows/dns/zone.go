@@ -8,9 +8,9 @@ import (
 	"net/netip"
 	"strings"
 
-	"github.com/d-strobel/gowindows/internal/parsing"
+	"github.com/d-strobel/gowindows/v2/internal/parsing"
 
-	"github.com/d-strobel/gowindows/winerror"
+	"github.com/d-strobel/gowindows/v2/winerror"
 )
 
 // Zone represents a Windows DNS server zone with its properties.

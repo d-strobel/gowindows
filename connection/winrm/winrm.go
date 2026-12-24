@@ -11,8 +11,8 @@ import (
 	"context"
 	"errors"
 
-	"github.com/d-strobel/gowindows/connection"
-	"github.com/d-strobel/gowindows/internal/parsing"
+	"github.com/d-strobel/gowindows/v2/connection"
+	"github.com/d-strobel/gowindows/v2/internal/parsing"
 	"github.com/masterzen/winrm"
 )
 

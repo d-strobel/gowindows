@@ -5,10 +5,10 @@ import (
 	"errors"
 	"time"
 
-	"github.com/d-strobel/gowindows/connection"
-	"github.com/d-strobel/gowindows/winerror"
+	"github.com/d-strobel/gowindows/v2/connection"
+	"github.com/d-strobel/gowindows/v2/winerror"
 
-	mockConnection "github.com/d-strobel/gowindows/connection/mocks"
+	mockConnection "github.com/d-strobel/gowindows/v2/connection/mocks"
 )
 
 // Fixtures

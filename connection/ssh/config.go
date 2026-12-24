@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/d-strobel/gowindows/connection"
+	"github.com/d-strobel/gowindows/v2/connection"
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"
 )

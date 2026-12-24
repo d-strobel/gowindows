@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/d-strobel/gowindows/internal/parsing"
+	"github.com/d-strobel/gowindows/v2/internal/parsing"
 	"net/netip"
 
-	"github.com/d-strobel/gowindows/winerror"
+	"github.com/d-strobel/gowindows/v2/winerror"
 )
 
 // ExclusionRangeV4 represents an IPv4 DHCP exclusion range.

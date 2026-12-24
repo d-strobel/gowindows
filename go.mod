@@ -1,4 +1,4 @@
-module github.com/d-strobel/gowindows
+module github.com/d-strobel/gowindows/v2
 
 go 1.26.0
 

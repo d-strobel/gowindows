@@ -2,10 +2,10 @@
 package gowindows
 
 import (
-	"github.com/d-strobel/gowindows/connection"
-	"github.com/d-strobel/gowindows/windows/dhcp"
-	"github.com/d-strobel/gowindows/windows/dns"
-	"github.com/d-strobel/gowindows/windows/local/accounts"
+	"github.com/d-strobel/gowindows/v2/connection"
+	"github.com/d-strobel/gowindows/v2/windows/dhcp"
+	"github.com/d-strobel/gowindows/v2/windows/dns"
+	"github.com/d-strobel/gowindows/v2/windows/local/accounts"
 )
 
 // Mockery generates mocks for the gowindows interfaces.

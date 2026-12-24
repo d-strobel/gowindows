@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/d-strobel/gowindows/windows/local/accounts"
+	"github.com/d-strobel/gowindows/v2/windows/local/accounts"
 )
 
 // We insert numbers into the function names to ensure that

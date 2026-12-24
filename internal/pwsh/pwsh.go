@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/d-strobel/gowindows/connection"
-	"github.com/d-strobel/gowindows/winerror"
+	"github.com/d-strobel/gowindows/v2/connection"
+	"github.com/d-strobel/gowindows/v2/winerror"
 )
 
 // Run runs a PowerShell command against a Windows system, handles the command results,

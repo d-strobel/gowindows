@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/d-strobel/gowindows/internal/parsing"
-	"github.com/d-strobel/gowindows/winerror"
+	"github.com/d-strobel/gowindows/v2/internal/parsing"
+	"github.com/d-strobel/gowindows/v2/winerror"
 )
 
 // ScopeV4 represents an IPv4 DHCP scope.

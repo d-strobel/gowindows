@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/d-strobel/gowindows/windows/dns"
-	"github.com/d-strobel/gowindows/winerror"
+	"github.com/d-strobel/gowindows/v2/windows/dns"
+	"github.com/d-strobel/gowindows/v2/winerror"
 )
 
 // The reverse lookup zone for the PTR-Records. The library can't create zones,

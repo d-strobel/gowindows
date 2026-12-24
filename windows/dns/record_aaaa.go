@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/d-strobel/gowindows/internal/parsing"
+	"github.com/d-strobel/gowindows/v2/internal/parsing"
 	"net/netip"
 	"strings"
 	"time"
 
-	"github.com/d-strobel/gowindows/winerror"
+	"github.com/d-strobel/gowindows/v2/winerror"
 )
 
 // RecordAAAA represents a DNS AAAA-Record.

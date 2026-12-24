@@ -5,9 +5,9 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/d-strobel/gowindows/connection"
-	mockConnection "github.com/d-strobel/gowindows/connection/mocks"
-	"github.com/d-strobel/gowindows/winerror"
+	"github.com/d-strobel/gowindows/v2/connection"
+	mockConnection "github.com/d-strobel/gowindows/v2/connection/mocks"
+	"github.com/d-strobel/gowindows/v2/winerror"
 	"github.com/stretchr/testify/suite"
 )
 

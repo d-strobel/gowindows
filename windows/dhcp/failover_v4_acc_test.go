@@ -3,8 +3,8 @@ package dhcp_test
 import (
 	"context"
 
-	"github.com/d-strobel/gowindows/windows/dhcp"
-	"github.com/d-strobel/gowindows/winerror"
+	"github.com/d-strobel/gowindows/v2/windows/dhcp"
+	"github.com/d-strobel/gowindows/v2/winerror"
 )
 
 // FailoverV4Create is not tested, because it needs a second, authorized DHCP server.

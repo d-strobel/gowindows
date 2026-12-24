@@ -6,8 +6,8 @@ import (
 	"net/netip"
 	"time"
 
-	"github.com/d-strobel/gowindows/windows/dns"
-	"github.com/d-strobel/gowindows/winerror"
+	"github.com/d-strobel/gowindows/v2/windows/dns"
+	"github.com/d-strobel/gowindows/v2/winerror"
 )
 
 // Records with one and with multiple addresses, because PowerShell

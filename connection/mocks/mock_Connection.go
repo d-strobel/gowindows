@@ -5,7 +5,7 @@ package connection
 import (
 	context "context"
 
-	connection "github.com/d-strobel/gowindows/connection"
+	connection "github.com/d-strobel/gowindows/v2/connection"
 
 	mock "github.com/stretchr/testify/mock"
 )

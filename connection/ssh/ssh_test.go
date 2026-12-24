@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/d-strobel/gowindows/connection"
+	"github.com/d-strobel/gowindows/v2/connection"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"

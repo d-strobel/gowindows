@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/d-strobel/gowindows/connection/winrm"
+	"github.com/d-strobel/gowindows/v2/connection/winrm"
 	"github.com/stretchr/testify/suite"
 )
 

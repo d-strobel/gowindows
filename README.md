@@ -14,6 +14,17 @@ Leveraging WinRM and SSH connections, gowindows provides a comprehensive set of 
 
 This library is especially useful when combined with tools like Terraform, enabling seamless integration into infrastructure as code workflows for Windows environments.
 
+## Installation
+```sh
+go get github.com/d-strobel/gowindows/v2
+```
+
+### Migrating from v1
+- Add `/v2` to all import paths.
+- Results only use standard types: `netip.Addr`, `time.Time`, `time.Duration` and `string`. The `accounts.SID` type is gone, use the `SID` string directly.
+- `dns.Zone.NotifyServers`, `SecondaryServers` and `AllowedDcForNsRecordsAutoCreation` are `[]netip.Addr`.
+- The `parsing` package is internal now.
+
 ## Usage
 
 ### Single Client with an SSH Connection
@@ -24,8 +35,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/d-strobel/gowindows/connection/ssh"
-	"github.com/d-strobel/gowindows/windows/local/accounts"
+	"github.com/d-strobel/gowindows/v2/connection/ssh"
+	"github.com/d-strobel/gowindows/v2/windows/local/accounts"
 )
 
 func main() {
@@ -68,9 +79,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/d-strobel/gowindows"
-	"github.com/d-strobel/gowindows/connection/winrm"
-	"github.com/d-strobel/gowindows/windows/local/accounts"
+	"github.com/d-strobel/gowindows/v2"
+	"github.com/d-strobel/gowindows/v2/connection/winrm"
+	"github.com/d-strobel/gowindows/v2/windows/local/accounts"
 )
 
 func main() {
@@ -166,11 +177,11 @@ Beyond that, my goal is to split the terraform-provider into a library and a pro
 This project is licensed under the [Mozilla Public License Version 2.0](LICENSE).
 
 <!-- Badges -->
-[godoc badge]: https://pkg.go.dev/badge/github.com/d-strobel/gowindows
-[godoc page]: https://pkg.go.dev/github.com/d-strobel/gowindows
+[godoc badge]: https://pkg.go.dev/badge/github.com/d-strobel/gowindows/v2
+[godoc page]: https://pkg.go.dev/github.com/d-strobel/gowindows/v2
 
-[goreport badge]: https://goreportcard.com/badge/github.com/d-strobel/gowindows
-[goreport page]: https://goreportcard.com/report/github.com/d-strobel/gowindows
+[goreport badge]: https://goreportcard.com/badge/github.com/d-strobel/gowindows/v2
+[goreport page]: https://goreportcard.com/report/github.com/d-strobel/gowindows/v2
 
 [build badge]: https://github.com/d-strobel/gowindows/actions/workflows/build.yml/badge.svg
 [build page]: https://github.com/d-strobel/gowindows/actions/workflows/build.yml

@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/d-strobel/gowindows/connection/ssh"
+	"github.com/d-strobel/gowindows/v2/connection/ssh"
 	"github.com/stretchr/testify/suite"
 )
 

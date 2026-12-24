@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 
-	"github.com/d-strobel/gowindows/connection"
+	"github.com/d-strobel/gowindows/v2/connection"
 
-	mockConnection "github.com/d-strobel/gowindows/connection/mocks"
+	mockConnection "github.com/d-strobel/gowindows/v2/connection/mocks"
 )
 
 // Fixtures

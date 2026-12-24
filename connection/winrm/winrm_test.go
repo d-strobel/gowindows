@@ -16,7 +16,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/d-strobel/gowindows/connection"
+	"github.com/d-strobel/gowindows/v2/connection"
 	"github.com/stretchr/testify/suite"
 )
 

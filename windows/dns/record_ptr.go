@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/d-strobel/gowindows/internal/parsing"
+	"github.com/d-strobel/gowindows/v2/internal/parsing"
 	"strings"
 	"time"
 
-	"github.com/d-strobel/gowindows/winerror"
+	"github.com/d-strobel/gowindows/v2/winerror"
 )
 
 // RecordPTR represents a DNS PTR-Record.

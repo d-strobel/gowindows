@@ -6,8 +6,8 @@ import (
 	"net/netip"
 	"time"
 
-	"github.com/d-strobel/gowindows/windows/dhcp"
-	"github.com/d-strobel/gowindows/winerror"
+	"github.com/d-strobel/gowindows/v2/windows/dhcp"
+	"github.com/d-strobel/gowindows/v2/winerror"
 )
 
 // scopeTestNet returns an address in the scope network of the client with the given index.

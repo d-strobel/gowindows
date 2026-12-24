@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/d-strobel/gowindows/internal/parsing"
-	"github.com/d-strobel/gowindows/winerror"
+	"github.com/d-strobel/gowindows/v2/internal/parsing"
+	"github.com/d-strobel/gowindows/v2/winerror"
 )
 
 // redactedSecret replaces secrets in commands and error messages.

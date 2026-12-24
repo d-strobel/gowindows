@@ -2,8 +2,8 @@ package dhcp
 
 import (
 	"context"
-	"github.com/d-strobel/gowindows/connection"
-	mockConnection "github.com/d-strobel/gowindows/connection/mocks"
+	"github.com/d-strobel/gowindows/v2/connection"
+	mockConnection "github.com/d-strobel/gowindows/v2/connection/mocks"
 	"net/netip"
 	"time"
 )
