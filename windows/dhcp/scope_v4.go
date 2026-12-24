@@ -240,20 +240,21 @@ func (c *Client) ScopeV4Create(ctx context.Context, params ScopeV4CreateParams) 
 }
 
 // ScopeV4UpdateParams represents parameters for the scope update function.
+// Only the fields that are set are changed: nil pointers and zero values are left unchanged.
 type ScopeV4UpdateParams struct {
 	// Specifies the enabled state for the policy enforcement on the scope.
-	ActivatePolicies bool
+	ActivatePolicies *bool
 
 	// Specifies the time, in milliseconds, by which the DHCP server service should delay sending
 	//a response to the clients. This parameter should be used on the secondary DHCP server service
 	// in a split scope configuration.
-	Delay uint16
+	Delay *uint16
 
 	// Specifies the description to set for the scope.
-	Description string
+	Description *string
 
 	// Specify if the scope is enabled.
-	Enabled bool
+	Enabled *bool
 
 	// Specifies the ending address of the IPv4 range to set for the scope.
 	// If a new IPv4 range is being set, then the previously set IPv4 range of the scope is discarded.
@@ -264,20 +265,20 @@ type ScopeV4UpdateParams struct {
 
 	// Specifies the maximum number of Bootp clients permitted to get an IP address lease from the scope.
 	// This parameter can only be used if the Type parameter value is Both.
-	MaxBootpClients uint32
+	MaxBootpClients *uint32
 
 	// Specifies the name for the scope.
 	Name string
 
 	// Specifies the enabled state for network access protection (NAP) for the scope.
-	NapEnable bool
+	NapEnable *bool
 
 	// Specifies the name of the NAP profile for clients in the scope.
 	// The NAP profile refers to the Microsoft Service Class which is a condition used in network policies
 	// on the network policy server (NPS).
 	//
 	// This parameter can only be used if the NapEnable parameter value is true.
-	NapProfile string
+	NapProfile *string
 
 	// Specifies the scope identifier (ID), in IPv4 address format, for which the properties are set.
 	ScopeId netip.Addr
@@ -287,7 +288,7 @@ type ScopeV4UpdateParams struct {
 	StartRange netip.Addr
 
 	// Specifies the name of the superscope to which this scope is added.
-	Superscope string
+	Superscope *string
 
 	// Specifies the type of the scope.
 	// The type of the scope determines if the DHCP server service responds to only DHCP client requests,
@@ -316,34 +317,36 @@ func (params ScopeV4UpdateParams) pwshCommand() string {
 		cmd = append(cmd, fmt.Sprintf("-EndRange %s", parsing.QuotePwshString(params.EndRange.String())))
 	}
 
-	if params.Description != "" {
-		cmd = append(cmd, fmt.Sprintf("-Description %s", parsing.QuotePwshString(params.Description)))
+	if params.Description != nil {
+		cmd = append(cmd, fmt.Sprintf("-Description %s", parsing.QuotePwshString(*params.Description)))
 	}
 
-	if params.Enabled {
-		cmd = append(cmd, "-State 'Active'")
-	} else {
-		cmd = append(cmd, "-State 'InActive'")
+	if params.Enabled != nil {
+		state := "InActive"
+		if *params.Enabled {
+			state = "Active"
+		}
+		cmd = append(cmd, fmt.Sprintf("-State '%s'", state))
 	}
 
-	if params.MaxBootpClients != 0 {
-		cmd = append(cmd, fmt.Sprintf("-MaxBootpClients %d", params.MaxBootpClients))
+	if params.MaxBootpClients != nil {
+		cmd = append(cmd, fmt.Sprintf("-MaxBootpClients %d", *params.MaxBootpClients))
 	}
 
-	if params.ActivatePolicies {
-		cmd = append(cmd, "-ActivatePolicies")
+	if params.ActivatePolicies != nil {
+		cmd = append(cmd, fmt.Sprintf("-ActivatePolicies:$%t", *params.ActivatePolicies))
 	}
 
-	if params.NapEnable {
-		cmd = append(cmd, "-NapEnable")
+	if params.NapEnable != nil {
+		cmd = append(cmd, fmt.Sprintf("-NapEnable:$%t", *params.NapEnable))
 	}
 
-	if params.NapProfile != "" {
-		cmd = append(cmd, fmt.Sprintf("-NapProfile %s", parsing.QuotePwshString(params.NapProfile)))
+	if params.NapProfile != nil {
+		cmd = append(cmd, fmt.Sprintf("-NapProfile %s", parsing.QuotePwshString(*params.NapProfile)))
 	}
 
-	if params.Delay != 0 {
-		cmd = append(cmd, fmt.Sprintf("-Delay %d", params.Delay))
+	if params.Delay != nil {
+		cmd = append(cmd, fmt.Sprintf("-Delay %d", *params.Delay))
 	}
 
 	if params.LeaseDuration != 0 {
@@ -354,8 +357,8 @@ func (params ScopeV4UpdateParams) pwshCommand() string {
 		cmd = append(cmd, fmt.Sprintf("-Type %s", parsing.QuotePwshString(params.Type)))
 	}
 
-	if params.Superscope != "" {
-		cmd = append(cmd, fmt.Sprintf("-SuperscopeName %s", parsing.QuotePwshString(params.Superscope)))
+	if params.Superscope != nil {
+		cmd = append(cmd, fmt.Sprintf("-SuperscopeName %s", parsing.QuotePwshString(*params.Superscope)))
 	}
 
 	// Convert output to json
