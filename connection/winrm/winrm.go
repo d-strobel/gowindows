@@ -9,19 +9,33 @@ package winrm
 
 import (
 	"context"
+	"errors"
 
-	"github.com/d-strobel/gowindows/connection"
-	"github.com/d-strobel/gowindows/parsing"
+	"github.com/d-strobel/gowindows/v2/connection"
+	"github.com/d-strobel/gowindows/v2/internal/limiter"
+	"github.com/d-strobel/gowindows/v2/internal/parsing"
 	"github.com/masterzen/winrm"
 )
 
 // Connection represents a WinRM connection.
 type Connection struct {
+	// Client is the underlying WinRM client. It is exported for advanced use, do not replace it.
 	Client *winrm.Client
+
+	onCommand connection.CommandHook
+	limiter   limiter.Limiter
 }
 
 // NewConnection creates a new WinRM client based on the provided WinRM configuration.
 func NewConnection(config *Config) (*Connection, error) {
+	if config == nil {
+		return nil, errors.New("winrm: Config must not be nil")
+	}
+
+	// Work on a copy so the caller's Config is not mutated by defaults().
+	cfgCopy := *config
+	config = &cfgCopy
+
 	// Validate configuration
 	if err := config.validate(); err != nil {
 		return nil, err
@@ -38,19 +52,36 @@ func NewConnection(config *Config) (*Connection, error) {
 		config.Port,
 		config.UseTLS,
 		config.Insecure,
-		nil, // CA certificate
-		nil, // Client Certificate
-		nil, // Client Key
+		[]byte(config.CACert),
+		[]byte(config.ClientCert),
+		[]byte(config.ClientKey),
 		config.Timeout,
 	)
 
 	// Create a new WinRM client.
-	client, err := winrm.NewClient(winRMEndpoint, config.Username, config.Password)
+	// Copy the default parameters to not modify the global variable of the library.
+	params := *winrm.DefaultParameters
+	params.TransportDecorator = transportDecorator(config)
+
+	client, err := winrm.NewClientWithParameters(winRMEndpoint, config.Username, config.Password, &params)
 	if err != nil {
 		return nil, err
 	}
 
-	return &Connection{Client: client}, nil
+	return &Connection{Client: client, onCommand: config.OnCommand, limiter: limiter.New(config.MaxConcurrentCommands)}, nil
+}
+
+// transportDecorator returns the transport for the configured authentication method.
+// Nil selects the library default, which is Basic authentication.
+func transportDecorator(config *Config) func() winrm.Transporter {
+	switch {
+	case config.ClientCert != "":
+		return func() winrm.Transporter { return &certTransport{} }
+	case config.UseNTLM:
+		return func() winrm.Transporter { return &ntlmTransport{} }
+	default:
+		return nil
+	}
 }
 
 // Close closes the WinRM connection.
@@ -74,15 +105,27 @@ func (c *Connection) RunWithPowershell(ctx context.Context, cmd string) (connect
 // Run runs a command using the configured WinRM connection and context.
 // It returns a connection.CMDResult object, including stdout and stderr.
 func (c *Connection) Run(ctx context.Context, cmd string) (connection.CmdResult, error) {
+	// Waiting for a free slot is not part of the duration reported to the hook.
+	if err := c.limiter.Acquire(ctx); err != nil {
+		return connection.CmdResult{}, err
+	}
+	defer c.limiter.Release()
+
+	return c.onCommand.Observe(ctx, func() (connection.CmdResult, error) { return c.run(ctx, cmd) })
+}
+
+// run executes the command without calling the hook.
+func (c *Connection) run(ctx context.Context, cmd string) (connection.CmdResult, error) {
 	var r connection.CmdResult
 
-	stdout, stderr, _, err := c.Client.RunWithContextWithString(ctx, cmd, "")
+	stdout, stderr, exitCode, err := c.Client.RunWithContextWithString(ctx, cmd, "")
 	if err != nil {
 		return r, err
 	}
 
 	r.StdErr = stderr
 	r.StdOut = stdout
+	r.ExitCode = exitCode
 
 	return r, nil
 }

@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/d-strobel/gowindows/connection"
-	mockConnection "github.com/d-strobel/gowindows/connection/mocks"
+	"github.com/d-strobel/gowindows/v2/connection"
+	mockConnection "github.com/d-strobel/gowindows/v2/connection/mocks"
 	"github.com/stretchr/testify/suite"
 )
 
@@ -22,11 +22,9 @@ func TestDhcpServerUnitTestSuite(t *testing.T) {
 func (suite *DhcpServerUnitTestSuite) TestNewClient() {
 	suite.Run("should return a new dhcp client", func() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
-		mockDecodeCliXmlErr := func(s string) (string, error) { return "", nil }
-		actualClient := NewClientWithParser(mockConn, mockDecodeCliXmlErr)
-		expectedClient := &Client{Connection: mockConn, decodeCliXmlErr: mockDecodeCliXmlErr}
-		suite.IsType(expectedClient, actualClient)
-		suite.Equal(expectedClient.Connection, actualClient.Connection)
+		actualClient := NewClient(mockConn)
+		suite.Equal(mockConn, actualClient.Connection)
+		suite.NotNil(actualClient.decodeCLIXMLErr)
 	})
 }
 
@@ -37,15 +35,49 @@ func (suite *DhcpServerUnitTestSuite) TestDhcpRun() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		cmd := "Get-DhcpServerv4Scope -ScopeId '192.168.10.0' | ConvertTo-Json -Compress"
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, cmd).
 			Return(connection.CmdResult{StdOut: scopeV4Json}, nil)
-		var s ScopeV4
-		err := run(ctx, c, cmd, &s)
+		var o scopeV4Object
+		err := run(ctx, c, cmd, &o)
 		suite.NoError(err)
-		suite.Equal(expectedScopeV4, s)
+		suite.Equal(expectedScopeV4, o.convert())
+	})
+
+	suite.Run("should ignore stderr without error records", func() {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		mockConn := mockConnection.NewMockConnection(suite.T())
+		c := &Client{
+			Connection:      mockConn,
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
+		}
+		cmd := "Some-Command"
+		mockConn.EXPECT().
+			RunWithPowershell(ctx, cmd).
+			Return(connection.CmdResult{StdErr: "#< CLIXML warning only"}, nil)
+		var v scopeV4Object
+		err := run(ctx, c, cmd, &v)
+		suite.NoError(err)
+	})
+
+	suite.Run("should error on non-zero exit code with empty stderr", func() {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		mockConn := mockConnection.NewMockConnection(suite.T())
+		c := &Client{
+			Connection:      mockConn,
+			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
+		}
+		cmd := "Some-Command"
+		mockConn.EXPECT().
+			RunWithPowershell(ctx, cmd).
+			Return(connection.CmdResult{ExitCode: 1}, nil)
+		var v scopeV4Object
+		err := run(ctx, c, cmd, &v)
+		suite.EqualError(err, "command failed with exit code 1")
 	})
 }

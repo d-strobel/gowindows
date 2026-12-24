@@ -2,22 +2,23 @@
 package gowindows
 
 import (
-	"github.com/d-strobel/gowindows/connection"
-	"github.com/d-strobel/gowindows/windows/dhcp"
-	"github.com/d-strobel/gowindows/windows/dns"
-	"github.com/d-strobel/gowindows/windows/local/accounts"
+	"github.com/d-strobel/gowindows/v2/connection"
+	"github.com/d-strobel/gowindows/v2/windows/dhcp"
+	"github.com/d-strobel/gowindows/v2/windows/dns"
+	"github.com/d-strobel/gowindows/v2/windows/local/accounts"
 )
 
 // Mockery generates mocks for the gowindows interfaces.
 // Use "go generate" to update the mocks.
-//go:generate go run github.com/vektra/mockery/v2
+//go:generate go run github.com/vektra/mockery/v3@v3.9.2
 
 // Client represents a client object for interacting with Windows systems.
 type Client struct {
+	// Connection is shared by all subpackage clients, use Close to close it.
 	Connection    connection.Connection
 	LocalAccounts *accounts.Client
-	Dns           *dns.Client
-	Dhcp          *dhcp.Client
+	DNS           *dns.Client
+	DHCP          *dhcp.Client
 }
 
 // NewClient returns a new instance of the Client object, initialized with the provided configuration.
@@ -30,8 +31,8 @@ func NewClient(conn connection.Connection) *Client {
 
 	// Build the client with the subpackages.
 	c.LocalAccounts = accounts.NewClient(c.Connection)
-	c.Dns = dns.NewClient(c.Connection)
-	c.Dhcp = dhcp.NewClient(c.Connection)
+	c.DNS = dns.NewClient(c.Connection)
+	c.DHCP = dhcp.NewClient(c.Connection)
 
 	return c
 }

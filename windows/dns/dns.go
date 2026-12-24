@@ -6,19 +6,12 @@ package dns
 
 import (
 	"context"
-	"encoding/json"
 	"time"
 
-	"errors"
-
-	"github.com/d-strobel/gowindows/connection"
-	"github.com/d-strobel/gowindows/parsing"
+	"github.com/d-strobel/gowindows/v2/connection"
+	"github.com/d-strobel/gowindows/v2/internal/parsing"
+	"github.com/d-strobel/gowindows/v2/internal/pwsh"
 )
-
-// dns is a type constraint for the run function, ensuring it works with specific types.
-type dns interface {
-	Zone | []Zone | recordObject | []recordObject
-}
 
 // Default Windows DNS TTL.
 // https://learn.microsoft.com/en-us/windows/win32/ad/configuration-of-ttl-limits?source=recommendations
@@ -40,51 +33,19 @@ type recordRecordData struct {
 
 // Client represents a client for handling DNS server functions.
 type Client struct {
-	// Connection represents a connection.Connection object.
+	// Connection runs the commands. It is exported so it can be closed.
 	Connection connection.Connection
 
-	// decodeCliXmlErr represents a function that decodes a CLIXML error and returns aa  human readable string.
-	decodeCliXmlErr func(string) (string, error)
+	// decodeCLIXMLErr represents a function that decodes a CLIXML error and returns a human readable string.
+	decodeCLIXMLErr func(string) (string, error)
 }
 
 // NewClient returns a new instance of the Client.
 func NewClient(conn connection.Connection) *Client {
-	return NewClientWithParser(conn, parsing.DecodeCliXmlErr)
+	return &Client{Connection: conn, decodeCLIXMLErr: parsing.DecodeCLIXMLErr}
 }
 
-// NewClientWithParser returns a new instance of the Client.
-// It requires a connection and parsing as input parameters.
-func NewClientWithParser(conn connection.Connection, parsing func(string) (string, error)) *Client {
-	return &Client{Connection: conn, decodeCliXmlErr: parsing}
-}
-
-// run runs a PowerShell command against a Windows system, handles the command results,
-// and unmarshals the output into a local object type.
-func run[T dns](ctx context.Context, c *Client, cmd string, d *T) error {
-	// Run the command
-	result, err := c.Connection.RunWithPowershell(ctx, cmd)
-	if err != nil {
-		return err
-	}
-
-	// Handle stderr
-	if result.StdErr != "" {
-		stderr, err := c.decodeCliXmlErr(result.StdErr)
-		if err != nil {
-			return err
-		}
-
-		return errors.New(stderr)
-	}
-
-	if result.StdOut == "" {
-		return nil
-	}
-
-	// Unmarshal stdout
-	if err = json.Unmarshal([]byte(result.StdOut), &d); err != nil {
-		return err
-	}
-
-	return nil
+// run runs a PowerShell command and unmarshals the output into v, see pwsh.Run.
+func run(ctx context.Context, c *Client, cmd string, v any) error {
+	return pwsh.Run(ctx, c.Connection, c.decodeCLIXMLErr, cmd, v)
 }

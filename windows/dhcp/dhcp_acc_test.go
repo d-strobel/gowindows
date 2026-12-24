@@ -1,0 +1,89 @@
+package dhcp_test
+
+import (
+	"os"
+	"strconv"
+	"testing"
+
+	"github.com/d-strobel/gowindows/v2/connection/ssh"
+	"github.com/d-strobel/gowindows/v2/connection/winrm"
+	"github.com/d-strobel/gowindows/v2/windows/dhcp"
+	"github.com/stretchr/testify/suite"
+)
+
+// Acceptance test suite for all dhcp functions.
+type DhcpAccTestSuite struct {
+	suite.Suite
+
+	// Fixtures
+	host      string
+	username  string
+	password  string
+	winRMPort int
+	sshPort   int
+	clients   []dhcp.Client
+}
+
+// SetupSuite setups the acceptance test suite for all dhcp functions.
+// We ensure that all commands return the same output with WinRM and SSH.
+// The DHCP server role is only installed on the Active-Directory host.
+func (suite *DhcpAccTestSuite) SetupSuite() {
+	var err error
+
+	// Load environment variables
+	suite.host = os.Getenv("GOWINDOWS_TEST_AD_HOST")
+	suite.Require().NotEmpty(suite.host, "Environment variable not set: GOWINDOWS_TEST_AD_HOST")
+
+	suite.username = os.Getenv("GOWINDOWS_TEST_AD_USERNAME_PRE2K")
+	suite.Require().NotEmpty(suite.username, "Environment variable not set: GOWINDOWS_TEST_AD_USERNAME_PRE2K")
+
+	suite.password = os.Getenv("GOWINDOWS_TEST_AD_PASSWORD")
+	suite.Require().NotEmpty(suite.password, "Environment variable not set: GOWINDOWS_TEST_AD_PASSWORD")
+
+	suite.winRMPort, err = strconv.Atoi(os.Getenv("GOWINDOWS_TEST_AD_WINRM_HTTP_PORT"))
+	suite.Require().NoError(err)
+
+	suite.sshPort, err = strconv.Atoi(os.Getenv("GOWINDOWS_TEST_AD_SSH_PORT"))
+	suite.Require().NoError(err)
+
+	// Setup WinRM connection
+	// Basic authentication only works with local accounts, therefore NTLM is needed.
+	winRMConfig := &winrm.Config{
+		Host:     suite.host,
+		Username: suite.username,
+		Password: suite.password,
+		UseTLS:   false,
+		Insecure: true,
+		UseNTLM:  true,
+		Port:     suite.winRMPort,
+	}
+	winRMConn, err := winrm.NewConnection(winRMConfig)
+	suite.Require().NoError(err)
+	suite.clients = append(suite.clients, *dhcp.NewClient(winRMConn))
+
+	// Setup SSH connection
+	sshConfig := &ssh.Config{
+		Host:     suite.host,
+		Username: suite.username,
+		Password: suite.password,
+		Port:     suite.sshPort,
+		Insecure: true,
+	}
+	sshConn, err := ssh.NewConnection(sshConfig)
+	suite.Require().NoError(err)
+	suite.clients = append(suite.clients, *dhcp.NewClient(sshConn))
+}
+
+func (suite *DhcpAccTestSuite) TearDownSuite() {
+	// Close connections
+	for _, c := range suite.clients {
+		_ = c.Connection.Close()
+	}
+}
+
+func TestDhcpAccTestSuite(t *testing.T) {
+	if testing.Short() {
+		t.Skip()
+	}
+	suite.Run(t, &DhcpAccTestSuite{})
+}

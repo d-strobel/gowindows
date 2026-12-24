@@ -9,80 +9,68 @@ import (
 	"encoding/json"
 	"net/netip"
 
-	"errors"
-
-	"github.com/d-strobel/gowindows/connection"
-	"github.com/d-strobel/gowindows/parsing"
+	"github.com/d-strobel/gowindows/v2/connection"
+	"github.com/d-strobel/gowindows/v2/internal/parsing"
+	"github.com/d-strobel/gowindows/v2/internal/pwsh"
 )
-
-// dhcp is a type constraint for the run function, ensuring it works with specific types.
-type dhcp interface {
-	ScopeV4 | ExclusionRangeV4 | FailoverV4
-}
 
 // addressString is used to unmarshal the JSON output of an IP address object represented by a string.
 type addressString struct {
 	Address netip.Addr `json:"IPAddressToString"`
 }
 
-// addressBytes is used to unmarshal the JSON output of an IP address object represented by bytes.
-type addressBytes struct {
-	Address parsing.CimIpAddress `json:"Address"`
-}
+// ipv4List is used to unmarshal IPv4 address objects represented by bytes.
+// Depending on the number of addresses the output is a single object, an array or
+// an object with the array in the field "value".
+type ipv4List []netip.Addr
 
-// scopeIdVal represents a scopeId object for the IPv4 failover JSON unmarshal.
-// The output here differs from the typical scopeId output. Therefore we made a new type of it.
-type scopeIdVal struct {
-	Value []addressBytes `json:"value"`
+// UnmarshalJSON implements the json.Unmarshaler interface.
+func (l *ipv4List) UnmarshalJSON(b []byte) error {
+	type address struct {
+		Address *parsing.CimIpAddress `json:"Address"`
+		Value   json.RawMessage       `json:"value"`
+	}
+
+	var list []address
+	if len(b) > 0 && b[0] == '[' {
+		if err := json.Unmarshal(b, &list); err != nil {
+			return err
+		}
+	} else {
+		var a address
+		if err := json.Unmarshal(b, &a); err != nil {
+			return err
+		}
+		if a.Value != nil {
+			return l.UnmarshalJSON(a.Value)
+		}
+		list = []address{a}
+	}
+
+	for _, a := range list {
+		if a.Address != nil {
+			*l = append(*l, a.Address.Addr)
+		}
+	}
+
+	return nil
 }
 
 // Client represents a client for handling DHCP server functions.
 type Client struct {
-	// Connection represents a connection.Connection object.
+	// Connection runs the commands. It is exported so it can be closed.
 	Connection connection.Connection
 
-	// decodeCliXmlErr represents a function that decodes a CLIXML error and returns aa  human readable string.
-	decodeCliXmlErr func(string) (string, error)
+	// decodeCLIXMLErr represents a function that decodes a CLIXML error and returns a human readable string.
+	decodeCLIXMLErr func(string) (string, error)
 }
 
 // NewClient returns a new instance of the Client.
 func NewClient(conn connection.Connection) *Client {
-	return NewClientWithParser(conn, parsing.DecodeCliXmlErr)
+	return &Client{Connection: conn, decodeCLIXMLErr: parsing.DecodeCLIXMLErr}
 }
 
-// NewClientWithParser returns a new instance of the Client.
-// It requires a connection and parsing as input parameters.
-func NewClientWithParser(conn connection.Connection, parsing func(string) (string, error)) *Client {
-	return &Client{Connection: conn, decodeCliXmlErr: parsing}
-}
-
-// run runs a PowerShell command against a Windows system, handles the command results,
-// and unmarshals the output into a local object type.
-func run[T dhcp](ctx context.Context, c *Client, cmd string, t *T) error {
-	// Run the command
-	result, err := c.Connection.RunWithPowershell(ctx, cmd)
-	if err != nil {
-		return err
-	}
-
-	// Handle stderr
-	if result.StdErr != "" {
-		stderr, err := c.decodeCliXmlErr(result.StdErr)
-		if err != nil {
-			return err
-		}
-
-		return errors.New(stderr)
-	}
-
-	if result.StdOut == "" {
-		return nil
-	}
-
-	// Unmarshal stdout
-	if err = json.Unmarshal([]byte(result.StdOut), &t); err != nil {
-		return err
-	}
-
-	return nil
+// run runs a PowerShell command and unmarshals the output into v, see pwsh.Run.
+func run(ctx context.Context, c *Client, cmd string, v any) error {
+	return pwsh.Run(ctx, c.Connection, c.decodeCLIXMLErr, cmd, v)
 }

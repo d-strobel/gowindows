@@ -4,8 +4,8 @@ import (
 	"context"
 	"net/netip"
 
-	"github.com/d-strobel/gowindows/connection"
-	mockConnection "github.com/d-strobel/gowindows/connection/mocks"
+	"github.com/d-strobel/gowindows/v2/connection"
+	mockConnection "github.com/d-strobel/gowindows/v2/connection/mocks"
 )
 
 // Fixtures
@@ -16,15 +16,9 @@ const (
 
 var (
 	expectedExclusionRangeV4 = ExclusionRangeV4{
-		ScopeId: addressString{
-			Address: netip.MustParseAddr("192.168.10.0"),
-		},
-		StartRange: addressString{
-			Address: netip.MustParseAddr("192.168.10.5"),
-		},
-		EndRange: addressString{
-			netip.MustParseAddr("192.168.10.10"),
-		},
+		ScopeId:    netip.MustParseAddr("192.168.10.0"),
+		StartRange: netip.MustParseAddr("192.168.10.5"),
+		EndRange:   netip.MustParseAddr("192.168.10.10"),
 	}
 )
 
@@ -58,7 +52,7 @@ func (suite *DhcpServerUnitTestSuite) TestExclusionRangeV4Read() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "Get-DhcpServerv4ExclusionRange -ScopeId '192.168.10.0' | Where-Object {$_.StartRange.IPAddressToString -eq '192.168.10.5' -and $_.EndRange.IPAddressToString -eq '192.168.10.10'} | ConvertTo-Json -Compress").
@@ -97,7 +91,7 @@ func (suite *DhcpServerUnitTestSuite) TestExclusionRangeV4Read() {
 			mockConn := mockConnection.NewMockConnection(suite.T())
 			c := &Client{
 				Connection:      mockConn,
-				decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+				decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 			}
 			_, err := c.ExclusionRangeV4Read(ctx, tc.inputParameters)
 			suite.EqualError(err, tc.expectedErr)
@@ -139,7 +133,7 @@ func (suite *DhcpServerUnitTestSuite) TestExclusionRangeV4Create() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "Add-DhcpServerv4ExclusionRange -PassThru -Confirm:$false -ScopeId '192.168.10.0' -StartRange '192.168.10.5' -EndRange '192.168.10.10' | ConvertTo-Json -Compress").
@@ -178,7 +172,7 @@ func (suite *DhcpServerUnitTestSuite) TestExclusionRangeV4Create() {
 			mockConn := mockConnection.NewMockConnection(suite.T())
 			c := &Client{
 				Connection:      mockConn,
-				decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+				decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 			}
 			_, err := c.ExclusionRangeV4Create(ctx, tc.inputParameters)
 			suite.EqualError(err, tc.expectedErr)
@@ -220,7 +214,7 @@ func (suite *DhcpServerUnitTestSuite) TestExclusionRangeV4Delete() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "Remove-DhcpServerv4ExclusionRange -Confirm:$false -ScopeId '192.168.10.0' -StartRange '192.168.10.5' -EndRange '192.168.10.10'").
@@ -253,7 +247,7 @@ func (suite *DhcpServerUnitTestSuite) TestExclusionRangeV4Delete() {
 			mockConn := mockConnection.NewMockConnection(suite.T())
 			c := &Client{
 				Connection:      mockConn,
-				decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+				decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 			}
 			err := c.ExclusionRangeV4Delete(ctx, tc.inputParameters)
 			suite.EqualError(err, tc.expectedErr)

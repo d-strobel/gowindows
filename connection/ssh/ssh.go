@@ -8,24 +8,46 @@
 package ssh
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
-	"io"
-	"sync"
+	"time"
 
-	"github.com/d-strobel/gowindows/connection"
-	"github.com/d-strobel/gowindows/parsing"
+	"github.com/d-strobel/gowindows/v2/connection"
+	"github.com/d-strobel/gowindows/v2/internal/limiter"
+	"github.com/d-strobel/gowindows/v2/internal/parsing"
 	"golang.org/x/crypto/ssh"
+)
+
+// Retries of a rejected session, about 4.5s in total.
+const (
+	sessionAttempts   = 10
+	sessionRetryDelay = 100 * time.Millisecond
 )
 
 // Connection represents an SSH connection.
 // It holds a client object for interacting with the remote system.
+//
+// A Connection does not reconnect. If the underlying connection breaks, every Run returns an
+// error; close it and create a new one with NewConnection.
 type Connection struct {
+	// Client is the underlying SSH client. It is exported for advanced use, do not replace it.
 	Client *ssh.Client
+
+	onCommand connection.CommandHook
+	limiter   limiter.Limiter
 }
 
 // NewConnection creates a new SSH client based on the provided configuration.
 func NewConnection(config *Config) (*Connection, error) {
+	if config == nil {
+		return nil, errors.New("ssh: Config must not be nil")
+	}
+
+	// Work on a copy so the caller's Config is not mutated by defaults().
+	cfgCopy := *config
+	config = &cfgCopy
 
 	// Validate configuration
 	if err := config.validate(); err != nil {
@@ -43,13 +65,13 @@ func NewConnection(config *Config) (*Connection, error) {
 	// Check known host key callback
 	knownHostCallback, err := config.knownHostCallback()
 	if err != nil {
-		return nil, fmt.Errorf("ssh: known host callback failed with error: %s", err)
+		return nil, fmt.Errorf("ssh: known host callback failed with error: %w", err)
 	}
 
 	// Authentication method
 	authMethod, err := config.authenticationMethod()
 	if err != nil {
-		return nil, fmt.Errorf("ssh: authentication method failed with error: %s", err)
+		return nil, fmt.Errorf("ssh: authentication method failed with error: %w", err)
 	}
 
 	// Configuration
@@ -57,15 +79,47 @@ func NewConnection(config *Config) (*Connection, error) {
 		User:            config.Username,
 		Auth:            authMethod,
 		HostKeyCallback: knownHostCallback,
+		Timeout:         config.Timeout,
 	}
 
 	// Connect to the remote server and perform the SSH handshake
 	client, err := ssh.Dial("tcp", sshHost, sshConfig)
 	if err != nil {
-		return nil, fmt.Errorf("ssh: %s", err)
+		return nil, fmt.Errorf("ssh: %w", err)
 	}
 
-	return &Connection{Client: client}, nil
+	if config.KeepAliveInterval > 0 {
+		go keepAlive(client, config.KeepAliveInterval)
+	}
+
+	return &Connection{Client: client, onCommand: config.OnCommand, limiter: limiter.New(config.MaxConcurrentCommands)}, nil
+}
+
+// keepAlive sends keepalive requests until the client is closed.
+// A failed request closes the client, so callers notice the broken connection.
+// The connection is not re-established, create a new one with NewConnection instead.
+func keepAlive(client *ssh.Client, interval time.Duration) {
+	closed := make(chan struct{})
+	go func() {
+		_ = client.Wait()
+		close(closed)
+	}()
+
+	t := time.NewTicker(interval)
+	defer t.Stop()
+
+	for {
+		select {
+		case <-closed:
+			return
+		case <-t.C:
+			// A rejected request (false, nil) still proves the connection is alive.
+			if _, _, err := client.SendRequest("keepalive@openssh.com", true, nil); err != nil {
+				_ = client.Close()
+				return
+			}
+		}
+	}
 }
 
 // Close closes the SSH connection.
@@ -85,85 +139,75 @@ func (c *Connection) RunWithPowershell(ctx context.Context, cmd string) (connect
 }
 
 // Run runs a command using the configured SSH connection and context.
-// It returns the result of the command execution, including stdout and stderr.
+// It returns the result of the command execution, including stdout, stderr and the exit code.
+// A non-zero exit code is not treated as an error.
 func (c *Connection) Run(ctx context.Context, cmd string) (connection.CmdResult, error) {
+	// Waiting for a free slot is not part of the duration reported to the hook.
+	if err := c.limiter.Acquire(ctx); err != nil {
+		return connection.CmdResult{}, err
+	}
+	defer c.limiter.Release()
+
+	return c.onCommand.Observe(ctx, func() (connection.CmdResult, error) { return c.run(ctx, cmd) })
+}
+
+// newSession opens a session and retries if the server rejects it. Windows OpenSSH counts a
+// finished session against MaxSessions for a short moment, so a rejection is often temporary.
+// Retrying is safe because no command has been sent yet.
+func (c *Connection) newSession(ctx context.Context) (*ssh.Session, error) {
+	for attempt := 1; ; attempt++ {
+		s, err := c.Client.NewSession()
+
+		var openErr *ssh.OpenChannelError
+		if !errors.As(err, &openErr) || openErr.Reason != ssh.ConnectionFailed || attempt == sessionAttempts {
+			return s, err
+		}
+
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(time.Duration(attempt) * sessionRetryDelay):
+		}
+	}
+}
+
+// run executes the command without calling the hook.
+func (c *Connection) run(ctx context.Context, cmd string) (connection.CmdResult, error) {
 	var r connection.CmdResult
 
-	// Open a new SSH session.
-	s, err := c.Client.NewSession()
+	s, err := c.newSession(ctx)
 	if err != nil {
 		return r, err
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }()
 
-	// Prepare channels for stdout, stderr and errors.
-	stdoutChan := make(chan string)
-	stderrChan := make(chan string)
-	errChan := make(chan error)
+	var stdout, stderr bytes.Buffer
+	s.Stdout = &stdout
+	s.Stderr = &stderr
 
-	// Use a WaitGroup to wait for the goroutines to finish.
-	var wg sync.WaitGroup
+	// Buffered, so the goroutine never blocks if we return early on ctx.Done().
+	done := make(chan error, 1)
+	go func() { done <- s.Run(cmd) }()
 
-	// Goroutine to handle stdout.
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-
-		stdout, err := s.StdoutPipe()
-		if err != nil {
-			errChan <- err
-			return
-		}
-
-		stdoutBytes, err := io.ReadAll(stdout)
-		if err != nil {
-			errChan <- err
-			return
-		}
-		stdoutChan <- string(stdoutBytes)
-	}()
-
-	// Goroutine to handle stderr.
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-
-		stderr, err := s.StderrPipe()
-		if err != nil {
-			errChan <- err
-			return
-		}
-
-		stderrBytes, err := io.ReadAll(stderr)
-		if err != nil {
-			errChan <- err
-			return
-		}
-		stderrChan <- string(stderrBytes)
-	}()
-
-	// Start the command execution.
-	if err := s.Start(cmd); err != nil {
-		return r, err
-	}
-
-	// Wait for the goroutines to finish.
-	go func() {
-		wg.Wait()
-		close(stdoutChan)
-		close(stderrChan)
-		close(errChan)
-	}()
-
-	// Wait for the command to complete with context support.
 	select {
 	case <-ctx.Done():
-		_ = s.Signal(ssh.SIGINT)
+		// Windows OpenSSH ignores signals, closing the session stops the command
+		// and unblocks s.Run.
+		_ = s.Close()
 		return r, ctx.Err()
-	case err := <-errChan:
+	case err := <-done:
+		r.StdOut = stdout.String()
+		r.StdErr = stderr.String()
+
+		var exitErr *ssh.ExitError
+		if errors.As(err, &exitErr) {
+			r.ExitCode = exitErr.ExitStatus()
+			return r, nil
+		}
+		// x/crypto puts the whole command, including encoded secrets, into this error.
+		if err != nil && err.Error() == fmt.Sprintf("ssh: command %v failed", cmd) {
+			err = errors.New("ssh: server rejected the command")
+		}
 		return r, err
-	case r.StdOut = <-stdoutChan:
-		r.StdErr = <-stderrChan
-		return r, nil
 	}
 }

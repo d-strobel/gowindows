@@ -4,16 +4,34 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/d-strobel/gowindows/v2/internal/parsing"
 	"net/netip"
 
-	"github.com/d-strobel/gowindows/winerror"
+	"github.com/d-strobel/gowindows/v2/winerror"
 )
 
 // ExclusionRangeV4 represents an IPv4 DHCP exclusion range.
 type ExclusionRangeV4 struct {
+	ScopeId    netip.Addr `json:"ScopeId"`
+	StartRange netip.Addr `json:"StartRange"`
+	EndRange   netip.Addr `json:"EndRange"`
+}
+
+// exclusionRangeV4Object contains the unmarshaled json of the powershell ExclusionRangeV4 object.
+type exclusionRangeV4Object struct {
+	ExclusionRangeV4
 	ScopeId    addressString `json:"ScopeId"`
 	StartRange addressString `json:"StartRange"`
 	EndRange   addressString `json:"EndRange"`
+}
+
+// convert returns the ExclusionRangeV4 object.
+func (o exclusionRangeV4Object) convert() ExclusionRangeV4 {
+	v := o.ExclusionRangeV4
+	v.ScopeId = o.ScopeId.Address
+	v.StartRange = o.StartRange.Address
+	v.EndRange = o.EndRange.Address
+	return v
 }
 
 // ExclusionRangeV4ReadParams represents parameters for the ipv4 exclusion range read function.
@@ -31,10 +49,10 @@ type ExclusionRangeV4ReadParams struct {
 // pwshCommand returns the PowerShell command to read an IPV4 DHCP exclusion range.
 func (params ExclusionRangeV4ReadParams) pwshCommand() string {
 	return fmt.Sprintf(
-		"Get-DhcpServerv4ExclusionRange -ScopeId '%s' | Where-Object {$_.StartRange.IPAddressToString -eq '%s' -and $_.EndRange.IPAddressToString -eq '%s'} | ConvertTo-Json -Compress",
-		params.ScopeId,
-		params.StartRange,
-		params.EndRange,
+		"Get-DhcpServerv4ExclusionRange -ScopeId %s | Where-Object {$_.StartRange.IPAddressToString -eq %s -and $_.EndRange.IPAddressToString -eq %s} | ConvertTo-Json -Compress",
+		parsing.QuotePwshString(params.ScopeId.String()),
+		parsing.QuotePwshString(params.StartRange.String()),
+		parsing.QuotePwshString(params.EndRange.String()),
 	)
 }
 
@@ -42,6 +60,7 @@ func (params ExclusionRangeV4ReadParams) pwshCommand() string {
 // It returns a *winerror.WinError if the windows client returns an error.
 func (c *Client) ExclusionRangeV4Read(ctx context.Context, params ExclusionRangeV4ReadParams) (ExclusionRangeV4, error) {
 	var s ExclusionRangeV4
+	var o exclusionRangeV4Object
 
 	// Assert needed parameters
 	if !params.ScopeId.Is4() || !params.StartRange.Is4() || !params.EndRange.Is4() {
@@ -50,14 +69,16 @@ func (c *Client) ExclusionRangeV4Read(ctx context.Context, params ExclusionRange
 
 	// Run command
 	cmd := params.pwshCommand()
-	if err := run(ctx, c, cmd, &s); err != nil {
-		return s, winerror.Errorf(cmd, "windows.dhcp.ExclusionRangeV4Read: %s", err)
+	if err := run(ctx, c, cmd, &o); err != nil {
+		return s, winerror.Errorf(cmd, "windows.dhcp.ExclusionRangeV4Read: %w", err)
 	}
 
 	// If the output of the command is empty, return an error.
-	if !s.ScopeId.Address.Is4() {
-		return s, winerror.Errorf(cmd, "windows.dhcp.ExclusionRangeV4Read: exclusion range not found")
+	if !o.ScopeId.Address.Is4() {
+		return s, winerror.Errorf(cmd, "windows.dhcp.ExclusionRangeV4Read: exclusion range %w", winerror.ErrNotFound)
 	}
+
+	s = o.convert()
 
 	return s, nil
 }
@@ -79,10 +100,10 @@ type ExclusionRangeV4CreateParams struct {
 // pwshCommand returns the PowerShell command to create an IPv4 exclusion range.
 func (params ExclusionRangeV4CreateParams) pwshCommand() string {
 	return fmt.Sprintf(
-		"Add-DhcpServerv4ExclusionRange -PassThru -Confirm:$false -ScopeId '%s' -StartRange '%s' -EndRange '%s' | ConvertTo-Json -Compress",
-		params.ScopeId,
-		params.StartRange,
-		params.EndRange,
+		"Add-DhcpServerv4ExclusionRange -PassThru -Confirm:$false -ScopeId %s -StartRange %s -EndRange %s | ConvertTo-Json -Compress",
+		parsing.QuotePwshString(params.ScopeId.String()),
+		parsing.QuotePwshString(params.StartRange.String()),
+		parsing.QuotePwshString(params.EndRange.String()),
 	)
 }
 
@@ -90,6 +111,7 @@ func (params ExclusionRangeV4CreateParams) pwshCommand() string {
 // It returns a *winerror.WinError if the windows client returns an error.
 func (c *Client) ExclusionRangeV4Create(ctx context.Context, params ExclusionRangeV4CreateParams) (ExclusionRangeV4, error) {
 	var s ExclusionRangeV4
+	var o exclusionRangeV4Object
 
 	// Assert needed parameters
 	if !params.ScopeId.Is4() || !params.StartRange.Is4() || !params.EndRange.Is4() {
@@ -98,9 +120,11 @@ func (c *Client) ExclusionRangeV4Create(ctx context.Context, params ExclusionRan
 
 	// Run command
 	cmd := params.pwshCommand()
-	if err := run(ctx, c, cmd, &s); err != nil {
-		return s, winerror.Errorf(cmd, "windows.dhcp.ExclusionRangeV4Create: %s", err)
+	if err := run(ctx, c, cmd, &o); err != nil {
+		return s, winerror.Errorf(cmd, "windows.dhcp.ExclusionRangeV4Create: %w", err)
 	}
+
+	s = o.convert()
 
 	return s, nil
 }
@@ -120,17 +144,17 @@ type ExclusionRangeV4DeleteParams struct {
 // pwshCommand returns the PowerShell command to delete a DHCP scope.
 func (params ExclusionRangeV4DeleteParams) pwshCommand() string {
 	return fmt.Sprintf(
-		"Remove-DhcpServerv4ExclusionRange -Confirm:$false -ScopeId '%s' -StartRange '%s' -EndRange '%s'",
-		params.ScopeId,
-		params.StartRange,
-		params.EndRange,
+		"Remove-DhcpServerv4ExclusionRange -Confirm:$false -ScopeId %s -StartRange %s -EndRange %s",
+		parsing.QuotePwshString(params.ScopeId.String()),
+		parsing.QuotePwshString(params.StartRange.String()),
+		parsing.QuotePwshString(params.EndRange.String()),
 	)
 }
 
 // ExclusionRangeV4Delete removes an IPv4 exclusion range.
 // It returns a *winerror.WinError if the windows client returns an error.
 func (c *Client) ExclusionRangeV4Delete(ctx context.Context, params ExclusionRangeV4DeleteParams) error {
-	var s ExclusionRangeV4
+	var o exclusionRangeV4Object
 
 	// Assert needed parameters
 	if !params.ScopeId.Is4() || !params.StartRange.Is4() || !params.EndRange.Is4() {
@@ -139,8 +163,8 @@ func (c *Client) ExclusionRangeV4Delete(ctx context.Context, params ExclusionRan
 
 	// Run command
 	cmd := params.pwshCommand()
-	if err := run(ctx, c, cmd, &s); err != nil {
-		return winerror.Errorf(cmd, "windows.dhcp.ExclusionRangeV4Delete: %s", err)
+	if err := run(ctx, c, cmd, &o); err != nil {
+		return winerror.Errorf(cmd, "windows.dhcp.ExclusionRangeV4Delete: %w", err)
 	}
 
 	return nil

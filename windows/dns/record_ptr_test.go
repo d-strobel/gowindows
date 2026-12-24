@@ -4,9 +4,10 @@ import (
 	"context"
 	"time"
 
-	"github.com/d-strobel/gowindows/connection"
-	mockConnection "github.com/d-strobel/gowindows/connection/mocks"
-	"github.com/d-strobel/gowindows/parsing"
+	"github.com/d-strobel/gowindows/v2/connection"
+	mockConnection "github.com/d-strobel/gowindows/v2/connection/mocks"
+	"github.com/d-strobel/gowindows/v2/internal/parsing"
+	"github.com/d-strobel/gowindows/v2/winerror"
 )
 
 // Fixtures
@@ -102,7 +103,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordPTRRead() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "Get-DnsServerResourceRecord -RRType 'PTR' -Node -Name '1' -ZoneName '10.168.192.in-addr.arpa' | ConvertTo-Json -Compress").
@@ -148,7 +149,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordPTRCreate() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "Add-DnsServerResourceRecordPTR -AllowUpdateAny:$false -AgeRecord:$false -Confirm:$false -PassThru -Name '1' -ZoneName '10.168.192.in-addr.arpa' -PtrDomainName 'testptr.test.local.' -TimeToLive $(New-TimeSpan -Seconds 3600) | ConvertTo-Json -Compress").
@@ -164,14 +165,14 @@ func (suite *DnsServerUnitTestSuite) TestRecordPTRCreate() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "Add-DnsServerResourceRecordPTR -AllowUpdateAny:$false -AgeRecord:$false -Confirm:$false -PassThru -Name '1' -ZoneName '10.168.192.in-addr.arpa' -PtrDomainName 'testptr.test.local.' -TimeToLive $(New-TimeSpan -Seconds 3600) | ConvertTo-Json -Compress").
 			Return(connection.CmdResult{StdErr: recordExistsErr}, nil)
 
 		_, err := c.RecordPTRCreate(ctx, RecordPTRCreateParams{Name: "1", Zone: "10.168.192.in-addr.arpa", PTR: "testptr.test.local.", TimeToLive: time.Second * 3600})
-		suite.EqualError(err, "windows.dns.RecordPTRCreate: the specified record already exists")
+		suite.ErrorIs(err, winerror.ErrAlreadyExists)
 	})
 }
 
@@ -187,6 +188,11 @@ func (suite *DnsServerUnitTestSuite) TestRecordPTRUpdatePwshCommand() {
 				"assert with ttl parameter",
 				RecordPTRUpdateParams{Name: "1", Zone: "10.168.192.in-addr.arpa", TimeToLive: time.Second * 3600, PTR: "testptr.test.local."},
 				"$r=Get-DnsServerResourceRecord -RRType 'PTR' -Node -Name '1' -ZoneName '10.168.192.in-addr.arpa' ;$n=[ciminstance]::new($r) ;$n.TimeToLive=New-TimeSpan -Seconds 3600 ;$n.RecordData.PtrDomainName='testptr.test.local.' ;Set-DnsServerResourceRecord -OldInputObject $r -NewInputObject $n -ZoneName '10.168.192.in-addr.arpa' -PassThru | ConvertTo-Json -Compress",
+			},
+			{
+				"assert that the TTL is kept if not set",
+				RecordPTRUpdateParams{Name: "1", Zone: "10.168.192.in-addr.arpa", PTR: "testptr.test.local."},
+				"$r=Get-DnsServerResourceRecord -RRType 'PTR' -Node -Name '1' -ZoneName '10.168.192.in-addr.arpa' ;$n=[ciminstance]::new($r) ;$n.RecordData.PtrDomainName='testptr.test.local.' ;Set-DnsServerResourceRecord -OldInputObject $r -NewInputObject $n -ZoneName '10.168.192.in-addr.arpa' -PassThru | ConvertTo-Json -Compress",
 			},
 		}
 
@@ -205,7 +211,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordPTRUpdate() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "$r=Get-DnsServerResourceRecord -RRType 'PTR' -Node -Name '1' -ZoneName '10.168.192.in-addr.arpa' ;$n=[ciminstance]::new($r) ;$n.TimeToLive=New-TimeSpan -Seconds 3600 ;$n.RecordData.PtrDomainName='testptr.test.local.' ;Set-DnsServerResourceRecord -OldInputObject $r -NewInputObject $n -ZoneName '10.168.192.in-addr.arpa' -PassThru | ConvertTo-Json -Compress").
@@ -246,7 +252,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordPTRDelete() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "Remove-DnsServerResourceRecord -RRType 'PTR' -Force -Name '1' -ZoneName '10.168.192.in-addr.arpa'").

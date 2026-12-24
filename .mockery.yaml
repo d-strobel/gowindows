@@ -1,8 +1,10 @@
-with-expecter: true
-issue-845-fix: true
-disable-version-string: true
+template: testify
+template-data:
+  unroll-variadic: true
 packages:
-  github.com/d-strobel/gowindows/connection:
+  github.com/d-strobel/gowindows/v2/connection:
     config:
       all: true
       dir: ./connection/mocks
+      filename: "mock_{{.InterfaceName}}.go"
+      pkgname: mocks

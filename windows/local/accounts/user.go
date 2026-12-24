@@ -7,24 +7,69 @@ import (
 	"strings"
 	"time"
 
-	"github.com/d-strobel/gowindows/parsing"
-	"github.com/d-strobel/gowindows/winerror"
+	"github.com/d-strobel/gowindows/v2/internal/parsing"
+	"github.com/d-strobel/gowindows/v2/winerror"
 )
+
+// redactedSecret replaces secrets in commands and error messages.
+const redactedSecret = "***"
+
+// redactSecret replaces every quoted occurrence of secret in the error message.
+// PowerShell echoes the failing script line in its error output, which would leak the secret.
+// If nothing is redacted the original error is returned, so errors.Is/As keep working
+// (e.g. context.DeadlineExceeded). Otherwise a flat error is returned on purpose:
+// unwrapping to the original would expose the secret again.
+func redactSecret(err error, secret string) error {
+	if secret == "" {
+		return err
+	}
+	msg := err.Error()
+	redacted := strings.ReplaceAll(msg, parsing.QuotePwshString(secret), parsing.QuotePwshString(redactedSecret))
+	if redacted == msg {
+		return err
+	}
+	// Flat error on purpose so Unwrap can't leak the secret,
+	// re-parsed to keep the PowerShell error classification.
+	return winerror.FromPwsh(redacted)
+}
 
 // User represents a Windows local user with its properties.
 type User struct {
+	AccountExpires         time.Time `json:"AccountExpires"`
+	Description            string    `json:"Description"`
+	Enabled                bool      `json:"Enabled"`
+	FullName               string    `json:"FullName"`
+	PasswordChangeableDate time.Time `json:"PasswordChangeableDate"`
+	PasswordExpires        time.Time `json:"PasswordExpires"`
+	UserMayChangePassword  bool      `json:"UserMayChangePassword"`
+	PasswordRequired       bool      `json:"PasswordRequired"`
+	PasswordLastSet        time.Time `json:"PasswordLastSet"`
+	LastLogon              time.Time `json:"LastLogon"`
+	Name                   string    `json:"Name"`
+	SID                    string    `json:"SID"`
+}
+
+// userObject contains the unmarshaled json of the powershell user object.
+type userObject struct {
+	User
 	AccountExpires         parsing.DotnetTime `json:"AccountExpires"`
-	Description            string             `json:"Description"`
-	Enabled                bool               `json:"Enabled"`
-	FullName               string             `json:"FullName"`
 	PasswordChangeableDate parsing.DotnetTime `json:"PasswordChangeableDate"`
 	PasswordExpires        parsing.DotnetTime `json:"PasswordExpires"`
-	UserMayChangePassword  bool               `json:"UserMayChangePassword"`
-	PasswordRequired       bool               `json:"PasswordRequired"`
 	PasswordLastSet        parsing.DotnetTime `json:"PasswordLastSet"`
 	LastLogon              parsing.DotnetTime `json:"LastLogon"`
-	Name                   string             `json:"Name"`
-	SID                    SID                `json:"SID"`
+	SID                    sidObject          `json:"SID"`
+}
+
+// convert returns the User object.
+func (o userObject) convert() User {
+	u := o.User
+	u.AccountExpires = o.AccountExpires.Time
+	u.PasswordChangeableDate = o.PasswordChangeableDate.Time
+	u.PasswordExpires = o.PasswordExpires.Time
+	u.PasswordLastSet = o.PasswordLastSet.Time
+	u.LastLogon = o.LastLogon.Time
+	u.SID = o.SID.Value
+	return u
 }
 
 // UserReadParams represents parameters for the UserRead function.
@@ -44,9 +89,9 @@ func (params UserReadParams) pwshCommand() string {
 	// Add parameters
 	// Prefer SID over Name
 	if params.SID != "" {
-		cmd = append(cmd, fmt.Sprintf("-SID %s", params.SID))
+		cmd = append(cmd, fmt.Sprintf("-SID %s", parsing.QuotePwshString(params.SID)))
 	} else if params.Name != "" {
-		cmd = append(cmd, fmt.Sprintf("-Name '%s'", params.Name))
+		cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
 	}
 
 	cmd = append(cmd, "| ConvertTo-Json -Compress")
@@ -57,6 +102,7 @@ func (params UserReadParams) pwshCommand() string {
 // It returns a *winerror.WinError if the windows client returns an error.
 func (c *Client) UserRead(ctx context.Context, params UserReadParams) (User, error) {
 	var u User
+	var o userObject
 
 	// Assert needed parameters
 	if params.Name == "" && params.SID == "" {
@@ -70,9 +116,11 @@ func (c *Client) UserRead(ctx context.Context, params UserReadParams) (User, err
 
 	// Run command
 	cmd := params.pwshCommand()
-	if err := run(ctx, c, cmd, &u); err != nil {
-		return u, winerror.Errorf(cmd, "windows.local.accounts.UserRead: %s", err)
+	if err := run(ctx, c, cmd, &o); err != nil {
+		return u, winerror.Errorf(cmd, "windows.local.accounts.UserRead: %w", err)
 	}
+
+	u = o.convert()
 
 	return u, nil
 }
@@ -81,13 +129,19 @@ func (c *Client) UserRead(ctx context.Context, params UserReadParams) (User, err
 // It returns a *winerror.WinError if the windows client returns an error.
 func (c *Client) UserList(ctx context.Context) ([]User, error) {
 	var u []User
+	var o []userObject
 
 	// Command
-	cmd := "Get-LocalUser | ConvertTo-Json -Compress"
+	cmd := "ConvertTo-Json -InputObject @(Get-LocalUser) -Compress"
 
 	// Run command
-	if err := run(ctx, c, cmd, &u); err != nil {
-		return u, winerror.Errorf(cmd, "windows.local.accounts.UserList: %s", err)
+	if err := run(ctx, c, cmd, &o); err != nil {
+		return u, winerror.Errorf(cmd, "windows.local.accounts.UserList: %w", err)
+	}
+
+	u = make([]User, len(o))
+	for i := range o {
+		u[i] = o[i].convert()
 	}
 
 	return u, nil
@@ -103,10 +157,10 @@ type UserCreateParams struct {
 	Description string
 
 	// Specifies when the user account expires.
-	// If you don't specify this parameter, the account doesn't expire.
+	// Must be in the future. If you don't specify this parameter, the account doesn't expire.
 	AccountExpires time.Time
 
-	// Indicates wheter the account is enabled.
+	// Indicates whether the account is enabled.
 	Enabled bool
 
 	// Specifies the full name for the user account.
@@ -129,15 +183,15 @@ func (params UserCreateParams) pwshCommand() string {
 	cmd := []string{"New-LocalUser"}
 
 	// Add parameters
-	cmd = append(cmd, fmt.Sprintf("-Name '%s'", params.Name))
+	cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
 
 	if params.Description != "" {
-		cmd = append(cmd, fmt.Sprintf("-Description '%s'", params.Description))
+		cmd = append(cmd, fmt.Sprintf("-Description %s", parsing.QuotePwshString(params.Description)))
 	}
 
-	if params.AccountExpires.Compare(time.Now()) == 1 {
-		accountExpires := params.AccountExpires.Format(time.DateTime)
-		cmd = append(cmd, fmt.Sprintf("-AccountExpires $(Get-Date '%s')", accountExpires))
+	if !params.AccountExpires.IsZero() {
+		accountExpires := params.AccountExpires.UTC().Format(time.RFC3339)
+		cmd = append(cmd, fmt.Sprintf("-AccountExpires $(Get-Date %s)", parsing.QuotePwshString(accountExpires)))
 	} else {
 		cmd = append(cmd, "-AccountNeverExpires")
 	}
@@ -149,11 +203,11 @@ func (params UserCreateParams) pwshCommand() string {
 	}
 
 	if params.FullName != "" {
-		cmd = append(cmd, fmt.Sprintf("-FullName '%s'", params.FullName))
+		cmd = append(cmd, fmt.Sprintf("-FullName %s", parsing.QuotePwshString(params.FullName)))
 	}
 
 	if params.Password != "" {
-		cmd = append(cmd, fmt.Sprintf("-Password $(ConvertTo-SecureString -String '%s' -AsPlainText -Force)", params.Password))
+		cmd = append(cmd, fmt.Sprintf("-Password $(ConvertTo-SecureString -String %s -AsPlainText -Force)", parsing.QuotePwshString(params.Password)))
 		cmd = append(cmd, fmt.Sprintf("-PasswordNeverExpires:$%t", params.PasswordNeverExpires))
 	} else {
 		cmd = append(cmd, "-NoPassword")
@@ -173,17 +227,27 @@ func (params UserCreateParams) pwshCommand() string {
 // It returns a *winerror.WinError if the windows client returns an error.
 func (c *Client) UserCreate(ctx context.Context, params UserCreateParams) (User, error) {
 	var u User
+	var o userObject
 
 	// Assert needed parameters
 	if params.Name == "" {
 		return u, errors.New("windows.local.accounts.UserCreate: user parameter 'Name' must be set")
 	}
 
-	// Run command
-	cmd := params.pwshCommand()
-	if err := run(ctx, c, cmd, &u); err != nil {
-		return u, winerror.Errorf(cmd, "windows.local.accounts.UserCreate: %s", err)
+	if !params.AccountExpires.IsZero() && !params.AccountExpires.After(time.Now()) {
+		return u, errors.New("windows.local.accounts.UserCreate: user parameter 'AccountExpires' must be in the future")
 	}
+
+	// Run command
+	if err := run(ctx, c, params.pwshCommand(), &o); err != nil {
+		redacted := params
+		if redacted.Password != "" {
+			redacted.Password = redactedSecret
+		}
+		return u, winerror.Errorf(redacted.pwshCommand(), "windows.local.accounts.UserCreate: %w", redactSecret(err, params.Password))
+	}
+
+	u = o.convert()
 
 	return u, nil
 }
@@ -195,94 +259,128 @@ type UserUpdateParams struct {
 
 	// Specifies a comment for the user account.
 	// The maximum length is 48 characters.
-	Description string
+	// Nil leaves it unchanged, an empty string clears it.
+	Description *string
 
 	// Specifies a security ID (SID) of user account.
 	SID string
 
-	// Specifies when the user account expires.
-	// If you don't specify this parameter, the account doesn't expire.
-	AccountExpires time.Time
+	// Specifies when the user account expires. Must be in the future.
+	// Nil leaves it unchanged.
+	AccountExpires *time.Time
+
+	// Removes the expiration date of the user account.
+	// Can't be combined with AccountExpires.
+	AccountNeverExpires bool
 
 	// Indicates whether the account is enabled.
-	Enabled bool
+	// Nil leaves it unchanged.
+	Enabled *bool
 
 	// Specifies the full name for the user account.
 	// The full name differs from the user name of the user account.
-	FullName string
+	// Nil leaves it unchanged, an empty string clears it.
+	FullName *string
 
 	// Specifies a password for the user account.
+	// An empty string leaves it unchanged.
 	Password string
 
 	// Indicates whether the new user's password expires.
-	PasswordNeverExpires bool
+	// Nil leaves it unchanged.
+	PasswordNeverExpires *bool
 
 	// Indicates that the user can change the password on the user account.
-	UserMayChangePassword bool
+	// Nil leaves it unchanged.
+	UserMayChangePassword *bool
 }
 
 // pwshCommand returns a PowerShell command for updating a local user.
 func (params UserUpdateParams) pwshCommand() string {
-	// Base commands
-	cmd1 := []string{"Set-LocalUser"}
-	cmd2 := []string{}
-
-	if params.Enabled {
-		cmd2 = append(cmd2, "Enable-LocalUser")
-	} else {
-		cmd2 = append(cmd2, "Disable-LocalUser")
-	}
-
-	// Add parameters
-	// Prefer SID over Name to identify group
+	// Prefer SID over Name to identify the user
+	identity := fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name))
 	if params.SID != "" {
-		cmd1 = append(cmd1, fmt.Sprintf("-SID %s", params.SID))
-		cmd2 = append(cmd2, fmt.Sprintf("-SID %s", params.SID))
-	} else if params.Name != "" {
-		cmd1 = append(cmd1, fmt.Sprintf("-Name '%s'", params.Name))
-		cmd2 = append(cmd2, fmt.Sprintf("-Name '%s'", params.Name))
+		identity = fmt.Sprintf("-SID %s", parsing.QuotePwshString(params.SID))
 	}
 
-	if params.AccountExpires.Compare(time.Now()) == 1 {
-		accountExpires := params.AccountExpires.Format(time.DateTime)
-		cmd1 = append(cmd1, fmt.Sprintf("-AccountExpires $(Get-Date '%s')", accountExpires))
-	} else {
-		cmd1 = append(cmd1, "-AccountNeverExpires")
+	// Add only the parameters that are set
+	cmd := []string{"Set-LocalUser", identity}
+
+	if params.AccountExpires != nil {
+		accountExpires := params.AccountExpires.UTC().Format(time.RFC3339)
+		cmd = append(cmd, fmt.Sprintf("-AccountExpires $(Get-Date %s)", parsing.QuotePwshString(accountExpires)))
 	}
 
-	// Always set Description and FullName to allow removal of these parameters
-	cmd1 = append(cmd1, fmt.Sprintf("-Description '%s'", params.Description))
-	cmd1 = append(cmd1, fmt.Sprintf("-FullName '%s'", params.FullName))
+	if params.AccountNeverExpires {
+		cmd = append(cmd, "-AccountNeverExpires")
+	}
+
+	if params.Description != nil {
+		cmd = append(cmd, fmt.Sprintf("-Description %s", parsing.QuotePwshString(*params.Description)))
+	}
+
+	if params.FullName != nil {
+		cmd = append(cmd, fmt.Sprintf("-FullName %s", parsing.QuotePwshString(*params.FullName)))
+	}
 
 	if params.Password != "" {
-		cmd1 = append(cmd1, fmt.Sprintf("-Password $(ConvertTo-SecureString -String '%s' -AsPlainText -Force)", params.Password))
+		cmd = append(cmd, fmt.Sprintf("-Password $(ConvertTo-SecureString -String %s -AsPlainText -Force)", parsing.QuotePwshString(params.Password)))
 	}
 
-	cmd1 = append(cmd1, fmt.Sprintf("-PasswordNeverExpires:$%t", params.PasswordNeverExpires))
-	cmd1 = append(cmd1, fmt.Sprintf("-UserMayChangePassword:$%t", params.UserMayChangePassword))
+	if params.PasswordNeverExpires != nil {
+		cmd = append(cmd, fmt.Sprintf("-PasswordNeverExpires:$%t", *params.PasswordNeverExpires))
+	}
 
-	// Append second command with a semicolon
-	cmd1 = append(cmd1, fmt.Sprintf(";%s", strings.Join(cmd2, " ")))
-	return strings.Join(cmd1, " ")
+	if params.UserMayChangePassword != nil {
+		cmd = append(cmd, fmt.Sprintf("-UserMayChangePassword:$%t", *params.UserMayChangePassword))
+	}
+
+	// Enabling and disabling are separate cmdlets
+	if params.Enabled != nil {
+		verb := "Disable"
+		if *params.Enabled {
+			verb = "Enable"
+		}
+		cmd = append(cmd, fmt.Sprintf(";%s-LocalUser %s", verb, identity))
+	}
+
+	// Set-LocalUser has no output, so read the updated user in the same call.
+	cmd = append(cmd, fmt.Sprintf(";Get-LocalUser %s | ConvertTo-Json -Compress", identity))
+
+	return strings.Join(cmd, " ")
 }
 
-// UserUpdate updates a local user.
+// UserUpdate updates a local user and returns the updated User object.
+// Only the fields that are set are changed.
 // It returns a *winerror.WinError if the windows client returns an error.
-func (c *Client) UserUpdate(ctx context.Context, params UserUpdateParams) error {
+func (c *Client) UserUpdate(ctx context.Context, params UserUpdateParams) (User, error) {
 	var u User
+	var o userObject
 
 	// Assert needed parameters
 	if params.Name == "" && params.SID == "" {
-		return errors.New("windows.local.accounts.UserUpdate: user parameter 'Name' or 'SID' must be set")
+		return u, errors.New("windows.local.accounts.UserUpdate: user parameter 'Name' or 'SID' must be set")
+	}
+
+	if params.AccountExpires != nil {
+		if params.AccountNeverExpires {
+			return u, errors.New("windows.local.accounts.UserUpdate: user parameters 'AccountExpires' and 'AccountNeverExpires' are mutually exclusive")
+		}
+		if !params.AccountExpires.After(time.Now()) {
+			return u, errors.New("windows.local.accounts.UserUpdate: user parameter 'AccountExpires' must be in the future")
+		}
 	}
 
 	// Run command
-	cmd := params.pwshCommand()
-	if err := run(ctx, c, cmd, &u); err != nil {
-		return winerror.Errorf(cmd, "windows.local.accounts.UserUpdate: %s", err)
+	if err := run(ctx, c, params.pwshCommand(), &o); err != nil {
+		redacted := params
+		if redacted.Password != "" {
+			redacted.Password = redactedSecret
+		}
+		return u, winerror.Errorf(redacted.pwshCommand(), "windows.local.accounts.UserUpdate: %w", redactSecret(err, params.Password))
 	}
 
-	return nil
+	return o.convert(), nil
 }
 
 // UserDeleteParams represents parameters for the UserDelete function.
@@ -300,11 +398,11 @@ func (params UserDeleteParams) pwshCommand() string {
 	cmd := []string{"Remove-LocalUser"}
 
 	// Add parameters
-	// Prefer SID over Name to identifiy group
+	// Prefer SID over Name to identify the user
 	if params.SID != "" {
-		cmd = append(cmd, fmt.Sprintf("-SID %s", params.SID))
+		cmd = append(cmd, fmt.Sprintf("-SID %s", parsing.QuotePwshString(params.SID)))
 	} else if params.Name != "" {
-		cmd = append(cmd, fmt.Sprintf("-Name '%s'", params.Name))
+		cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
 	}
 
 	return strings.Join(cmd, " ")
@@ -313,7 +411,7 @@ func (params UserDeleteParams) pwshCommand() string {
 // UserDelete removes a local user by SID or Name.
 // It returns a *winerror.WinError if the windows client returns an error.
 func (c *Client) UserDelete(ctx context.Context, params UserDeleteParams) error {
-	var u User
+	var o userObject
 
 	// Assert needed parameters
 	if params.Name == "" && params.SID == "" {
@@ -322,8 +420,8 @@ func (c *Client) UserDelete(ctx context.Context, params UserDeleteParams) error 
 
 	// Run command
 	cmd := params.pwshCommand()
-	if err := run(ctx, c, cmd, &u); err != nil {
-		return winerror.Errorf(cmd, "windows.local.accounts.UserDelete: %s", err)
+	if err := run(ctx, c, cmd, &o); err != nil {
+		return winerror.Errorf(cmd, "windows.local.accounts.UserDelete: %w", err)
 	}
 
 	return nil

@@ -2,12 +2,10 @@ package dhcp
 
 import (
 	"context"
-	"github.com/d-strobel/gowindows/connection"
-	mockConnection "github.com/d-strobel/gowindows/connection/mocks"
+	"github.com/d-strobel/gowindows/v2/connection"
+	mockConnection "github.com/d-strobel/gowindows/v2/connection/mocks"
 	"net/netip"
 	"time"
-
-	"github.com/d-strobel/gowindows/parsing"
 )
 
 // Fixtures
@@ -17,29 +15,19 @@ const (
 
 var (
 	expectedScopeV4 = ScopeV4{
-		Name:        "test",
-		Description: "Test description",
-		ScopeId: addressString{
-			Address: netip.MustParseAddr("192.168.10.0"),
-		},
-		StartRange: addressString{
-			Address: netip.MustParseAddr("192.168.10.5"),
-		},
-		EndRange: addressString{
-			netip.MustParseAddr("192.168.10.10"),
-		},
-		SubnetMask: addressString{
-			netip.MustParseAddr("255.255.255.0"),
-		},
+		Name:             "test",
+		Description:      "Test description",
+		ScopeId:          netip.MustParseAddr("192.168.10.0"),
+		StartRange:       netip.MustParseAddr("192.168.10.5"),
+		EndRange:         netip.MustParseAddr("192.168.10.10"),
+		SubnetMask:       netip.MustParseAddr("255.255.255.0"),
 		State:            "Active",
 		MaxBootpClients:  4294967295,
 		ActivatePolicies: true,
 		NapEnable:        false,
 		NapProfile:       "",
 		Delay:            0,
-		LeaseDuration: parsing.CimTimeDuration{
-			Duration: time.Hour * 24 * 8,
-		},
+		LeaseDuration:    time.Hour * 24 * 8,
 	}
 )
 
@@ -67,7 +55,6 @@ func (suite *DhcpServerUnitTestSuite) TestScopeV4ReadPwshCommand() {
 }
 
 func (suite *DhcpServerUnitTestSuite) TestScopeV4Read() {
-	suite.T().Parallel()
 
 	suite.Run("should return the correct ScopeV4 (Read)", func() {
 		ctx, cancel := context.WithCancel(context.Background())
@@ -75,7 +62,7 @@ func (suite *DhcpServerUnitTestSuite) TestScopeV4Read() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "Get-DhcpServerv4Scope -ScopeId '192.168.10.0' | ConvertTo-Json -Compress").
@@ -112,7 +99,7 @@ func (suite *DhcpServerUnitTestSuite) TestScopeV4Read() {
 			mockConn := mockConnection.NewMockConnection(suite.T())
 			c := &Client{
 				Connection:      mockConn,
-				decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+				decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 			}
 			_, err := c.ScopeV4Read(ctx, tc.inputParameters)
 			suite.EqualError(err, tc.expectedErr)
@@ -175,7 +162,7 @@ func (suite *DhcpServerUnitTestSuite) TestScopeV4Create() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "Add-DhcpServerv4Scope -PassThru -Confirm:$false -Name 'test' -StartRange '192.168.10.5' -EndRange '192.168.10.10' -SubnetMask '255.255.255.0' -State 'InActive' | ConvertTo-Json -Compress").
@@ -225,7 +212,7 @@ func (suite *DhcpServerUnitTestSuite) TestScopeV4Create() {
 			mockConn := mockConnection.NewMockConnection(suite.T())
 			c := &Client{
 				Connection:      mockConn,
-				decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+				decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 			}
 			_, err := c.ScopeV4Create(ctx, tc.inputParameters)
 			suite.EqualError(err, tc.expectedErr)
@@ -246,7 +233,7 @@ func (suite *DhcpServerUnitTestSuite) TestScopeV4UpdatePwshCommand() {
 				ScopeV4UpdateParams{
 					ScopeId: netip.MustParseAddr("192.168.10.0"),
 				},
-				"Set-DhcpServerv4Scope -PassThru -Confirm:$false -ScopeId '192.168.10.0' -State 'InActive' | ConvertTo-Json -Compress",
+				"Set-DhcpServerv4Scope -PassThru -Confirm:$false -ScopeId '192.168.10.0' | ConvertTo-Json -Compress",
 			},
 			{
 				"assert correct command with additional parameters",
@@ -255,18 +242,32 @@ func (suite *DhcpServerUnitTestSuite) TestScopeV4UpdatePwshCommand() {
 					Name:             "test",
 					StartRange:       netip.MustParseAddr("192.168.10.5"),
 					EndRange:         netip.MustParseAddr("192.168.10.10"),
-					Description:      "Test description",
-					Enabled:          true,
-					MaxBootpClients:  10000,
-					ActivatePolicies: true,
-					NapEnable:        true,
-					NapProfile:       "testNap",
-					Delay:            10,
+					Description:      new("Test description"),
+					Enabled:          new(true),
+					MaxBootpClients:  new(uint32(10000)),
+					ActivatePolicies: new(true),
+					NapEnable:        new(true),
+					NapProfile:       new("testNap"),
+					Delay:            new(uint16(10)),
 					LeaseDuration:    time.Duration(27*time.Hour + 30*time.Minute + 10*time.Second),
 					Type:             "Dhcp",
-					Superscope:       "testSuperscope",
+					Superscope:       new("testSuperscope"),
 				},
-				"Set-DhcpServerv4Scope -PassThru -Confirm:$false -ScopeId '192.168.10.0' -Name 'test' -StartRange '192.168.10.5' -EndRange '192.168.10.10' -Description 'Test description' -State 'Active' -MaxBootpClients 10000 -ActivatePolicies -NapEnable -NapProfile 'testNap' -Delay 10 -LeaseDuration $(New-TimeSpan -Days 1 -Hours 3 -Minutes 30 -Seconds 10) -Type 'Dhcp' -SuperscopeName 'testSuperscope' | ConvertTo-Json -Compress",
+				"Set-DhcpServerv4Scope -PassThru -Confirm:$false -ScopeId '192.168.10.0' -Name 'test' -StartRange '192.168.10.5' -EndRange '192.168.10.10' -Description 'Test description' -State 'Active' -MaxBootpClients 10000 -ActivatePolicies:$true -NapEnable:$true -NapProfile 'testNap' -Delay 10 -LeaseDuration $(New-TimeSpan -Days 1 -Hours 3 -Minutes 30 -Seconds 10) -Type 'Dhcp' -SuperscopeName 'testSuperscope' | ConvertTo-Json -Compress",
+			},
+			{
+				"assert that zero values can be set explicitly",
+				ScopeV4UpdateParams{
+					ScopeId:          netip.MustParseAddr("192.168.10.0"),
+					Description:      new(""),
+					Enabled:          new(false),
+					MaxBootpClients:  new(uint32(0)),
+					ActivatePolicies: new(false),
+					NapEnable:        new(false),
+					Delay:            new(uint16(0)),
+					Superscope:       new(""),
+				},
+				"Set-DhcpServerv4Scope -PassThru -Confirm:$false -ScopeId '192.168.10.0' -Description '' -State 'InActive' -MaxBootpClients 0 -ActivatePolicies:$false -NapEnable:$false -Delay 0 -SuperscopeName '' | ConvertTo-Json -Compress",
 			},
 		}
 
@@ -285,10 +286,10 @@ func (suite *DhcpServerUnitTestSuite) TestScopeV4Update() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		mockConn.EXPECT().
-			RunWithPowershell(ctx, "Set-DhcpServerv4Scope -PassThru -Confirm:$false -ScopeId '192.168.10.0' -Name 'test' -StartRange '192.168.10.5' -EndRange '192.168.10.10' -State 'InActive' | ConvertTo-Json -Compress").
+			RunWithPowershell(ctx, "Set-DhcpServerv4Scope -PassThru -Confirm:$false -ScopeId '192.168.10.0' -Name 'test' -StartRange '192.168.10.5' -EndRange '192.168.10.10' | ConvertTo-Json -Compress").
 			Return(connection.CmdResult{StdOut: scopeV4Json}, nil)
 		actualScopeV4, err := c.ScopeV4Update(ctx, ScopeV4UpdateParams{
 			ScopeId:    netip.MustParseAddr("192.168.10.0"),
@@ -312,6 +313,11 @@ func (suite *DhcpServerUnitTestSuite) TestScopeV4Update() {
 				"windows.dhcp.ScopeV4Update: scope parameter 'ScopeId' must be a valid IPv4 address",
 			},
 			{
+				"assert error without optional parameters",
+				ScopeV4UpdateParams{ScopeId: netip.MustParseAddr("192.168.10.0")},
+				"windows.dhcp.ScopeV4Update: at least one optional scope parameter must be set",
+			},
+			{
 				"assert error with StartRange only",
 				ScopeV4UpdateParams{ScopeId: netip.MustParseAddr("192.168.10.0"), StartRange: netip.MustParseAddr("192.168.10.10")},
 				"windows.dhcp.ScopeV4Update: scope parameter 'StartRange' and 'EndRange' must be set together",
@@ -330,7 +336,7 @@ func (suite *DhcpServerUnitTestSuite) TestScopeV4Update() {
 			mockConn := mockConnection.NewMockConnection(suite.T())
 			c := &Client{
 				Connection:      mockConn,
-				decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+				decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 			}
 			_, err := c.ScopeV4Update(ctx, tc.inputParameters)
 			suite.EqualError(err, tc.expectedErr)
@@ -370,7 +376,7 @@ func (suite *DhcpServerUnitTestSuite) TestScopeV4Delete() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "Remove-DhcpServerv4Scope -Confirm:$false -ScopeId '192.168.10.0'").
@@ -401,7 +407,7 @@ func (suite *DhcpServerUnitTestSuite) TestScopeV4Delete() {
 			mockConn := mockConnection.NewMockConnection(suite.T())
 			c := &Client{
 				Connection:      mockConn,
-				decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+				decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 			}
 			err := c.ScopeV4Delete(ctx, tc.inputParameters)
 			suite.EqualError(err, tc.expectedErr)

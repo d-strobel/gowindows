@@ -1,12 +1,10 @@
 {
-    "name": "gowindows development",
-    "build": {
-        "dockerfile": "Dockerfile",
-        "args": {
-            "GO_VERSION": "1.26.4",
-            "GO_ARCH": "linux-amd64"
-        }
-    },
-    "postCreateCommand": [".devcontainer/post-create.sh"],
-    "remoteUser": "vscode"
+  "name": "gowindows",
+  "image": "mcr.microsoft.com/devcontainers/base:trixie",
+  "remoteUser": "vscode",
+  "features": {
+    "ghcr.io/devcontainers-extra/features/fish-apt-get:1": {},
+    "ghcr.io/devcontainers-extra/features/mise:1": {}
+  },
+  "postCreateCommand": "mise trust --yes && mise install"
 }

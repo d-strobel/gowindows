@@ -4,11 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/d-strobel/gowindows/v2/internal/parsing"
 	"net/netip"
 	"strings"
 	"time"
 
-	"github.com/d-strobel/gowindows/winerror"
+	"github.com/d-strobel/gowindows/v2/winerror"
 )
 
 // RecordAAAA represents a DNS AAAA-Record.
@@ -22,6 +23,10 @@ type RecordAAAA struct {
 
 // convertOutput converts the unmarshaled JSON output from the recordObject to a RecordAAAA object.
 func (r *RecordAAAA) convertOutput(o []recordObject) error {
+	if len(o) == 0 {
+		return fmt.Errorf("record %w", winerror.ErrNotFound)
+	}
+
 	// Set the values of the first object to the RecordAAAA object.
 	r.DistinguishedName = o[0].DistinguishedName
 	r.Name = o[0].Name
@@ -69,11 +74,11 @@ func (params RecordAAAAReadParams) pwshCommand() string {
 	cmd := []string{"$r=Get-DnsServerResourceRecord -RRType 'AAAA' -Node"}
 
 	// Add parameters
-	cmd = append(cmd, fmt.Sprintf("-Name '%s'", params.Name))
-	cmd = append(cmd, fmt.Sprintf("-ZoneName '%s'", params.Zone))
+	cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
+	cmd = append(cmd, fmt.Sprintf("-ZoneName %s", parsing.QuotePwshString(params.Zone)))
 
 	// Ensure output is always an array.
-	cmd = append(cmd, ";if($r.Count -ge 2){ConvertTo-Json $r -Compress}else{ConvertTo-Json @($r) -Compress}")
+	cmd = append(cmd, ";ConvertTo-Json -InputObject @($r) -Compress")
 	return strings.Join(cmd, " ")
 }
 
@@ -91,12 +96,12 @@ func (c *Client) RecordAAAARead(ctx context.Context, params RecordAAAAReadParams
 	// Run command
 	cmd := params.pwshCommand()
 	if err := run(ctx, c, cmd, &o); err != nil {
-		return r, winerror.Errorf(cmd, "windows.dns.RecordAAAARead: %s", err)
+		return r, winerror.Errorf(cmd, "windows.dns.RecordAAAARead: %w", err)
 	}
 
 	// Convert the output to a RecordAAAA object.
 	if err := r.convertOutput(o); err != nil {
-		return r, fmt.Errorf(cmd, "windows.dns.RecordAAAARead: failed to convert output to RecordAAAA object: %s", err)
+		return r, winerror.Errorf(cmd, "windows.dns.RecordAAAARead: failed to convert output to RecordAAAA object: %w", err)
 	}
 
 	return r, nil
@@ -127,8 +132,8 @@ func (params RecordAAAACreateParams) pwshCommand() string {
 	cmd := []string{"$r=Add-DnsServerResourceRecordAAAA -AllowUpdateAny:$false -CreatePtr:$false -AgeRecord:$false -Confirm:$false -PassThru"}
 
 	// Add parameters
-	cmd = append(cmd, fmt.Sprintf("-Name '%s'", params.Name))
-	cmd = append(cmd, fmt.Sprintf("-ZoneName '%s'", params.Zone))
+	cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
+	cmd = append(cmd, fmt.Sprintf("-ZoneName %s", parsing.QuotePwshString(params.Zone)))
 
 	// Set default TTL if not provided.
 	// New-TimeSpan only allows int32 values.
@@ -141,11 +146,11 @@ func (params RecordAAAACreateParams) pwshCommand() string {
 
 	// Add addresses with single quotes and join them with commas.
 	for _, address := range params.Addresses {
-		addressList = append(addressList, fmt.Sprintf("'%s'", address.String()))
+		addressList = append(addressList, parsing.QuotePwshString(address.String()))
 	}
 	cmd = append(cmd, fmt.Sprintf("-IPv6Address @(%s)", strings.Join(addressList, ",")))
 
-	cmd = append(cmd, ";if($r.Count -ge 2){ConvertTo-Json $r -Compress}else{ConvertTo-Json @($r) -Compress}")
+	cmd = append(cmd, ";ConvertTo-Json -InputObject @($r) -Compress")
 	return strings.Join(cmd, " ")
 }
 
@@ -170,17 +175,12 @@ func (c *Client) RecordAAAACreate(ctx context.Context, params RecordAAAACreatePa
 	// Run command
 	cmd := params.pwshCommand()
 	if err := run(ctx, c, cmd, &o); err != nil {
-		// Handle record already exists error.
-		if strings.Contains(err.Error(), "ResourceExists") {
-			return r, winerror.Errorf(cmd, "windows.dns.RecordAAAACreate: the specified record already exists")
-		}
-
-		return r, winerror.Errorf(cmd, "windows.dns.RecordAAAACreate: %s", err)
+		return r, winerror.Errorf(cmd, "windows.dns.RecordAAAACreate: %w", err)
 	}
 
 	// Convert the output to a RecordAAAA object.
 	if err := r.convertOutput(o); err != nil {
-		return r, fmt.Errorf(cmd, "windows.dns.RecordAAAACreate: failed to convert output to RecordAAAA object: %s", err)
+		return r, winerror.Errorf(cmd, "windows.dns.RecordAAAACreate: failed to convert output to RecordAAAA object: %w", err)
 	}
 
 	return r, nil
@@ -196,30 +196,25 @@ type RecordAAAAUpdateParams struct {
 	Zone string
 
 	// Specifies the time to live (TTL) of the record in seconds.
-	// If not provided, the default TTL is 86400 seconds.
-	// A TTL of 0 is not allowed.
+	// Must be set, a TTL of 0 is not allowed.
 	TimeToLive time.Duration
 }
 
 // pwshCommand returns the PowerShell command to update an AAAA-Record.
 func (params RecordAAAAUpdateParams) pwshCommand() string {
-	// Update to default TTL if not provided.
 	// New-TimeSpan only allows int32 values.
 	// https://learn.microsoft.com/de-de/powershell/module/microsoft.powershell.utility/new-timespan?view=powershell-7.4
-	if params.TimeToLive == 0 {
-		params.TimeToLive = defaultTimeToLive
-	}
 	seconds := int32(params.TimeToLive.Round(time.Second).Seconds())
 
 	// Base command
 	cmd := []string{"$nr=@();Get-DnsServerResourceRecord -RRType 'AAAA' -Node"}
 
 	// Add parameters and logic for handling the TTL update.
-	cmd = append(cmd, fmt.Sprintf("-Name '%s'", params.Name))
-	cmd = append(cmd, fmt.Sprintf("-ZoneName '%s'", params.Zone))
+	cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
+	cmd = append(cmd, fmt.Sprintf("-ZoneName %s", parsing.QuotePwshString(params.Zone)))
 	cmd = append(cmd, fmt.Sprintf("| ForEach-Object{$r=$_;$n=[ciminstance]::new($r);$n.TimeToLive=New-TimeSpan -Seconds %d", seconds))
-	cmd = append(cmd, fmt.Sprintf(";$nr+=Set-DnsServerResourceRecord -OldInputObject $r -NewInputObject $n -ZoneName '%s' -PassThru}", params.Zone))
-	cmd = append(cmd, ";if($nr.Count -ge 2){ConvertTo-Json $nr -Compress}else{ConvertTo-Json @($nr) -Compress}")
+	cmd = append(cmd, fmt.Sprintf(";$nr+=Set-DnsServerResourceRecord -OldInputObject $r -NewInputObject $n -ZoneName %s -PassThru}", parsing.QuotePwshString(params.Zone)))
+	cmd = append(cmd, ";ConvertTo-Json -InputObject @($nr) -Compress")
 
 	// Return the full command.
 	return strings.Join(cmd, " ")
@@ -239,12 +234,12 @@ func (c *Client) RecordAAAAUpdate(ctx context.Context, params RecordAAAAUpdatePa
 	// Run command
 	cmd := params.pwshCommand()
 	if err := run(ctx, c, cmd, &o); err != nil {
-		return r, winerror.Errorf(cmd, "windows.dns.RecordAAAAUpdate: %s", err)
+		return r, winerror.Errorf(cmd, "windows.dns.RecordAAAAUpdate: %w", err)
 	}
 
 	// Convert the output to a RecordAAAA object.
 	if err := r.convertOutput(o); err != nil {
-		return r, fmt.Errorf(cmd, "windows.dns.RecordAAAAUpdate: failed to convert output to RecordAAAA object: %s", err)
+		return r, winerror.Errorf(cmd, "windows.dns.RecordAAAAUpdate: failed to convert output to RecordAAAA object: %w", err)
 	}
 
 	return r, nil
@@ -262,7 +257,7 @@ type RecordAAAADeleteParams struct {
 // pwshCommand returns the PowerShell command to delete an AAAA-Record.
 func (params RecordAAAADeleteParams) pwshCommand() string {
 	// Base command
-	return fmt.Sprintf("Remove-DnsServerResourceRecord -RRType 'AAAA' -Force -Name '%s' -ZoneName '%s'", params.Name, params.Zone)
+	return fmt.Sprintf("Remove-DnsServerResourceRecord -RRType 'AAAA' -Force -Name %s -ZoneName %s", parsing.QuotePwshString(params.Name), parsing.QuotePwshString(params.Zone))
 }
 
 // RecordAAAADelete deletes an AAAA-Record.
@@ -278,7 +273,7 @@ func (c *Client) RecordAAAADelete(ctx context.Context, params RecordAAAADeletePa
 	// Run command
 	cmd := params.pwshCommand()
 	if err := run(ctx, c, cmd, &o); err != nil {
-		return winerror.Errorf(cmd, "windows.dns.RecordAAAADelete: %s", err)
+		return winerror.Errorf(cmd, "windows.dns.RecordAAAADelete: %w", err)
 	}
 
 	return nil

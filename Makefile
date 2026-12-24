@@ -8,7 +8,7 @@ WARN_COLOR=\033[33;01m
 ifneq ("$(wildcard .env)","")
 	include .env
 else
-	include ./vagrant/vagrant.env
+	include ./docker/test.env
 endif
 
 # Format code
@@ -28,17 +28,20 @@ generate: dependencies
 	@printf "$(OK_COLOR)==> Go generate$(NO_COLOR)\n"
 	@go generate
 
-# Setup requirements
-.PHONY: vagrant-up
-vagrant-up:
-	@printf "$(OK_COLOR)==> Setup vagrant machines$(NO_COLOR)\n"
-	@$(MAKE) -C vagrant vagrant-up
+# Compose command, e.g. "make docker-up COMPOSE='podman compose'"
+COMPOSE ?= docker compose
 
-# Remove requirements
-.PHONY: vagrant-down
-vagrant-down:
-	@printf "$(OK_COLOR)==> Remove vagrant machines$(NO_COLOR)\n"
-	@$(MAKE) -C vagrant vagrant-down
+# Start the Windows test machines with dockur/windows (requires KVM)
+.PHONY: docker-up
+docker-up:
+	@printf "$(OK_COLOR)==> Start Windows test machines (progress: http://127.0.0.1:8006 and :8007)$(NO_COLOR)\n"
+	@$(COMPOSE) -f docker/compose.yml up -d
+
+# Remove the Windows test machines including their disks
+.PHONY: docker-down
+docker-down:
+	@printf "$(OK_COLOR)==> Remove Windows test machines$(NO_COLOR)\n"
+	@$(COMPOSE) -f docker/compose.yml down --volumes
 
 # Unit tests
 .PHONY: test
@@ -57,16 +60,18 @@ check-env:
 	@printf "$(OK_COLOR)==> Environment variables for default Windows test machine$(NO_COLOR)\n"
 	@echo "Host: $(GOWINDOWS_TEST_HOST)"
 	@echo "Username: $(GOWINDOWS_TEST_USERNAME)"
-	@echo "Password: $(GOWINDOWS_TEST_PASSWORD)"
+	@echo "Password: $(if $(GOWINDOWS_TEST_PASSWORD),(set),(not set))"
 	@echo "SSH Port: $(GOWINDOWS_TEST_SSH_PORT)"
 	@echo "SSH private key path to ed25519: $(GOWINDOWS_TEST_SSH_PRIVATE_KEY_ED25519_PATH)"
 	@echo "SSH private key path to rsa: $(GOWINDOWS_TEST_SSH_PRIVATE_KEY_RSA_PATH)"
 	@echo "WinRM http port: $(GOWINDOWS_TEST_WINRM_HTTP_PORT)"
 	@echo "WinRM https port: $(GOWINDOWS_TEST_WINRM_HTTPS_PORT)"
+	@echo "WinRM client certificate path: $(GOWINDOWS_TEST_WINRM_CLIENT_CERT_PATH)"
+	@echo "WinRM client key path: $(GOWINDOWS_TEST_WINRM_CLIENT_KEY_PATH)"
 	@printf "\n$(OK_COLOR)==> Environment variables for Active-Directory Windows test machine$(NO_COLOR)\n"
 	@echo "Host: $(GOWINDOWS_TEST_AD_HOST)"
 	@echo "Username: $(GOWINDOWS_TEST_AD_USERNAME)"
-	@echo "Password: $(GOWINDOWS_TEST_AD_PASSWORD)"
+	@echo "Password: $(if $(GOWINDOWS_TEST_AD_PASSWORD),(set),(not set))"
 	@echo "SSH Port: $(GOWINDOWS_TEST_AD_SSH_PORT)"
 	@echo "WinRM http port: $(GOWINDOWS_TEST_AD_WINRM_HTTP_PORT)"
 	@echo "WinRM https port: $(GOWINDOWS_TEST_AD_WINRM_HTTPS_PORT)"

@@ -3,8 +3,8 @@ package gowindows
 import (
 	"testing"
 
-	mockConnection "github.com/d-strobel/gowindows/connection/mocks"
-	"github.com/d-strobel/gowindows/windows/local/accounts"
+	mockConnection "github.com/d-strobel/gowindows/v2/connection/mocks"
+	"github.com/d-strobel/gowindows/v2/windows/local/accounts"
 	"github.com/stretchr/testify/suite"
 )
 

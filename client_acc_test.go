@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/d-strobel/gowindows"
-	"github.com/d-strobel/gowindows/connection/ssh"
-	"github.com/d-strobel/gowindows/connection/winrm"
+	"github.com/d-strobel/gowindows/v2"
+	"github.com/d-strobel/gowindows/v2/connection/ssh"
+	"github.com/d-strobel/gowindows/v2/connection/winrm"
 	"github.com/stretchr/testify/suite"
 )
 
@@ -61,11 +61,12 @@ func (suite *GowindowsAccTestSuite) TestNewClient() {
 			Port:     suite.sshPort,
 			Username: suite.username,
 			Password: suite.password,
+			Insecure: true,
 		}
 
 		conn, err := ssh.NewConnection(sshConfig)
 		suite.Require().NoError(err)
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 
 		client := gowindows.NewClient(conn)
 		ctx, cancel := context.WithCancel(context.Background())
@@ -84,7 +85,7 @@ func (suite *GowindowsAccTestSuite) TestNewClient() {
 
 		conn, err := winrm.NewConnection(winrmConfig)
 		suite.Require().NoError(err)
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 
 		client := gowindows.NewClient(conn)
 		ctx, cancel := context.WithCancel(context.Background())

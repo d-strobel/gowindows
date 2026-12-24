@@ -5,8 +5,9 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/d-strobel/gowindows/connection"
-	mockConnection "github.com/d-strobel/gowindows/connection/mocks"
+	"github.com/d-strobel/gowindows/v2/connection"
+	mockConnection "github.com/d-strobel/gowindows/v2/connection/mocks"
+	"github.com/d-strobel/gowindows/v2/winerror"
 	"github.com/stretchr/testify/suite"
 )
 
@@ -23,16 +24,13 @@ func TestLocalUnitTestSuite(t *testing.T) {
 func (suite *LocalUnitTestSuite) TestNewClient() {
 	suite.Run("should return a new local client", func() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
-		mockDecodeCliXmlErr := func(s string) (string, error) { return "", nil }
-		actualClient := NewClientWithParser(mockConn, mockDecodeCliXmlErr)
-		expectedClient := &Client{Connection: mockConn, decodeCliXmlErr: mockDecodeCliXmlErr}
-		suite.IsType(expectedClient, actualClient)
-		suite.Equal(expectedClient.Connection, actualClient.Connection)
+		actualClient := NewClient(mockConn)
+		suite.Equal(mockConn, actualClient.Connection)
+		suite.NotNil(actualClient.decodeCLIXMLErr)
 	})
 }
 
 func (suite *LocalUnitTestSuite) TestLocalRun() {
-	suite.T().Parallel()
 
 	suite.Run("should return the user group", func() {
 		ctx, cancel := context.WithCancel(context.Background())
@@ -40,16 +38,16 @@ func (suite *LocalUnitTestSuite) TestLocalRun() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		cmd := "Get-LocalGroup -Name Users | ConvertTo-Json -Compress"
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, cmd).
 			Return(connection.CmdResult{StdOut: usersGroup, StdErr: ""}, nil)
-		var g Group
-		err := run(ctx, c, cmd, &g)
+		var o groupObject
+		err := run(ctx, c, cmd, &o)
 		suite.NoError(err)
-		suite.Equal(expectedUsersGroup, g)
+		suite.Equal(expectedUsersGroup, o.convert())
 	})
 
 	suite.Run("should return a slice of groups", func() {
@@ -58,16 +56,19 @@ func (suite *LocalUnitTestSuite) TestLocalRun() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		cmd := "Get-LocalGroup | ConvertTo-Json"
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, cmd).
 			Return(connection.CmdResult{StdOut: groupList, StdErr: ""}, nil)
-		var g []Group
-		err := run(ctx, c, cmd, &g)
+		var o []groupObject
+		err := run(ctx, c, cmd, &o)
 		suite.NoError(err)
-		suite.Equal(expectedGroupList, g)
+		suite.Require().Len(o, len(expectedGroupList))
+		for i := range o {
+			suite.Equal(expectedGroupList[i], o[i].convert())
+		}
 	})
 
 	suite.Run("should not error when no stdout is empty string", func() {
@@ -76,7 +77,7 @@ func (suite *LocalUnitTestSuite) TestLocalRun() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		cmd := "Remove-LocalGroup -Name Test"
 		mockConn.EXPECT().
@@ -95,7 +96,7 @@ func (suite *LocalUnitTestSuite) TestLocalRun() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return "", nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		cmd := "Remove-LocalGroup -Name Test"
 		expectedErr := errors.New("test-error")
@@ -114,17 +115,15 @@ func (suite *LocalUnitTestSuite) TestLocalRun() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 		}
 		cmd := "Get-LocalGroup -name Userrs"
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, cmd).
 			Return(connection.CmdResult{StdOut: "", StdErr: "test-error"}, nil)
 		var g Group
-		expectedErr := errors.New("test-error")
 		err := run(ctx, c, cmd, &g)
-		suite.Error(err)
-		suite.Equal(expectedErr, err)
+		suite.Equal(winerror.FromPwsh("test-error"), err)
 	})
 
 	suite.Run("should return error from json unmarshal with incorrect json", func() {
@@ -133,7 +132,7 @@ func (suite *LocalUnitTestSuite) TestLocalRun() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
 		c := &Client{
 			Connection:      mockConn,
-			decodeCliXmlErr: func(s string) (string, error) { return s, nil },
+			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 		}
 		cmd := "Get-LocalGroup -name Users"
 		mockConn.EXPECT().
@@ -143,4 +142,49 @@ func (suite *LocalUnitTestSuite) TestLocalRun() {
 		err := run(ctx, c, cmd, &g)
 		suite.Error(err)
 	})
+
+	suite.Run("should ignore stderr without error records", func() {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		mockConn := mockConnection.NewMockConnection(suite.T())
+		c := &Client{
+			Connection:      mockConn,
+			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
+		}
+		cmd := "Some-Command"
+		mockConn.EXPECT().
+			RunWithPowershell(ctx, cmd).
+			Return(connection.CmdResult{StdErr: "#< CLIXML warning only"}, nil)
+		var v Group
+		err := run(ctx, c, cmd, &v)
+		suite.NoError(err)
+	})
+
+	suite.Run("should error on non-zero exit code with empty stderr", func() {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		mockConn := mockConnection.NewMockConnection(suite.T())
+		c := &Client{
+			Connection:      mockConn,
+			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
+		}
+		cmd := "Some-Command"
+		mockConn.EXPECT().
+			RunWithPowershell(ctx, cmd).
+			Return(connection.CmdResult{ExitCode: 1}, nil)
+		var v Group
+		err := run(ctx, c, cmd, &v)
+		suite.EqualError(err, "command failed with exit code 1")
+	})
+}
+
+func (suite *LocalUnitTestSuite) TestRedactSecretKeepsClassification() {
+	pe := winerror.FromPwsh("New-LocalUser -Password 'secret' failed\n" +
+		"CategoryInfo          : ResourceExists: (u:String) [New-LocalUser], UserExistsException\n" +
+		"FullyQualifiedErrorId : UserExists,Microsoft.PowerShell.Commands.NewLocalUserCommand")
+	err := winerror.Errorf("cmd", "op: %w", redactSecret(pe, "secret"))
+
+	suite.NotContains(err.Error(), "secret'")
+	suite.ErrorIs(err, winerror.ErrAlreadyExists)
+	suite.Equal("UserExists", err.ErrorID)
 }

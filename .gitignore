@@ -26,8 +26,9 @@ go.work
 # IDE
 .vscode
 
-# Vagrant
-.vagrant
-
 # Nix devenv
 .direnv
+
+# Empty mount points created by podman for the file mounts in docker/compose.yml
+docker/oem-ad/authorized_keys
+docker/oem-ad/setup.ps1

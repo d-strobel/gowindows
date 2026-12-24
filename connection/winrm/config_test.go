@@ -1,7 +1,6 @@
 package winrm
 
 func (suite *WinRMUnitTestSuite) TestValidate() {
-	suite.T().Parallel()
 
 	suite.Run("should be a valide WinRM config", func() {
 		tcs := []struct {
@@ -28,12 +27,16 @@ func (suite *WinRMUnitTestSuite) TestValidate() {
 					Timeout:  0,
 				},
 			},
+			{
+				"Host + ClientCert + ClientKey + UseTLS",
+				&Config{Host: "test", ClientCert: "cert", ClientKey: "key", UseTLS: true},
+			},
 		}
 
 		for _, tc := range tcs {
 			suite.T().Logf("test case: %s", tc.description)
 			err := tc.config.validate()
-			suite.Assertions.NoError(err)
+			suite.NoError(err)
 		}
 	})
 
@@ -56,18 +59,33 @@ func (suite *WinRMUnitTestSuite) TestValidate() {
 					Password: "test",
 				},
 			},
+			{
+				"ClientCert without ClientKey",
+				&Config{Host: "test", ClientCert: "cert", UseTLS: true},
+			},
+			{
+				"ClientKey without ClientCert",
+				&Config{Host: "test", Username: "test", Password: "test", ClientKey: "key", UseTLS: true},
+			},
+			{
+				"ClientCert without UseTLS",
+				&Config{Host: "test", ClientCert: "cert", ClientKey: "key"},
+			},
+			{
+				"ClientCert + UseNTLM",
+				&Config{Host: "test", ClientCert: "cert", ClientKey: "key", UseTLS: true, UseNTLM: true},
+			},
 		}
 
 		for _, tc := range tcs {
 			suite.T().Logf("test case: %s", tc.description)
 			err := tc.config.validate()
-			suite.Assertions.Error(err)
+			suite.Error(err)
 		}
 	})
 }
 
 func (suite *WinRMUnitTestSuite) TestDefaults() {
-	suite.T().Parallel()
 
 	suite.Run("should set the default values", func() {
 		tcs := []struct {
@@ -90,6 +108,8 @@ func (suite *WinRMUnitTestSuite) TestDefaults() {
 					Insecure: false,
 					Port:     5985,
 					Timeout:  0,
+
+					MaxConcurrentCommands: 10,
 				},
 			},
 			{
@@ -108,6 +128,8 @@ func (suite *WinRMUnitTestSuite) TestDefaults() {
 					Insecure: false,
 					Port:     5986,
 					Timeout:  0,
+
+					MaxConcurrentCommands: 10,
 				},
 			},
 		}
@@ -115,8 +137,8 @@ func (suite *WinRMUnitTestSuite) TestDefaults() {
 		for _, tc := range tcs {
 			suite.T().Logf("test case: %s", tc.description)
 			err := tc.input.defaults()
-			suite.Assertions.NoError(err)
-			suite.Assertions.Equal(tc.expected, tc.input)
+			suite.NoError(err)
+			suite.Equal(tc.expected, tc.input)
 		}
 	})
 
@@ -143,6 +165,8 @@ func (suite *WinRMUnitTestSuite) TestDefaults() {
 					Insecure: false,
 					Port:     5555,
 					Timeout:  0,
+
+					MaxConcurrentCommands: 10,
 				},
 			},
 			{
@@ -155,6 +179,8 @@ func (suite *WinRMUnitTestSuite) TestDefaults() {
 					Port:     5555,
 					Insecure: true,
 					Timeout:  5,
+
+					MaxConcurrentCommands: 20,
 				},
 				&Config{
 					Host:     "test",
@@ -164,6 +190,8 @@ func (suite *WinRMUnitTestSuite) TestDefaults() {
 					Port:     5555,
 					Insecure: true,
 					Timeout:  5,
+
+					MaxConcurrentCommands: 20,
 				},
 			},
 		}
@@ -171,8 +199,8 @@ func (suite *WinRMUnitTestSuite) TestDefaults() {
 		for _, tc := range tcs {
 			suite.T().Logf("test case: %s", tc.description)
 			err := tc.input.defaults()
-			suite.Assertions.NoError(err)
-			suite.Assertions.Equal(tc.expected, tc.input)
+			suite.NoError(err)
+			suite.Equal(tc.expected, tc.input)
 		}
 	})
 }
