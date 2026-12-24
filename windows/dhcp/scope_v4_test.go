@@ -313,6 +313,11 @@ func (suite *DhcpServerUnitTestSuite) TestScopeV4Update() {
 				"windows.dhcp.ScopeV4Update: scope parameter 'ScopeId' must be a valid IPv4 address",
 			},
 			{
+				"assert error without optional parameters",
+				ScopeV4UpdateParams{ScopeId: netip.MustParseAddr("192.168.10.0")},
+				"windows.dhcp.ScopeV4Update: at least one optional scope parameter must be set",
+			},
+			{
 				"assert error with StartRange only",
 				ScopeV4UpdateParams{ScopeId: netip.MustParseAddr("192.168.10.0"), StartRange: netip.MustParseAddr("192.168.10.10")},
 				"windows.dhcp.ScopeV4Update: scope parameter 'StartRange' and 'EndRange' must be set together",

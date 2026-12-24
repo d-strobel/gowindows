@@ -379,6 +379,11 @@ func (c *Client) ScopeV4Update(ctx context.Context, params ScopeV4UpdateParams) 
 		return s, errors.New("windows.dhcp.ScopeV4Update: scope parameter 'ScopeId' must be a valid IPv4 address")
 	}
 
+	// Set-DhcpServerv4Scope fails without any optional parameter.
+	if params == (ScopeV4UpdateParams{ScopeId: params.ScopeId}) {
+		return s, errors.New("windows.dhcp.ScopeV4Update: at least one optional scope parameter must be set")
+	}
+
 	// Assert optional parameters
 	if params.Type != "" {
 		if params.Type != "Dhcp" && params.Type != "Bootp" && params.Type != "Both" {

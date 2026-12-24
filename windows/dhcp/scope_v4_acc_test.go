@@ -82,7 +82,6 @@ func (suite *DhcpAccTestSuite) TestScopeV43UpdatePartial() {
 			// change applies the expected changes to the scope read before the update.
 			change func(s *dhcp.ScopeV4)
 		}{
-			{"only ScopeId changes nothing", dhcp.ScopeV4UpdateParams{}, func(s *dhcp.ScopeV4) {}},
 			{"enable", dhcp.ScopeV4UpdateParams{Enabled: new(true)}, func(s *dhcp.ScopeV4) { s.State = "Active" }},
 			{"only Name keeps it enabled", dhcp.ScopeV4UpdateParams{Name: fmt.Sprintf("gowindows-partial-%d", i)}, func(s *dhcp.ScopeV4) { s.Name = fmt.Sprintf("gowindows-partial-%d", i) }},
 			{"disable", dhcp.ScopeV4UpdateParams{Enabled: new(false)}, func(s *dhcp.ScopeV4) { s.State = "Inactive" }},
