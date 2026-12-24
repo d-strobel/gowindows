@@ -10,7 +10,7 @@ import (
 
 // Mockery generates mocks for the gowindows interfaces.
 // Use "go generate" to update the mocks.
-//go:generate go run github.com/vektra/mockery/v2@v2.53.8
+//go:generate go run github.com/vektra/mockery/v3@v3.9.2
 
 // Client represents a client object for interacting with Windows systems.
 type Client struct {
