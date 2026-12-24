@@ -25,6 +25,7 @@ go get github.com/d-strobel/gowindows/v2
 - `dns.Zone.NotifyServers`, `SecondaryServers` and `AllowedDcForNsRecordsAutoCreation` are `[]netip.Addr`.
 - The `parsing` package is internal now.
 - `accounts.UserUpdate` only changes the fields that are set. Optional fields are pointers (e.g. `Enabled: new(false)`). Use `AccountNeverExpires` to remove the expiration date.
+- `accounts.UserCreate` returns an error for an `AccountExpires` in the past instead of creating a user that never expires.
 
 ## Usage
 

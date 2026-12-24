@@ -157,7 +157,7 @@ type UserCreateParams struct {
 	Description string
 
 	// Specifies when the user account expires.
-	// If you don't specify this parameter, the account doesn't expire.
+	// Must be in the future. If you don't specify this parameter, the account doesn't expire.
 	AccountExpires time.Time
 
 	// Indicates wheter the account is enabled.
@@ -189,7 +189,7 @@ func (params UserCreateParams) pwshCommand() string {
 		cmd = append(cmd, fmt.Sprintf("-Description %s", parsing.QuotePwshString(params.Description)))
 	}
 
-	if params.AccountExpires.Compare(time.Now()) == 1 {
+	if !params.AccountExpires.IsZero() {
 		accountExpires := params.AccountExpires.UTC().Format(time.RFC3339)
 		cmd = append(cmd, fmt.Sprintf("-AccountExpires $(Get-Date %s)", parsing.QuotePwshString(accountExpires)))
 	} else {
@@ -232,6 +232,10 @@ func (c *Client) UserCreate(ctx context.Context, params UserCreateParams) (User,
 	// Assert needed parameters
 	if params.Name == "" {
 		return u, errors.New("windows.local.accounts.UserCreate: user parameter 'Name' must be set")
+	}
+
+	if !params.AccountExpires.IsZero() && !params.AccountExpires.After(time.Now()) {
+		return u, errors.New("windows.local.accounts.UserCreate: user parameter 'AccountExpires' must be in the future")
 	}
 
 	// Run command

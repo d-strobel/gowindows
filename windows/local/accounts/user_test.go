@@ -312,6 +312,14 @@ func (suite *LocalUnitTestSuite) TestUserCreateRedactsPassword() {
 	})
 }
 
+func (suite *LocalUnitTestSuite) TestUserCreateRejectsPastAccountExpires() {
+	suite.Run("should not create a user that never expires", func() {
+		c := &Client{Connection: mockConnection.NewMockConnection(suite.T())}
+		_, err := c.UserCreate(context.Background(), UserCreateParams{Name: "Tester", AccountExpires: time.Now().Add(-time.Hour)})
+		suite.EqualError(err, "windows.local.accounts.UserCreate: user parameter 'AccountExpires' must be in the future")
+	})
+}
+
 // Test UserUpdate related methods.
 func (suite *LocalUnitTestSuite) TestUserUpdatePwshCommand() {
 	suite.Run("should run the correct command", func() {

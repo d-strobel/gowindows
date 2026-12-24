@@ -62,7 +62,7 @@ func (suite *LocalAccTestSuite) TestUser3Create() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	// Must lie in the future, otherwise the account is created without an expiry date.
+	// Must lie in the future, otherwise UserCreate fails.
 	accountExpires := time.Now().UTC().AddDate(1, 0, 0).Truncate(time.Hour)
 
 	for i, c := range suite.clients {
