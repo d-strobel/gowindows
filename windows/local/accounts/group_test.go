@@ -246,22 +246,22 @@ func (suite *LocalUnitTestSuite) TestGroupUpdatePwshCommand() {
 		}{
 			{
 				"assert with Name and Desctiption parameter",
-				GroupUpdateParams{Name: "Test", Description: "Testing"},
+				GroupUpdateParams{Name: "Test", Description: new("Testing")},
 				"Set-LocalGroup -Name 'Test' -Description 'Testing'",
 			},
 			{
 				"assert with SID and Desctiption parameter",
-				GroupUpdateParams{SID: "S-12345", Description: "Testing"},
+				GroupUpdateParams{SID: "S-12345", Description: new("Testing")},
 				"Set-LocalGroup -SID 'S-12345' -Description 'Testing'",
 			},
 			{
 				"assert with Name, SID and Desctiption parameter",
-				GroupUpdateParams{Name: "Test", SID: "S-12345", Description: "Testing"},
+				GroupUpdateParams{Name: "Test", SID: "S-12345", Description: new("Testing")},
 				"Set-LocalGroup -SID 'S-12345' -Description 'Testing'",
 			},
 			{
-				"assert with Name parameter",
-				GroupUpdateParams{Name: "Test"},
+				"assert clearing the description",
+				GroupUpdateParams{Name: "Test", Description: new("")},
 				"Set-LocalGroup -Name 'Test' -Description ' '",
 			},
 		}
@@ -282,13 +282,18 @@ func (suite *LocalUnitTestSuite) TestGroupUpdate() {
 			expectedErr     string
 		}{
 			{
+				"assert error without description",
+				GroupUpdateParams{Name: "Test"},
+				"windows.local.accounts.GroupUpdate: group parameter 'Description' must be set",
+			},
+			{
 				"assert error with empty parameters",
 				GroupUpdateParams{},
 				"windows.local.accounts.GroupUpdate: group parameter 'Name' or 'SID' must be set",
 			},
 			{
 				"assert error with just the description parameter",
-				GroupUpdateParams{Description: "test"},
+				GroupUpdateParams{Description: new("test")},
 				"windows.local.accounts.GroupUpdate: group parameter 'Name' or 'SID' must be set",
 			},
 		}
@@ -319,7 +324,7 @@ func (suite *LocalUnitTestSuite) TestGroupUpdate() {
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "Set-LocalGroup -Name 'Test' -Description 'Test'").
 			Return(connection.CmdResult{}, errors.New("test-error"))
-		err := c.GroupUpdate(ctx, GroupUpdateParams{Name: "Test", Description: "Test"})
+		err := c.GroupUpdate(ctx, GroupUpdateParams{Name: "Test", Description: new("Test")})
 		suite.EqualError(err, "windows.local.accounts.GroupUpdate: test-error")
 	})
 }

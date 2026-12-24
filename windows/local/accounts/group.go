@@ -158,7 +158,9 @@ type GroupUpdateParams struct {
 	Name string
 
 	// Specifies a comment for the group.
-	Description string
+	// It is the only property that can be updated, so it must be set.
+	// An empty string clears it.
+	Description *string
 
 	// Specifies the security ID (SID) of the security group.
 	SID string
@@ -177,11 +179,12 @@ func (params GroupUpdateParams) pwshCommand() string {
 		cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
 	}
 
-	if params.Description == "" {
-		cmd = append(cmd, "-Description ' '")
-	} else {
-		cmd = append(cmd, fmt.Sprintf("-Description %s", parsing.QuotePwshString(params.Description)))
+	// Set-LocalGroup doesn't accept an empty description.
+	description := *params.Description
+	if description == "" {
+		description = " "
 	}
+	cmd = append(cmd, fmt.Sprintf("-Description %s", parsing.QuotePwshString(description)))
 
 	return strings.Join(cmd, " ")
 }
@@ -194,6 +197,9 @@ func (c *Client) GroupUpdate(ctx context.Context, params GroupUpdateParams) erro
 	// Assert needed parameters
 	if params.Name == "" && params.SID == "" {
 		return errors.New("windows.local.accounts.GroupUpdate: group parameter 'Name' or 'SID' must be set")
+	}
+	if params.Description == nil {
+		return errors.New("windows.local.accounts.GroupUpdate: group parameter 'Description' must be set")
 	}
 
 	// Run command

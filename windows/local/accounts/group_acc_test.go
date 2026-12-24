@@ -3,6 +3,7 @@ package accounts_test
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/d-strobel/gowindows/v2/windows/local/accounts"
 )
@@ -70,10 +71,39 @@ func (suite *LocalAccTestSuite) TestGroup4Update() {
 	for i, c := range suite.clients {
 		params := accounts.GroupUpdateParams{
 			Name:        fmt.Sprintf("Test-Group-%d", i),
-			Description: "This is a test group updated",
+			Description: new("This is a test group updated"),
 		}
 		err := c.GroupUpdate(ctx, params)
-		suite.NoError(err)
+		suite.Require().NoError(err)
+
+		g, err := c.GroupRead(ctx, accounts.GroupReadParams{Name: params.Name})
+		suite.Require().NoError(err)
+		suite.Equal(*params.Description, g.Description)
+	}
+}
+
+// TestGroup4UpdateClear verifies clearing and updating the description by SID.
+func (suite *LocalAccTestSuite) TestGroup4UpdateClear() {
+	ctx := context.Background()
+
+	for i, c := range suite.clients {
+		name := fmt.Sprintf("Test-Group-%d", i)
+
+		before, err := c.GroupRead(ctx, accounts.GroupReadParams{Name: name})
+		suite.Require().NoError(err)
+
+		suite.Require().NoError(c.GroupUpdate(ctx, accounts.GroupUpdateParams{Name: name, Description: new("")}))
+
+		g, err := c.GroupRead(ctx, accounts.GroupReadParams{Name: name})
+		suite.Require().NoError(err)
+		suite.Empty(strings.TrimSpace(g.Description))
+		suite.Equal(before.SID, g.SID)
+
+		suite.Require().NoError(c.GroupUpdate(ctx, accounts.GroupUpdateParams{SID: before.SID, Description: new("Updated by SID")}))
+
+		g, err = c.GroupRead(ctx, accounts.GroupReadParams{Name: name})
+		suite.Require().NoError(err)
+		suite.Equal("Updated by SID", g.Description)
 	}
 }
 
