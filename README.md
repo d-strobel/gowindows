@@ -143,8 +143,6 @@ The library is only tested with administrator accounts, lesser privileged roles 
 
 ### Concurrency
 Connections and clients can be shared between goroutines, see `MaxConcurrentCommands` above.
-Concurrent use of WinRM with `UseNTLM` is not tested, NTLM authenticates the TCP connection.
-Set `MaxConcurrentCommands = 1` if you see sporadic authentication errors.
 
 A connection does not reconnect. Create a new one if it breaks.
 

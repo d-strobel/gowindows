@@ -5,6 +5,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/d-strobel/gowindows/v2/connection/winrm"
@@ -298,4 +299,49 @@ func (suite *WinRMAccTestSuite) TestClientCertificate() {
 	result, err := conn.Run(context.Background(), "whoami")
 	suite.Require().NoError(err)
 	suite.Contains(result.StdOut, strings.ToLower(suite.username))
+}
+
+// TestConcurrentNTLM runs commands in parallel over one NTLM connection.
+// NTLM authenticates the TCP connection, while the HTTP transport shares its connections
+// between all goroutines.
+func (suite *WinRMAccTestSuite) TestConcurrentNTLM() {
+	const goroutines, runs = 10, 5
+
+	tcs := []struct {
+		description string
+		port        int
+		useTLS      bool
+	}{
+		{"http", suite.adHttpPort, false},
+		{"https", suite.adHttpsPort, true},
+	}
+	for _, tc := range tcs {
+		suite.Run(tc.description, func() {
+			conn, err := winrm.NewConnection(&winrm.Config{
+				Host:     suite.adHost,
+				Username: suite.adUsername,
+				Password: suite.adPassword,
+				Port:     tc.port,
+				UseTLS:   tc.useTLS,
+				Insecure: true,
+				UseNTLM:  true,
+			})
+			suite.Require().NoError(err)
+			defer func() { _ = conn.Close() }()
+
+			var wg sync.WaitGroup
+			for range goroutines {
+				wg.Add(1)
+				go func() {
+					defer wg.Done()
+					for range runs {
+						result, err := conn.Run(context.Background(), "whoami")
+						suite.NoError(err)
+						suite.Contains(result.StdOut, strings.ToLower(suite.adUsername))
+					}
+				}()
+			}
+			wg.Wait()
+		})
+	}
 }

@@ -78,7 +78,7 @@ func transportDecorator(config *Config) func() winrm.Transporter {
 	case config.ClientCert != "":
 		return func() winrm.Transporter { return &certTransport{} }
 	case config.UseNTLM:
-		return func() winrm.Transporter { return &winrm.ClientNTLM{} }
+		return func() winrm.Transporter { return &ntlmTransport{} }
 	default:
 		return nil
 	}
