@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"strconv"
+	"sync"
 	"testing"
 
 	"github.com/d-strobel/gowindows/v2/connection/ssh"
@@ -234,4 +235,28 @@ func (suite *SSHAccTestSuite) TestRun() {
 		suite.Empty(result.StdOut)
 		suite.Empty(result.StdErr)
 	})
+}
+
+// TestConcurrentRun runs more commands in parallel than the server allows sessions per connection.
+func (suite *SSHAccTestSuite) TestConcurrentRun() {
+	conn, err := ssh.NewConnection(&ssh.Config{
+		Host:     suite.host,
+		Port:     suite.port,
+		Username: suite.username,
+		Password: suite.password,
+		Insecure: true,
+	})
+	suite.Require().NoError(err)
+	defer func() { _ = conn.Close() }()
+
+	var wg sync.WaitGroup
+	for range 100 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, err := conn.Run(context.Background(), "whoami")
+			suite.NoError(err)
+		}()
+	}
+	wg.Wait()
 }

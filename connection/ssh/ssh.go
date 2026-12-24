@@ -20,6 +20,12 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
+// Retries of a rejected session, about 4.5s in total.
+const (
+	sessionAttempts   = 10
+	sessionRetryDelay = 100 * time.Millisecond
+)
+
 // Connection represents an SSH connection.
 // It holds a client object for interacting with the remote system.
 //
@@ -145,12 +151,31 @@ func (c *Connection) Run(ctx context.Context, cmd string) (connection.CmdResult,
 	return c.onCommand.Observe(ctx, func() (connection.CmdResult, error) { return c.run(ctx, cmd) })
 }
 
+// newSession opens a session and retries if the server rejects it. Windows OpenSSH counts a
+// finished session against MaxSessions for a short moment, so a rejection is often temporary.
+// Retrying is safe because no command has been sent yet.
+func (c *Connection) newSession(ctx context.Context) (*ssh.Session, error) {
+	for attempt := 1; ; attempt++ {
+		s, err := c.Client.NewSession()
+
+		var openErr *ssh.OpenChannelError
+		if !errors.As(err, &openErr) || openErr.Reason != ssh.ConnectionFailed || attempt == sessionAttempts {
+			return s, err
+		}
+
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(time.Duration(attempt) * sessionRetryDelay):
+		}
+	}
+}
+
 // run executes the command without calling the hook.
 func (c *Connection) run(ctx context.Context, cmd string) (connection.CmdResult, error) {
 	var r connection.CmdResult
 
-	// Open a new SSH session.
-	s, err := c.Client.NewSession()
+	s, err := c.newSession(ctx)
 	if err != nil {
 		return r, err
 	}

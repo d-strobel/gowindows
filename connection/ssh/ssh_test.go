@@ -48,8 +48,9 @@ func (suite *SSHUnitTestSuite) TestNewConnectionNilConfig() {
 //   - "hang": blocks until the client closes the session
 //   - "reject": refuses the exec request
 //
+// The first rejectSessions sessions are rejected like Windows OpenSSH does it at MaxSessions.
 // It returns a connected *Connection. Everything is cleaned up with t.Cleanup.
-func newTestServer(t *testing.T) *Connection {
+func newTestServer(t *testing.T, rejectSessions ...int) *Connection {
 	t.Helper()
 
 	_, priv, err := ed25519.GenerateKey(rand.Reader)
@@ -78,7 +79,14 @@ func newTestServer(t *testing.T) *Connection {
 		}
 		go ssh.DiscardRequests(reqs)
 
+		rejected := 0
 		for nch := range chans {
+			if len(rejectSessions) > 0 && rejected < rejectSessions[0] {
+				rejected++
+				_ = nch.Reject(ssh.ConnectionFailed, "open failed")
+				continue
+			}
+
 			ch, chReqs, err := nch.Accept()
 			if err != nil {
 				return
@@ -163,6 +171,22 @@ func TestRun(t *testing.T) {
 		defer cancel()
 
 		_, err := c.Run(ctx, "hang")
+		assert.ErrorIs(t, err, context.DeadlineExceeded)
+	})
+}
+
+func TestRunRetriesRejectedSession(t *testing.T) {
+	t.Run("succeeds if the rejection is temporary", func(t *testing.T) {
+		r, err := newTestServer(t, 2).Run(context.Background(), "ok")
+		require.NoError(t, err)
+		assert.Equal(t, "out", r.StdOut)
+	})
+
+	t.Run("gives up if the context is done", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+		defer cancel()
+
+		_, err := newTestServer(t, sessionAttempts).Run(ctx, "ok")
 		assert.ErrorIs(t, err, context.DeadlineExceeded)
 	})
 }
