@@ -19,20 +19,6 @@ This library is especially useful when combined with tools like Terraform, enabl
 go get github.com/d-strobel/gowindows/v2
 ```
 
-### Migrating from v1
-- Add `/v2` to all import paths.
-- Results only use standard types: `netip.Addr`, `time.Time`, `time.Duration` and `string`. The `accounts.SID` type is gone, use the `SID` string directly.
-- `dns.Zone.NotifyServers`, `SecondaryServers` and `AllowedDcForNsRecordsAutoCreation` are `[]netip.Addr`.
-- The `parsing` package is internal now.
-- `accounts.UserUpdate` only changes the fields that are set. Optional fields are pointers (e.g. `Enabled: new(false)`). Use `AccountNeverExpires` to remove the expiration date.
-- `accounts.UserCreate` returns an error for an `AccountExpires` in the past instead of creating a user that never expires.
-- `NewClientWithParser` is removed from `accounts`, `dns` and `dhcp`, use `NewClient`.
-- `accounts.UserUpdate` and `GroupUpdate` return the updated object in addition to the error.
-- `accounts.GroupUpdate` takes `Description` as a pointer and returns an error if it is not set, instead of clearing it.
-- `dhcp.ScopeV4Update` only changes the fields that are set. `ActivatePolicies`, `Delay`, `Description`, `Enabled`, `MaxBootpClients`, `NapEnable`, `NapProfile` and `Superscope` are pointers.
-- `dns.RecordCNAMEUpdate` and `RecordPTRUpdate` keep the TTL if `TimeToLive` is not set, instead of resetting it to 24h.
-- Go initialisms: `Client.Dns` and `Client.Dhcp` are `Client.DNS` and `Client.DHCP`, `dns.RecordCName*` is `dns.RecordCNAME*` and its `CName` field is `CNAME`.
-
 ## Usage
 
 ### Single Client with an SSH Connection
