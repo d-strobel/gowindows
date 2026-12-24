@@ -50,6 +50,9 @@ func (suite *DnsAccTestSuite) TestRecordPTRCreate() {
 		r := suite.createTestRecordPTR(c, strconv.Itoa(10+i))
 		suite.Equal("target1.vagrant.local.", r.PTR)
 		suite.Equal(24*time.Hour, r.TimeToLive)
+
+		_, err := c.RecordPTRCreate(context.Background(), dns.RecordPTRCreateParams{Name: r.Name, Zone: testReverseZone, PTR: r.PTR})
+		suite.ErrorIs(err, winerror.ErrAlreadyExists)
 	}
 }
 

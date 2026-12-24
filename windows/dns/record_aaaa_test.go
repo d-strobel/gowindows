@@ -8,6 +8,7 @@ import (
 	"github.com/d-strobel/gowindows/v2/connection"
 	mockConnection "github.com/d-strobel/gowindows/v2/connection/mocks"
 	"github.com/d-strobel/gowindows/v2/internal/parsing"
+	"github.com/d-strobel/gowindows/v2/winerror"
 )
 
 // Fixtures
@@ -254,7 +255,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordAAAACreate() {
 			Return(connection.CmdResult{StdErr: recordAAAAExistsErr}, nil)
 
 		_, err := c.RecordAAAACreate(ctx, RecordAAAACreateParams{Name: "test", Zone: "test.local", Addresses: []netip.Addr{netip.MustParseAddr("2001:db8::1")}, TimeToLive: time.Second * 3600})
-		suite.EqualError(err, "windows.dns.RecordAAAACreate: the specified record already exists")
+		suite.ErrorIs(err, winerror.ErrAlreadyExists)
 	})
 }
 

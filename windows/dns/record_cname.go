@@ -131,11 +131,6 @@ func (c *Client) RecordCNAMECreate(ctx context.Context, params RecordCNAMECreate
 	// Run command
 	cmd := params.pwshCommand()
 	if err := run(ctx, c, cmd, &o); err != nil {
-		// Handle record already exists error.
-		if strings.Contains(err.Error(), "ResourceExists") {
-			return r, winerror.Errorf(cmd, "windows.dns.RecordCNAMECreate: the specified record already exists")
-		}
-
 		return r, winerror.Errorf(cmd, "windows.dns.RecordCNAMECreate: %w", err)
 	}
 

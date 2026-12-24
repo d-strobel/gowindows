@@ -7,6 +7,7 @@ import (
 	"github.com/d-strobel/gowindows/v2/connection"
 	mockConnection "github.com/d-strobel/gowindows/v2/connection/mocks"
 	"github.com/d-strobel/gowindows/v2/internal/parsing"
+	"github.com/d-strobel/gowindows/v2/winerror"
 )
 
 // Fixtures
@@ -172,7 +173,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordCNAMECreate() {
 			Return(connection.CmdResult{StdErr: recordExistsErr}, nil)
 
 		_, err := c.RecordCNAMECreate(ctx, RecordCNAMECreateParams{Name: "test", Zone: "test.local", CNAME: "testalias", TimeToLive: time.Second * 3600})
-		suite.EqualError(err, "windows.dns.RecordCNAMECreate: the specified record already exists")
+		suite.ErrorIs(err, winerror.ErrAlreadyExists)
 	})
 }
 

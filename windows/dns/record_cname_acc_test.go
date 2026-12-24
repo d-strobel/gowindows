@@ -28,6 +28,9 @@ func (suite *DnsAccTestSuite) TestRecordCNAMECreate() {
 		r := suite.createTestRecordCNAME(c, fmt.Sprintf("gowindows-cname-create-%d", i))
 		suite.Equal("target1.vagrant.local.", r.CNAME)
 		suite.Equal(24*time.Hour, r.TimeToLive)
+
+		_, err := c.RecordCNAMECreate(context.Background(), dns.RecordCNAMECreateParams{Name: r.Name, Zone: testZone, CNAME: r.CNAME})
+		suite.ErrorIs(err, winerror.ErrAlreadyExists)
 	}
 }
 

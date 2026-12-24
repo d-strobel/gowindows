@@ -275,7 +275,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordACreate() {
 			Return(connection.CmdResult{StdErr: recordExistsErr}, nil)
 
 		_, err := c.RecordACreate(ctx, RecordACreateParams{Name: "test", Zone: "test.local", Addresses: []netip.Addr{netip.MustParseAddr("1.1.1.1")}, TimeToLive: time.Second * 3600})
-		suite.EqualError(err, "windows.dns.RecordACreate: the specified record already exists")
+		suite.ErrorIs(err, winerror.ErrAlreadyExists)
 	})
 
 	suite.Run("should return 'invalid Ipv4' error", func() {

@@ -50,6 +50,9 @@ func (suite *DnsAccTestSuite) TestRecordACreate() {
 	for i, c := range suite.clients {
 		for _, r := range suite.createTestRecordsA(c, i) {
 			suite.Equal(24*time.Hour, r.TimeToLive)
+
+			_, err := c.RecordACreate(context.Background(), dns.RecordACreateParams{Name: r.Name, Zone: testZone, Addresses: r.Addresses})
+			suite.ErrorIs(err, winerror.ErrAlreadyExists)
 		}
 	}
 }

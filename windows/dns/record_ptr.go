@@ -131,11 +131,6 @@ func (c *Client) RecordPTRCreate(ctx context.Context, params RecordPTRCreatePara
 	// Run command
 	cmd := params.pwshCommand()
 	if err := run(ctx, c, cmd, &o); err != nil {
-		// Handle record already exists error.
-		if strings.Contains(err.Error(), "ResourceExists") {
-			return r, winerror.Errorf(cmd, "windows.dns.RecordPTRCreate: the specified record already exists")
-		}
-
 		return r, winerror.Errorf(cmd, "windows.dns.RecordPTRCreate: %w", err)
 	}
 
