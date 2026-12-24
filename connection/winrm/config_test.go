@@ -108,6 +108,8 @@ func (suite *WinRMUnitTestSuite) TestDefaults() {
 					Insecure: false,
 					Port:     5985,
 					Timeout:  0,
+
+					MaxConcurrentCommands: 10,
 				},
 			},
 			{
@@ -126,6 +128,8 @@ func (suite *WinRMUnitTestSuite) TestDefaults() {
 					Insecure: false,
 					Port:     5986,
 					Timeout:  0,
+
+					MaxConcurrentCommands: 10,
 				},
 			},
 		}
@@ -161,6 +165,8 @@ func (suite *WinRMUnitTestSuite) TestDefaults() {
 					Insecure: false,
 					Port:     5555,
 					Timeout:  0,
+
+					MaxConcurrentCommands: 10,
 				},
 			},
 			{
@@ -173,6 +179,8 @@ func (suite *WinRMUnitTestSuite) TestDefaults() {
 					Port:     5555,
 					Insecure: true,
 					Timeout:  5,
+
+					MaxConcurrentCommands: 20,
 				},
 				&Config{
 					Host:     "test",
@@ -182,6 +190,8 @@ func (suite *WinRMUnitTestSuite) TestDefaults() {
 					Port:     5555,
 					Insecure: true,
 					Timeout:  5,
+
+					MaxConcurrentCommands: 20,
 				},
 			},
 		}

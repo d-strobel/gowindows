@@ -17,6 +17,8 @@ import (
 const (
 	defaultPort    int           = 22
 	defaultTimeout time.Duration = 30 * time.Second
+	// The default of the OpenSSH server setting MaxSessions.
+	defaultMaxConcurrentCommands int = 10
 )
 
 // Config represents the configuration details for establishing an SSH connection.
@@ -57,7 +59,7 @@ type Config struct {
 	// MaxConcurrentCommands limits how many commands this connection runs at the same time.
 	// Further calls of Run wait for a free slot or until their context is done.
 	// The OpenSSH server limits the sessions per connection (MaxSessions, default 10).
-	// Zero means no limit.
+	// Defaults to 10.
 	MaxConcurrentCommands int
 	// OnCommand is called after every command execution. Optional.
 	OnCommand connection.CommandHook
@@ -88,6 +90,10 @@ func (config *Config) validate() error {
 func (config *Config) defaults() error {
 	if config.Port == 0 {
 		config.Port = defaultPort
+	}
+
+	if config.MaxConcurrentCommands == 0 {
+		config.MaxConcurrentCommands = defaultMaxConcurrentCommands
 	}
 
 	if config.Timeout == 0 {

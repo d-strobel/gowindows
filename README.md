@@ -120,9 +120,10 @@ sshConfig.OnCommand = func(ctx context.Context, info connection.CommandInfo) {
 Every function call starts at least one new `powershell.exe` on the remote host (over WinRM also a new shell),
 which typically costs several hundred milliseconds or more. This adds up when you work with many objects.
 
-If you call functions concurrently, set `MaxConcurrentCommands` in `ssh.Config` or `winrm.Config` to stay below
-the server limits (OpenSSH `MaxSessions` per connection, WinRM `MaxShellsPerUser` per user).
-The default is no limit.
+A connection runs at most 10 commands at the same time, further calls wait for a free slot. Change this with
+`MaxConcurrentCommands` in `ssh.Config` or `winrm.Config`. Mind the server limits: OpenSSH `MaxSessions` per
+connection (default 10, a rejected session is retried for a few seconds, then the command fails with `open failed`)
+and WinRM `MaxShellsPerUser` per user.
 
 ```go
 winrmConfig.MaxConcurrentCommands = 5

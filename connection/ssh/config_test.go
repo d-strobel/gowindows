@@ -123,6 +123,8 @@ func (suite *SSHUnitTestSuite) TestDefaults() {
 			Password: "test",
 			Port:     22,
 			Timeout:  30 * time.Second,
+
+			MaxConcurrentCommands: 10,
 		}
 		err := input.defaults()
 		suite.NoError(err)
@@ -137,6 +139,8 @@ func (suite *SSHUnitTestSuite) TestDefaults() {
 			Port:           2222,
 			KnownHostsPath: "/home/test/.ssh/known_hosts",
 			Timeout:        5 * time.Second,
+
+			MaxConcurrentCommands: 20,
 		}
 		expected := &Config{
 			Host:           "test",
@@ -145,6 +149,8 @@ func (suite *SSHUnitTestSuite) TestDefaults() {
 			Port:           2222,
 			KnownHostsPath: "/home/test/.ssh/known_hosts",
 			Timeout:        5 * time.Second,
+
+			MaxConcurrentCommands: 20,
 		}
 		err := input.defaults()
 		suite.NoError(err)
