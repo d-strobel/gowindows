@@ -26,6 +26,7 @@ import (
 // A Connection does not reconnect. If the underlying connection breaks, every Run returns an
 // error; close it and create a new one with NewConnection.
 type Connection struct {
+	// Client is the underlying SSH client. It is exported for advanced use, do not replace it.
 	Client *ssh.Client
 
 	onCommand connection.CommandHook

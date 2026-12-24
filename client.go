@@ -14,6 +14,7 @@ import (
 
 // Client represents a client object for interacting with Windows systems.
 type Client struct {
+	// Connection is shared by all subpackage clients, use Close to close it.
 	Connection    connection.Connection
 	LocalAccounts *accounts.Client
 	DNS           *dns.Client

@@ -22,11 +22,9 @@ func TestDhcpServerUnitTestSuite(t *testing.T) {
 func (suite *DhcpServerUnitTestSuite) TestNewClient() {
 	suite.Run("should return a new dhcp client", func() {
 		mockConn := mockConnection.NewMockConnection(suite.T())
-		mockDecodeCLIXMLErr := func(s string) (string, error) { return "", nil }
-		actualClient := NewClientWithParser(mockConn, mockDecodeCLIXMLErr)
-		expectedClient := &Client{Connection: mockConn, decodeCLIXMLErr: mockDecodeCLIXMLErr}
-		suite.IsType(expectedClient, actualClient)
-		suite.Equal(expectedClient.Connection, actualClient.Connection)
+		actualClient := NewClient(mockConn)
+		suite.Equal(mockConn, actualClient.Connection)
+		suite.NotNil(actualClient.decodeCLIXMLErr)
 	})
 }
 

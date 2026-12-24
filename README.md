@@ -26,6 +26,7 @@ go get github.com/d-strobel/gowindows/v2
 - The `parsing` package is internal now.
 - `accounts.UserUpdate` only changes the fields that are set. Optional fields are pointers (e.g. `Enabled: new(false)`). Use `AccountNeverExpires` to remove the expiration date.
 - `accounts.UserCreate` returns an error for an `AccountExpires` in the past instead of creating a user that never expires.
+- `NewClientWithParser` is removed from `accounts`, `dns` and `dhcp`, use `NewClient`.
 - `accounts.UserUpdate` and `GroupUpdate` return the updated object in addition to the error.
 - `accounts.GroupUpdate` takes `Description` as a pointer and returns an error if it is not set, instead of clearing it.
 - `dhcp.ScopeV4Update` only changes the fields that are set. `ActivatePolicies`, `Delay`, `Description`, `Enabled`, `MaxBootpClients`, `NapEnable`, `NapProfile` and `Superscope` are pointers.

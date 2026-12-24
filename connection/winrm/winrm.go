@@ -19,6 +19,7 @@ import (
 
 // Connection represents a WinRM connection.
 type Connection struct {
+	// Client is the underlying WinRM client. It is exported for advanced use, do not replace it.
 	Client *winrm.Client
 
 	onCommand connection.CommandHook
