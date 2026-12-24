@@ -23,71 +23,71 @@ var recordAAAATestCases = map[string][]netip.Addr{
 	},
 }
 
-// We insert numbers into the function names to ensure that
-// the test functions for each record_* file run in a specific order.
-func (suite *DnsAccTestSuite) TestRecordAAAA1Create() {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+// createTestRecordsAAAA creates all recordAAAATestCases for the client with the given index.
+// The records are removed after the test.
+func (suite *DnsAccTestSuite) createTestRecordsAAAA(c dns.Client, i int) map[string]dns.RecordAAAA {
+	ctx := context.Background()
+	records := make(map[string]dns.RecordAAAA, len(recordAAAATestCases))
 
+	for name, addresses := range recordAAAATestCases {
+		name = fmt.Sprintf("%s-%d", name, i)
+		del := dns.RecordAAAADeleteParams{Name: name, Zone: testZone}
+
+		// Remove leftovers of an aborted test run.
+		_ = c.RecordAAAADelete(ctx, del)
+		suite.T().Cleanup(func() { _ = c.RecordAAAADelete(ctx, del) })
+
+		r, err := c.RecordAAAACreate(ctx, dns.RecordAAAACreateParams{Name: name, Zone: testZone, Addresses: addresses})
+		suite.Require().NoError(err)
+		suite.ElementsMatch(addresses, r.Addresses)
+		records[name] = r
+	}
+
+	return records
+}
+
+func (suite *DnsAccTestSuite) TestRecordAAAACreate() {
 	for i, c := range suite.clients {
-		for name, addresses := range recordAAAATestCases {
-			r, err := c.RecordAAAACreate(ctx, dns.RecordAAAACreateParams{
-				Name:      fmt.Sprintf("%s-%d", name, i),
-				Zone:      testZone,
-				Addresses: addresses,
-			})
-			suite.Require().NoError(err)
-			suite.ElementsMatch(addresses, r.Addresses)
+		for _, r := range suite.createTestRecordsAAAA(c, i) {
 			suite.Equal(24*time.Hour, r.TimeToLive)
 		}
 	}
 }
 
-func (suite *DnsAccTestSuite) TestRecordAAAA2Read() {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+func (suite *DnsAccTestSuite) TestRecordAAAARead() {
+	ctx := context.Background()
 
 	for i, c := range suite.clients {
-		for name, addresses := range recordAAAATestCases {
-			r, err := c.RecordAAAARead(ctx, dns.RecordAAAAReadParams{
-				Name: fmt.Sprintf("%s-%d", name, i),
-				Zone: testZone,
-			})
+		for name, created := range suite.createTestRecordsAAAA(c, i) {
+			r, err := c.RecordAAAARead(ctx, dns.RecordAAAAReadParams{Name: name, Zone: testZone})
 			suite.Require().NoError(err)
-			suite.ElementsMatch(addresses, r.Addresses)
+			suite.ElementsMatch(created.Addresses, r.Addresses)
 		}
 	}
 }
 
-func (suite *DnsAccTestSuite) TestRecordAAAA3Update() {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+func (suite *DnsAccTestSuite) TestRecordAAAAUpdate() {
+	ctx := context.Background()
 
 	for i, c := range suite.clients {
-		for name, addresses := range recordAAAATestCases {
-			r, err := c.RecordAAAAUpdate(ctx, dns.RecordAAAAUpdateParams{
-				Name:       fmt.Sprintf("%s-%d", name, i),
-				Zone:       testZone,
-				TimeToLive: time.Hour,
-			})
+		for name, created := range suite.createTestRecordsAAAA(c, i) {
+			r, err := c.RecordAAAAUpdate(ctx, dns.RecordAAAAUpdateParams{Name: name, Zone: testZone, TimeToLive: time.Hour})
 			suite.Require().NoError(err)
-			suite.ElementsMatch(addresses, r.Addresses)
+			suite.ElementsMatch(created.Addresses, r.Addresses)
 			suite.Equal(time.Hour, r.TimeToLive)
 		}
 	}
 }
 
-func (suite *DnsAccTestSuite) TestRecordAAAA4Delete() {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+func (suite *DnsAccTestSuite) TestRecordAAAADelete() {
+	ctx := context.Background()
 
 	for i, c := range suite.clients {
-		for name := range recordAAAATestCases {
-			recordName := fmt.Sprintf("%s-%d", name, i)
-			err := c.RecordAAAADelete(ctx, dns.RecordAAAADeleteParams{Name: recordName, Zone: testZone})
+		for name := range suite.createTestRecordsAAAA(c, i) {
+			err := c.RecordAAAADelete(ctx, dns.RecordAAAADeleteParams{Name: name, Zone: testZone})
 			suite.NoError(err)
 
-			_, err = c.RecordAAAARead(ctx, dns.RecordAAAAReadParams{Name: recordName, Zone: testZone})
+			_, err = c.RecordAAAARead(ctx, dns.RecordAAAAReadParams{Name: name, Zone: testZone})
 			suite.ErrorIs(err, winerror.ErrNotFound)
 		}
 	}

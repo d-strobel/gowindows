@@ -8,9 +8,7 @@ import (
 	"github.com/d-strobel/gowindows/v2/winerror"
 )
 
-// We insert numbers into the function names to ensure that
-// the test functions for each zone_* file run in a specific order.
-func (suite *DnsAccTestSuite) TestZone1Read() {
+func (suite *DnsAccTestSuite) TestZoneRead() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -26,7 +24,7 @@ func (suite *DnsAccTestSuite) TestZone1Read() {
 	}
 }
 
-func (suite *DnsAccTestSuite) TestZone2List() {
+func (suite *DnsAccTestSuite) TestZoneList() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -42,7 +40,7 @@ func (suite *DnsAccTestSuite) TestZone2List() {
 	}
 }
 
-func (suite *DnsAccTestSuite) TestZone3Servers() {
+func (suite *DnsAccTestSuite) TestZoneServers() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 

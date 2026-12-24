@@ -6,11 +6,24 @@ import (
 	"time"
 
 	"github.com/d-strobel/gowindows/v2/windows/local/accounts"
+	"github.com/d-strobel/gowindows/v2/winerror"
 )
 
-// We insert numbers into the function names to ensure that
-// the test functions for each local_* file run in a specific order.
-func (suite *LocalAccTestSuite) TestUser1Read() {
+// createTestUser creates a user that is removed after the test.
+func (suite *LocalAccTestSuite) createTestUser(c accounts.Client, params accounts.UserCreateParams) accounts.User {
+	ctx := context.Background()
+	del := accounts.UserDeleteParams{Name: params.Name}
+
+	// Remove leftovers of an aborted test run.
+	_ = c.UserDelete(ctx, del)
+	suite.T().Cleanup(func() { _ = c.UserDelete(ctx, del) })
+
+	u, err := c.UserCreate(ctx, params)
+	suite.Require().NoError(err)
+	return u
+}
+
+func (suite *LocalAccTestSuite) TestUserRead() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -26,7 +39,7 @@ func (suite *LocalAccTestSuite) TestUser1Read() {
 	}
 }
 
-func (suite *LocalAccTestSuite) TestUser2List() {
+func (suite *LocalAccTestSuite) TestUserList() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -58,16 +71,13 @@ func (suite *LocalAccTestSuite) TestUser2List() {
 	}
 }
 
-func (suite *LocalAccTestSuite) TestUser3Create() {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
+func (suite *LocalAccTestSuite) TestUserCreate() {
 	// Must lie in the future, otherwise UserCreate fails.
 	accountExpires := time.Now().UTC().AddDate(1, 0, 0).Truncate(time.Hour)
 
 	for i, c := range suite.clients {
 		params := accounts.UserCreateParams{
-			Name:                 fmt.Sprintf("Test-User-%d", i),
+			Name:                 fmt.Sprintf("gowindows-create-%d", i),
 			Description:          "This is a test user",
 			FullName:             fmt.Sprintf("Full-Test-User-%d", i),
 			Password:             "Start123!!!",
@@ -75,8 +85,7 @@ func (suite *LocalAccTestSuite) TestUser3Create() {
 			AccountExpires:       accountExpires,
 			Enabled:              true,
 		}
-		u, err := c.UserCreate(ctx, params)
-		suite.Require().NoError(err)
+		u := suite.createTestUser(c, params)
 		suite.Equal(params.Name, u.Name)
 		suite.Equal(params.Description, u.Description)
 		suite.Equal(params.FullName, u.FullName)
@@ -87,15 +96,18 @@ func (suite *LocalAccTestSuite) TestUser3Create() {
 	}
 }
 
-func (suite *LocalAccTestSuite) TestUser4Update() {
+func (suite *LocalAccTestSuite) TestUserUpdate() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
 	accountExpires := time.Now().UTC().AddDate(2, 0, 0).Truncate(time.Hour)
 
 	for i, c := range suite.clients {
+		name := fmt.Sprintf("gowindows-update-%d", i)
+		suite.createTestUser(c, accounts.UserCreateParams{Name: name, Password: "Start123!!!", Enabled: true})
+
 		params := accounts.UserUpdateParams{
-			Name:           fmt.Sprintf("Test-User-%d", i),
+			Name:           name,
 			Description:    new("Updated - This is a test user"),
 			FullName:       new(fmt.Sprintf("Updated-Full-Test-User-%d", i)),
 			Password:       "Start123!!!3",
@@ -111,14 +123,21 @@ func (suite *LocalAccTestSuite) TestUser4Update() {
 	}
 }
 
-// TestUser4UpdatePartial verifies that UserUpdate only changes the fields that are set.
-func (suite *LocalAccTestSuite) TestUser4UpdatePartial() {
+// TestUserUpdatePartial verifies that UserUpdate only changes the fields that are set.
+func (suite *LocalAccTestSuite) TestUserUpdatePartial() {
 	ctx := context.Background()
 
 	accountExpires := time.Now().UTC().AddDate(3, 0, 0).Truncate(time.Hour)
 
 	for i, c := range suite.clients {
-		name := fmt.Sprintf("Test-User-%d", i)
+		name := fmt.Sprintf("gowindows-partial-%d", i)
+		suite.createTestUser(c, accounts.UserCreateParams{
+			Name:                 name,
+			Description:          "This is a test user",
+			FullName:             "Full-Test-User",
+			Password:             "Start123!!!",
+			PasswordNeverExpires: true,
+		})
 
 		// Each case builds on the state left by the previous one.
 		tcs := []struct {
@@ -246,15 +265,16 @@ func (suite *LocalAccTestSuite) TestUser4UpdatePartial() {
 	}
 }
 
-func (suite *LocalAccTestSuite) TestUser5Delete() {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+func (suite *LocalAccTestSuite) TestUserDelete() {
+	ctx := context.Background()
 
 	for i, c := range suite.clients {
-		params := accounts.UserDeleteParams{
-			Name: fmt.Sprintf("Test-User-%d", i),
-		}
-		err := c.UserDelete(ctx, params)
-		suite.NoError(err)
+		name := fmt.Sprintf("gowindows-delete-%d", i)
+		suite.createTestUser(c, accounts.UserCreateParams{Name: name, Password: "Start123!!!"})
+
+		suite.Require().NoError(c.UserDelete(ctx, accounts.UserDeleteParams{Name: name}))
+
+		_, err := c.UserRead(ctx, accounts.UserReadParams{Name: name})
+		suite.ErrorIs(err, winerror.ErrNotFound)
 	}
 }

@@ -9,66 +9,58 @@ import (
 	"github.com/d-strobel/gowindows/v2/winerror"
 )
 
-// We insert numbers into the function names to ensure that
-// the test functions for each record_* file run in a specific order.
-func (suite *DnsAccTestSuite) TestRecordCNAME1Create() {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+// createTestRecordCNAME creates a record that is removed after the test.
+func (suite *DnsAccTestSuite) createTestRecordCNAME(c dns.Client, name string) dns.RecordCNAME {
+	ctx := context.Background()
+	del := dns.RecordCNAMEDeleteParams{Name: name, Zone: testZone}
 
+	// Remove leftovers of an aborted test run.
+	_ = c.RecordCNAMEDelete(ctx, del)
+	suite.T().Cleanup(func() { _ = c.RecordCNAMEDelete(ctx, del) })
+
+	r, err := c.RecordCNAMECreate(ctx, dns.RecordCNAMECreateParams{Name: name, Zone: testZone, CNAME: "target1.vagrant.local."})
+	suite.Require().NoError(err)
+	return r
+}
+
+func (suite *DnsAccTestSuite) TestRecordCNAMECreate() {
 	for i, c := range suite.clients {
-		r, err := c.RecordCNAMECreate(ctx, dns.RecordCNAMECreateParams{
-			Name:  fmt.Sprintf("gowindows-cname-%d", i),
-			Zone:  testZone,
-			CNAME: "target1.vagrant.local.",
-		})
-		suite.Require().NoError(err)
+		r := suite.createTestRecordCNAME(c, fmt.Sprintf("gowindows-cname-create-%d", i))
 		suite.Equal("target1.vagrant.local.", r.CNAME)
 		suite.Equal(24*time.Hour, r.TimeToLive)
 	}
 }
 
-func (suite *DnsAccTestSuite) TestRecordCNAME2Read() {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+func (suite *DnsAccTestSuite) TestRecordCNAMERead() {
+	ctx := context.Background()
 
 	for i, c := range suite.clients {
-		r, err := c.RecordCNAMERead(ctx, dns.RecordCNAMEReadParams{
-			Name: fmt.Sprintf("gowindows-cname-%d", i),
-			Zone: testZone,
-		})
+		name := fmt.Sprintf("gowindows-cname-read-%d", i)
+		suite.createTestRecordCNAME(c, name)
+
+		r, err := c.RecordCNAMERead(ctx, dns.RecordCNAMEReadParams{Name: name, Zone: testZone})
 		suite.Require().NoError(err)
 		suite.Equal("target1.vagrant.local.", r.CNAME)
 	}
 }
 
-func (suite *DnsAccTestSuite) TestRecordCNAME3Update() {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	for i, c := range suite.clients {
-		r, err := c.RecordCNAMEUpdate(ctx, dns.RecordCNAMEUpdateParams{
-			Name:       fmt.Sprintf("gowindows-cname-%d", i),
-			Zone:       testZone,
-			CNAME:      "target2.vagrant.local.",
-			TimeToLive: time.Hour,
-		})
-		suite.Require().NoError(err)
-		suite.Equal("target2.vagrant.local.", r.CNAME)
-		suite.Equal(time.Hour, r.TimeToLive)
-	}
-}
-
-// TestRecordCNAME3UpdatePartial verifies that the TTL is kept if it is not set.
-func (suite *DnsAccTestSuite) TestRecordCNAME3UpdatePartial() {
+// TestRecordCNAMEUpdate also verifies that the TTL is kept if it is not set.
+func (suite *DnsAccTestSuite) TestRecordCNAMEUpdate() {
 	ctx := context.Background()
 
 	for i, c := range suite.clients {
-		name := fmt.Sprintf("gowindows-cname-%d", i)
+		name := fmt.Sprintf("gowindows-cname-update-%d", i)
+		suite.createTestRecordCNAME(c, name)
 
-		_, err := c.RecordCNAMEUpdate(ctx, dns.RecordCNAMEUpdateParams{Name: name, Zone: testZone, CNAME: "target3.vagrant.local."})
+		r, err := c.RecordCNAMEUpdate(ctx, dns.RecordCNAMEUpdateParams{Name: name, Zone: testZone, CNAME: "target2.vagrant.local.", TimeToLive: time.Hour})
+		suite.Require().NoError(err)
+		suite.Equal("target2.vagrant.local.", r.CNAME)
+		suite.Equal(time.Hour, r.TimeToLive)
+
+		_, err = c.RecordCNAMEUpdate(ctx, dns.RecordCNAMEUpdateParams{Name: name, Zone: testZone, CNAME: "target3.vagrant.local."})
 		suite.Require().NoError(err)
 
-		r, err := c.RecordCNAMERead(ctx, dns.RecordCNAMEReadParams{Name: name, Zone: testZone})
+		r, err = c.RecordCNAMERead(ctx, dns.RecordCNAMEReadParams{Name: name, Zone: testZone})
 		suite.Require().NoError(err)
 		suite.Equal("target3.vagrant.local.", r.CNAME)
 		suite.Equal(time.Hour, r.TimeToLive)
@@ -83,12 +75,13 @@ func (suite *DnsAccTestSuite) TestRecordCNAME3UpdatePartial() {
 	}
 }
 
-func (suite *DnsAccTestSuite) TestRecordCNAME4Delete() {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+func (suite *DnsAccTestSuite) TestRecordCNAMEDelete() {
+	ctx := context.Background()
 
 	for i, c := range suite.clients {
-		name := fmt.Sprintf("gowindows-cname-%d", i)
+		name := fmt.Sprintf("gowindows-cname-delete-%d", i)
+		suite.createTestRecordCNAME(c, name)
+
 		err := c.RecordCNAMEDelete(ctx, dns.RecordCNAMEDeleteParams{Name: name, Zone: testZone})
 		suite.NoError(err)
 

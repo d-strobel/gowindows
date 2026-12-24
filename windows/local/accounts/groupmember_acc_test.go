@@ -8,14 +8,7 @@ import (
 	"github.com/d-strobel/gowindows/v2/windows/local/accounts"
 )
 
-var groupMemberTestCases = []string{
-	"Guest",
-	"DefaultAccount",
-}
-
-// We insert numbers into the function names to ensure that
-// the test functions for each local_* file run in a specific order.
-func (suite *LocalAccTestSuite) TestGroupMember1Read() {
+func (suite *LocalAccTestSuite) TestGroupMemberRead() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -33,7 +26,7 @@ func (suite *LocalAccTestSuite) TestGroupMember1Read() {
 	}
 }
 
-func (suite *LocalAccTestSuite) TestGroupMember2List() {
+func (suite *LocalAccTestSuite) TestGroupMemberList() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -53,53 +46,21 @@ func (suite *LocalAccTestSuite) TestGroupMember2List() {
 	}
 }
 
-func (suite *LocalAccTestSuite) TestGroupMember3Create() {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	for i, c := range suite.clients {
-		params := accounts.GroupMemberCreateParams{
-			Name:   "Administrators",
-			Member: groupMemberTestCases[i],
-		}
-		err := c.GroupMemberCreate(ctx, params)
-		suite.NoError(err)
-	}
-}
-
-func (suite *LocalAccTestSuite) TestGroupMember4Delete() {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	for i, c := range suite.clients {
-		params := accounts.GroupMemberDeleteParams{
-			Name:   "Administrators",
-			Member: groupMemberTestCases[i],
-		}
-		err := c.GroupMemberDelete(ctx, params)
-		suite.NoError(err)
-	}
-}
-
-// TestGroupMember5ListCount covers groups with zero, one and two members, because
+// TestGroupMemberCreateDelete covers groups with zero, one and two members, because
 // PowerShell returns a single object instead of an array for one result.
-func (suite *LocalAccTestSuite) TestGroupMember5ListCount() {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+func (suite *LocalAccTestSuite) TestGroupMemberCreateDelete() {
+	ctx := context.Background()
 
 	for i, c := range suite.clients {
-		group := fmt.Sprintf("gowindows-count-test-%d", i)
-		// Make sure the group doesn't exist before and is removed afterwards.
-		_ = c.GroupDelete(ctx, accounts.GroupDeleteParams{Name: group})
-		_, err := c.GroupCreate(ctx, accounts.GroupCreateParams{Name: group})
-		suite.Require().NoError(err)
-		defer func() { suite.NoError(c.GroupDelete(ctx, accounts.GroupDeleteParams{Name: group})) }()
+		group := fmt.Sprintf("gowindows-member-test-%d", i)
+		suite.createTestGroup(c, group)
 
 		members, err := c.GroupMemberList(ctx, accounts.GroupMemberListParams{Name: group})
 		suite.Require().NoError(err)
 		suite.Empty(members)
 
-		for count, member := range []string{"Guest", "DefaultAccount"} {
+		testMembers := []string{"Guest", "DefaultAccount"}
+		for count, member := range testMembers {
 			err = c.GroupMemberCreate(ctx, accounts.GroupMemberCreateParams{Name: group, Member: member})
 			suite.Require().NoError(err)
 
@@ -107,5 +68,14 @@ func (suite *LocalAccTestSuite) TestGroupMember5ListCount() {
 			suite.Require().NoError(err)
 			suite.Len(members, count+1)
 		}
+
+		for _, member := range testMembers {
+			err = c.GroupMemberDelete(ctx, accounts.GroupMemberDeleteParams{Name: group, Member: member})
+			suite.Require().NoError(err)
+		}
+
+		members, err = c.GroupMemberList(ctx, accounts.GroupMemberListParams{Name: group})
+		suite.Require().NoError(err)
+		suite.Empty(members)
 	}
 }

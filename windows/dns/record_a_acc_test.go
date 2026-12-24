@@ -23,71 +23,71 @@ var recordATestCases = map[string][]netip.Addr{
 	},
 }
 
-// We insert numbers into the function names to ensure that
-// the test functions for each record_* file run in a specific order.
-func (suite *DnsAccTestSuite) TestRecordA1Create() {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+// createTestRecordsA creates all recordATestCases for the client with the given index.
+// The records are removed after the test.
+func (suite *DnsAccTestSuite) createTestRecordsA(c dns.Client, i int) map[string]dns.RecordA {
+	ctx := context.Background()
+	records := make(map[string]dns.RecordA, len(recordATestCases))
 
+	for name, addresses := range recordATestCases {
+		name = fmt.Sprintf("%s-%d", name, i)
+		del := dns.RecordADeleteParams{Name: name, Zone: testZone}
+
+		// Remove leftovers of an aborted test run.
+		_ = c.RecordADelete(ctx, del)
+		suite.T().Cleanup(func() { _ = c.RecordADelete(ctx, del) })
+
+		r, err := c.RecordACreate(ctx, dns.RecordACreateParams{Name: name, Zone: testZone, Addresses: addresses})
+		suite.Require().NoError(err)
+		suite.ElementsMatch(addresses, r.Addresses)
+		records[name] = r
+	}
+
+	return records
+}
+
+func (suite *DnsAccTestSuite) TestRecordACreate() {
 	for i, c := range suite.clients {
-		for name, addresses := range recordATestCases {
-			r, err := c.RecordACreate(ctx, dns.RecordACreateParams{
-				Name:      fmt.Sprintf("%s-%d", name, i),
-				Zone:      testZone,
-				Addresses: addresses,
-			})
-			suite.Require().NoError(err)
-			suite.ElementsMatch(addresses, r.Addresses)
+		for _, r := range suite.createTestRecordsA(c, i) {
 			suite.Equal(24*time.Hour, r.TimeToLive)
 		}
 	}
 }
 
-func (suite *DnsAccTestSuite) TestRecordA2Read() {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+func (suite *DnsAccTestSuite) TestRecordARead() {
+	ctx := context.Background()
 
 	for i, c := range suite.clients {
-		for name, addresses := range recordATestCases {
-			r, err := c.RecordARead(ctx, dns.RecordAReadParams{
-				Name: fmt.Sprintf("%s-%d", name, i),
-				Zone: testZone,
-			})
+		for name, created := range suite.createTestRecordsA(c, i) {
+			r, err := c.RecordARead(ctx, dns.RecordAReadParams{Name: name, Zone: testZone})
 			suite.Require().NoError(err)
-			suite.ElementsMatch(addresses, r.Addresses)
+			suite.ElementsMatch(created.Addresses, r.Addresses)
 		}
 	}
 }
 
-func (suite *DnsAccTestSuite) TestRecordA3Update() {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+func (suite *DnsAccTestSuite) TestRecordAUpdate() {
+	ctx := context.Background()
 
 	for i, c := range suite.clients {
-		for name, addresses := range recordATestCases {
-			r, err := c.RecordAUpdate(ctx, dns.RecordAUpdateParams{
-				Name:       fmt.Sprintf("%s-%d", name, i),
-				Zone:       testZone,
-				TimeToLive: time.Hour,
-			})
+		for name, created := range suite.createTestRecordsA(c, i) {
+			r, err := c.RecordAUpdate(ctx, dns.RecordAUpdateParams{Name: name, Zone: testZone, TimeToLive: time.Hour})
 			suite.Require().NoError(err)
-			suite.ElementsMatch(addresses, r.Addresses)
+			suite.ElementsMatch(created.Addresses, r.Addresses)
 			suite.Equal(time.Hour, r.TimeToLive)
 		}
 	}
 }
 
-func (suite *DnsAccTestSuite) TestRecordA4Delete() {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+func (suite *DnsAccTestSuite) TestRecordADelete() {
+	ctx := context.Background()
 
 	for i, c := range suite.clients {
-		for name := range recordATestCases {
-			recordName := fmt.Sprintf("%s-%d", name, i)
-			err := c.RecordADelete(ctx, dns.RecordADeleteParams{Name: recordName, Zone: testZone})
+		for name := range suite.createTestRecordsA(c, i) {
+			err := c.RecordADelete(ctx, dns.RecordADeleteParams{Name: name, Zone: testZone})
 			suite.NoError(err)
 
-			_, err = c.RecordARead(ctx, dns.RecordAReadParams{Name: recordName, Zone: testZone})
+			_, err = c.RecordARead(ctx, dns.RecordAReadParams{Name: name, Zone: testZone})
 			suite.ErrorIs(err, winerror.ErrNotFound)
 		}
 	}

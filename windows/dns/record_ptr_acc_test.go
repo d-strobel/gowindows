@@ -2,7 +2,7 @@ package dns_test
 
 import (
 	"context"
-	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/d-strobel/gowindows/v2/windows/dns"
@@ -13,72 +13,78 @@ import (
 // therefore plain PowerShell commands are used.
 const testReverseZone = "20.168.192.in-addr.arpa"
 
-// We insert numbers into the function names to ensure that
-// the test functions for each record_* file run in a specific order.
-func (suite *DnsAccTestSuite) TestRecordPTR1Create() {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+// createTestReverseZone creates the reverse lookup zone and removes it after the test.
+func (suite *DnsAccTestSuite) createTestReverseZone() {
+	ctx := context.Background()
+	conn := suite.clients[0].Connection
 
-	// Create the reverse lookup zone, it is removed in TestRecordPTR4Delete.
-	result, err := suite.clients[0].Connection.RunWithPowershell(ctx,
+	suite.T().Cleanup(func() {
+		result, err := conn.RunWithPowershell(ctx, "Remove-DnsServerZone -Name '"+testReverseZone+"' -Force")
+		suite.Require().NoError(err)
+		suite.Zero(result.ExitCode, result.StdErr)
+	})
+
+	result, err := conn.RunWithPowershell(ctx,
 		"if(-not (Get-DnsServerZone | Where-Object ZoneName -eq '"+testReverseZone+"')){Add-DnsServerPrimaryZone -NetworkId '192.168.20.0/24' -ReplicationScope Domain}")
 	suite.Require().NoError(err)
 	suite.Require().Zero(result.ExitCode, result.StdErr)
+}
 
+// createTestRecordPTR creates a record that is removed after the test.
+func (suite *DnsAccTestSuite) createTestRecordPTR(c dns.Client, name string) dns.RecordPTR {
+	ctx := context.Background()
+	del := dns.RecordPTRDeleteParams{Name: name, Zone: testReverseZone}
+
+	// Remove leftovers of an aborted test run.
+	_ = c.RecordPTRDelete(ctx, del)
+	suite.T().Cleanup(func() { _ = c.RecordPTRDelete(ctx, del) })
+
+	r, err := c.RecordPTRCreate(ctx, dns.RecordPTRCreateParams{Name: name, Zone: testReverseZone, PTR: "target1.vagrant.local."})
+	suite.Require().NoError(err)
+	return r
+}
+
+func (suite *DnsAccTestSuite) TestRecordPTRCreate() {
+	suite.createTestReverseZone()
 	for i, c := range suite.clients {
-		r, err := c.RecordPTRCreate(ctx, dns.RecordPTRCreateParams{
-			Name: fmt.Sprintf("%d", i),
-			Zone: testReverseZone,
-			PTR:  "target1.vagrant.local.",
-		})
-		suite.Require().NoError(err)
+		r := suite.createTestRecordPTR(c, strconv.Itoa(10+i))
 		suite.Equal("target1.vagrant.local.", r.PTR)
 		suite.Equal(24*time.Hour, r.TimeToLive)
 	}
 }
 
-func (suite *DnsAccTestSuite) TestRecordPTR2Read() {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+func (suite *DnsAccTestSuite) TestRecordPTRRead() {
+	ctx := context.Background()
+	suite.createTestReverseZone()
 
 	for i, c := range suite.clients {
-		r, err := c.RecordPTRRead(ctx, dns.RecordPTRReadParams{
-			Name: fmt.Sprintf("%d", i),
-			Zone: testReverseZone,
-		})
+		name := strconv.Itoa(20 + i)
+		suite.createTestRecordPTR(c, name)
+
+		r, err := c.RecordPTRRead(ctx, dns.RecordPTRReadParams{Name: name, Zone: testReverseZone})
 		suite.Require().NoError(err)
 		suite.Equal("target1.vagrant.local.", r.PTR)
 	}
 }
 
-func (suite *DnsAccTestSuite) TestRecordPTR3Update() {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+// TestRecordPTRUpdate also verifies that the TTL is kept if it is not set.
+func (suite *DnsAccTestSuite) TestRecordPTRUpdate() {
+	ctx := context.Background()
+	suite.createTestReverseZone()
 
 	for i, c := range suite.clients {
-		r, err := c.RecordPTRUpdate(ctx, dns.RecordPTRUpdateParams{
-			Name:       fmt.Sprintf("%d", i),
-			Zone:       testReverseZone,
-			PTR:        "target2.vagrant.local.",
-			TimeToLive: time.Hour,
-		})
+		name := strconv.Itoa(30 + i)
+		suite.createTestRecordPTR(c, name)
+
+		r, err := c.RecordPTRUpdate(ctx, dns.RecordPTRUpdateParams{Name: name, Zone: testReverseZone, PTR: "target2.vagrant.local.", TimeToLive: time.Hour})
 		suite.Require().NoError(err)
 		suite.Equal("target2.vagrant.local.", r.PTR)
 		suite.Equal(time.Hour, r.TimeToLive)
-	}
-}
 
-// TestRecordPTR3UpdatePartial verifies that the TTL is kept if it is not set.
-func (suite *DnsAccTestSuite) TestRecordPTR3UpdatePartial() {
-	ctx := context.Background()
-
-	for i, c := range suite.clients {
-		name := fmt.Sprintf("%d", i)
-
-		_, err := c.RecordPTRUpdate(ctx, dns.RecordPTRUpdateParams{Name: name, Zone: testReverseZone, PTR: "target3.vagrant.local."})
+		_, err = c.RecordPTRUpdate(ctx, dns.RecordPTRUpdateParams{Name: name, Zone: testReverseZone, PTR: "target3.vagrant.local."})
 		suite.Require().NoError(err)
 
-		r, err := c.RecordPTRRead(ctx, dns.RecordPTRReadParams{Name: name, Zone: testReverseZone})
+		r, err = c.RecordPTRRead(ctx, dns.RecordPTRReadParams{Name: name, Zone: testReverseZone})
 		suite.Require().NoError(err)
 		suite.Equal("target3.vagrant.local.", r.PTR)
 		suite.Equal(time.Hour, r.TimeToLive)
@@ -93,21 +99,18 @@ func (suite *DnsAccTestSuite) TestRecordPTR3UpdatePartial() {
 	}
 }
 
-func (suite *DnsAccTestSuite) TestRecordPTR4Delete() {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+func (suite *DnsAccTestSuite) TestRecordPTRDelete() {
+	ctx := context.Background()
+	suite.createTestReverseZone()
 
 	for i, c := range suite.clients {
-		name := fmt.Sprintf("%d", i)
+		name := strconv.Itoa(40 + i)
+		suite.createTestRecordPTR(c, name)
+
 		err := c.RecordPTRDelete(ctx, dns.RecordPTRDeleteParams{Name: name, Zone: testReverseZone})
 		suite.NoError(err)
 
 		_, err = c.RecordPTRRead(ctx, dns.RecordPTRReadParams{Name: name, Zone: testReverseZone})
 		suite.ErrorIs(err, winerror.ErrNotFound)
 	}
-
-	result, err := suite.clients[0].Connection.RunWithPowershell(ctx,
-		"Remove-DnsServerZone -Name '"+testReverseZone+"' -Force")
-	suite.Require().NoError(err)
-	suite.Zero(result.ExitCode, result.StdErr)
 }

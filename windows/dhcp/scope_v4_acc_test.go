@@ -15,22 +15,30 @@ func scopeTestNet(i int, host byte) netip.Addr {
 	return netip.AddrFrom4([4]byte{192, 168, byte(100 + i), host})
 }
 
-// We insert numbers into the function names to ensure that
-// the test functions for each scope_* file run in a specific order.
-func (suite *DhcpAccTestSuite) TestScopeV41Create() {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+// createTestScope creates an inactive scope in the given test network that is removed after the test.
+func (suite *DhcpAccTestSuite) createTestScope(c dhcp.Client, testNet func(int, byte) netip.Addr, i int) dhcp.ScopeV4 {
+	ctx := context.Background()
+	del := dhcp.ScopeV4DeleteParams{ScopeId: testNet(i, 0)}
 
+	// Remove leftovers of an aborted test run.
+	_ = c.ScopeV4Delete(ctx, del)
+	suite.T().Cleanup(func() { _ = c.ScopeV4Delete(ctx, del) })
+
+	s, err := c.ScopeV4Create(ctx, dhcp.ScopeV4CreateParams{
+		Name:          fmt.Sprintf("gowindows-scope-%d", i),
+		Description:   "gowindows acceptance test",
+		StartRange:    testNet(i, 10),
+		EndRange:      testNet(i, 100),
+		SubnetMask:    netip.MustParseAddr("255.255.255.0"),
+		LeaseDuration: 26*time.Hour + 30*time.Minute,
+	})
+	suite.Require().NoError(err)
+	return s
+}
+
+func (suite *DhcpAccTestSuite) TestScopeV4Create() {
 	for i, c := range suite.clients {
-		s, err := c.ScopeV4Create(ctx, dhcp.ScopeV4CreateParams{
-			Name:          fmt.Sprintf("gowindows-scope-%d", i),
-			Description:   "gowindows acceptance test",
-			StartRange:    scopeTestNet(i, 10),
-			EndRange:      scopeTestNet(i, 100),
-			SubnetMask:    netip.MustParseAddr("255.255.255.0"),
-			LeaseDuration: 26*time.Hour + 30*time.Minute,
-		})
-		suite.Require().NoError(err)
+		s := suite.createTestScope(c, scopeTestNet, i)
 		suite.Equal(scopeTestNet(i, 0), s.ScopeId)
 		suite.Equal(scopeTestNet(i, 10), s.StartRange)
 		suite.Equal(scopeTestNet(i, 100), s.EndRange)
@@ -39,11 +47,12 @@ func (suite *DhcpAccTestSuite) TestScopeV41Create() {
 	}
 }
 
-func (suite *DhcpAccTestSuite) TestScopeV42Read() {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+func (suite *DhcpAccTestSuite) TestScopeV4Read() {
+	ctx := context.Background()
 
 	for i, c := range suite.clients {
+		suite.createTestScope(c, scopeTestNet, i)
+
 		s, err := c.ScopeV4Read(ctx, dhcp.ScopeV4ReadParams{ScopeId: scopeTestNet(i, 0)})
 		suite.Require().NoError(err)
 		suite.Equal(fmt.Sprintf("gowindows-scope-%d", i), s.Name)
@@ -52,11 +61,12 @@ func (suite *DhcpAccTestSuite) TestScopeV42Read() {
 	}
 }
 
-func (suite *DhcpAccTestSuite) TestScopeV43Update() {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+func (suite *DhcpAccTestSuite) TestScopeV4Update() {
+	ctx := context.Background()
 
 	for i, c := range suite.clients {
+		suite.createTestScope(c, scopeTestNet, i)
+
 		s, err := c.ScopeV4Update(ctx, dhcp.ScopeV4UpdateParams{
 			ScopeId:     scopeTestNet(i, 0),
 			Name:        fmt.Sprintf("gowindows-scope-updated-%d", i),
@@ -68,12 +78,13 @@ func (suite *DhcpAccTestSuite) TestScopeV43Update() {
 	}
 }
 
-// TestScopeV43UpdatePartial verifies that ScopeV4Update only changes the fields that are set.
-func (suite *DhcpAccTestSuite) TestScopeV43UpdatePartial() {
+// TestScopeV4UpdatePartial verifies that ScopeV4Update only changes the fields that are set.
+func (suite *DhcpAccTestSuite) TestScopeV4UpdatePartial() {
 	ctx := context.Background()
 
 	for i, c := range suite.clients {
 		scopeID := scopeTestNet(i, 0)
+		suite.createTestScope(c, scopeTestNet, i)
 
 		// Each case builds on the state left by the previous one.
 		tcs := []struct {
@@ -116,11 +127,12 @@ func (suite *DhcpAccTestSuite) TestScopeV43UpdatePartial() {
 	}
 }
 
-func (suite *DhcpAccTestSuite) TestScopeV44Delete() {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+func (suite *DhcpAccTestSuite) TestScopeV4Delete() {
+	ctx := context.Background()
 
 	for i, c := range suite.clients {
+		suite.createTestScope(c, scopeTestNet, i)
+
 		err := c.ScopeV4Delete(ctx, dhcp.ScopeV4DeleteParams{ScopeId: scopeTestNet(i, 0)})
 		suite.NoError(err)
 
