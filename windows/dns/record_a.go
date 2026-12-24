@@ -202,19 +202,14 @@ type RecordAUpdateParams struct {
 	Zone string
 
 	// Specifies the time to live (TTL) of the record in seconds.
-	// If not provided, the default TTL is 86400 seconds.
-	// A TTL of 0 is not allowed.
+	// Must be set, a TTL of 0 is not allowed.
 	TimeToLive time.Duration
 }
 
 // pwshCommand returns the PowerShell command to update an A-Record.
 func (params RecordAUpdateParams) pwshCommand() string {
-	// Update to default TTL if not provided.
 	// New-TimeSpan only allows int32 values.
 	// https://learn.microsoft.com/de-de/powershell/module/microsoft.powershell.utility/new-timespan?view=powershell-7.4
-	if params.TimeToLive == 0 {
-		params.TimeToLive = defaultTimeToLive
-	}
 	seconds := int32(params.TimeToLive.Round(time.Second).Seconds())
 
 	// Base command

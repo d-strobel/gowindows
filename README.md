@@ -28,6 +28,7 @@ go get github.com/d-strobel/gowindows/v2
 - `accounts.UserCreate` returns an error for an `AccountExpires` in the past instead of creating a user that never expires.
 - `accounts.GroupUpdate` takes `Description` as a pointer and returns an error if it is not set, instead of clearing it.
 - `dhcp.ScopeV4Update` only changes the fields that are set. `ActivatePolicies`, `Delay`, `Description`, `Enabled`, `MaxBootpClients`, `NapEnable`, `NapProfile` and `Superscope` are pointers.
+- `dns.RecordCNameUpdate` and `RecordPTRUpdate` keep the TTL if `TimeToLive` is not set, instead of resetting it to 24h.
 
 ## Usage
 

@@ -189,6 +189,11 @@ func (suite *DnsServerUnitTestSuite) TestRecordCNameUpdatePwshCommand() {
 				RecordCNameUpdateParams{Name: "test", Zone: "test.local", TimeToLive: time.Second * 3600, CName: "testalias"},
 				"$r=Get-DnsServerResourceRecord -RRType 'CName' -Node -Name 'test' -ZoneName 'test.local' ;$n=[ciminstance]::new($r) ;$n.TimeToLive=New-TimeSpan -Seconds 3600 ;$n.RecordData.HostNameAlias='testalias' ;Set-DnsServerResourceRecord -OldInputObject $r -NewInputObject $n -ZoneName 'test.local' -PassThru | ConvertTo-Json -Compress",
 			},
+			{
+				"assert that the TTL is kept if not set",
+				RecordCNameUpdateParams{Name: "test", Zone: "test.local", CName: "testalias"},
+				"$r=Get-DnsServerResourceRecord -RRType 'CName' -Node -Name 'test' -ZoneName 'test.local' ;$n=[ciminstance]::new($r) ;$n.RecordData.HostNameAlias='testalias' ;Set-DnsServerResourceRecord -OldInputObject $r -NewInputObject $n -ZoneName 'test.local' -PassThru | ConvertTo-Json -Compress",
+			},
 		}
 
 		for _, tc := range tcs {

@@ -68,6 +68,31 @@ func (suite *DnsAccTestSuite) TestRecordPTR3Update() {
 	}
 }
 
+// TestRecordPTR3UpdatePartial verifies that the TTL is kept if it is not set.
+func (suite *DnsAccTestSuite) TestRecordPTR3UpdatePartial() {
+	ctx := context.Background()
+
+	for i, c := range suite.clients {
+		name := fmt.Sprintf("%d", i)
+
+		_, err := c.RecordPTRUpdate(ctx, dns.RecordPTRUpdateParams{Name: name, Zone: testReverseZone, PTR: "target3.vagrant.local."})
+		suite.Require().NoError(err)
+
+		r, err := c.RecordPTRRead(ctx, dns.RecordPTRReadParams{Name: name, Zone: testReverseZone})
+		suite.Require().NoError(err)
+		suite.Equal("target3.vagrant.local.", r.PTR)
+		suite.Equal(time.Hour, r.TimeToLive)
+
+		_, err = c.RecordPTRUpdate(ctx, dns.RecordPTRUpdateParams{Name: name, Zone: testReverseZone, PTR: "target3.vagrant.local.", TimeToLive: 2 * time.Hour})
+		suite.Require().NoError(err)
+
+		r, err = c.RecordPTRRead(ctx, dns.RecordPTRReadParams{Name: name, Zone: testReverseZone})
+		suite.Require().NoError(err)
+		suite.Equal("target3.vagrant.local.", r.PTR)
+		suite.Equal(2*time.Hour, r.TimeToLive)
+	}
+}
+
 func (suite *DnsAccTestSuite) TestRecordPTR4Delete() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

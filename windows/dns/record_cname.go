@@ -158,21 +158,12 @@ type RecordCNameUpdateParams struct {
 	CName string
 
 	// Specifies the time to live (TTL) of the record in seconds.
-	// If not provided, the default TTL is 86400 seconds.
-	// A TTL of 0 is not allowed.
+	// Zero leaves it unchanged, a TTL of 0 is not allowed.
 	TimeToLive time.Duration
 }
 
 // pwshCommand returns the PowerShell command to update a CName-Record.
 func (params RecordCNameUpdateParams) pwshCommand() string {
-	// Update to default TTL if not provided.
-	// New-TimeSpan only allows int32 values.
-	// https://learn.microsoft.com/de-de/powershell/module/microsoft.powershell.utility/new-timespan?view=powershell-7.4
-	if params.TimeToLive == 0 {
-		params.TimeToLive = defaultTimeToLive
-	}
-	seconds := int32(params.TimeToLive.Round(time.Second).Seconds())
-
 	// Get command
 	cmd := []string{"$r=Get-DnsServerResourceRecord -RRType 'CName' -Node"}
 	cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
@@ -180,7 +171,12 @@ func (params RecordCNameUpdateParams) pwshCommand() string {
 
 	// Add logic for handling TTL and CName update.
 	cmd = append(cmd, ";$n=[ciminstance]::new($r)")
-	cmd = append(cmd, fmt.Sprintf(";$n.TimeToLive=New-TimeSpan -Seconds %d", seconds))
+	if params.TimeToLive != 0 {
+		// New-TimeSpan only allows int32 values.
+		// https://learn.microsoft.com/de-de/powershell/module/microsoft.powershell.utility/new-timespan?view=powershell-7.4
+		seconds := int32(params.TimeToLive.Round(time.Second).Seconds())
+		cmd = append(cmd, fmt.Sprintf(";$n.TimeToLive=New-TimeSpan -Seconds %d", seconds))
+	}
 	cmd = append(cmd, fmt.Sprintf(";$n.RecordData.HostNameAlias=%s", parsing.QuotePwshString(params.CName)))
 	cmd = append(cmd, fmt.Sprintf(";Set-DnsServerResourceRecord -OldInputObject $r -NewInputObject $n -ZoneName %s -PassThru", parsing.QuotePwshString(params.Zone)))
 

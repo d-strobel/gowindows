@@ -188,6 +188,11 @@ func (suite *DnsServerUnitTestSuite) TestRecordPTRUpdatePwshCommand() {
 				RecordPTRUpdateParams{Name: "1", Zone: "10.168.192.in-addr.arpa", TimeToLive: time.Second * 3600, PTR: "testptr.test.local."},
 				"$r=Get-DnsServerResourceRecord -RRType 'PTR' -Node -Name '1' -ZoneName '10.168.192.in-addr.arpa' ;$n=[ciminstance]::new($r) ;$n.TimeToLive=New-TimeSpan -Seconds 3600 ;$n.RecordData.PtrDomainName='testptr.test.local.' ;Set-DnsServerResourceRecord -OldInputObject $r -NewInputObject $n -ZoneName '10.168.192.in-addr.arpa' -PassThru | ConvertTo-Json -Compress",
 			},
+			{
+				"assert that the TTL is kept if not set",
+				RecordPTRUpdateParams{Name: "1", Zone: "10.168.192.in-addr.arpa", PTR: "testptr.test.local."},
+				"$r=Get-DnsServerResourceRecord -RRType 'PTR' -Node -Name '1' -ZoneName '10.168.192.in-addr.arpa' ;$n=[ciminstance]::new($r) ;$n.RecordData.PtrDomainName='testptr.test.local.' ;Set-DnsServerResourceRecord -OldInputObject $r -NewInputObject $n -ZoneName '10.168.192.in-addr.arpa' -PassThru | ConvertTo-Json -Compress",
+			},
 		}
 
 		for _, tc := range tcs {

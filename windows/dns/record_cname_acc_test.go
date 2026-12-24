@@ -58,6 +58,31 @@ func (suite *DnsAccTestSuite) TestRecordCName3Update() {
 	}
 }
 
+// TestRecordCName3UpdatePartial verifies that the TTL is kept if it is not set.
+func (suite *DnsAccTestSuite) TestRecordCName3UpdatePartial() {
+	ctx := context.Background()
+
+	for i, c := range suite.clients {
+		name := fmt.Sprintf("gowindows-cname-%d", i)
+
+		_, err := c.RecordCNameUpdate(ctx, dns.RecordCNameUpdateParams{Name: name, Zone: testZone, CName: "target3.vagrant.local."})
+		suite.Require().NoError(err)
+
+		r, err := c.RecordCNameRead(ctx, dns.RecordCNameReadParams{Name: name, Zone: testZone})
+		suite.Require().NoError(err)
+		suite.Equal("target3.vagrant.local.", r.CName)
+		suite.Equal(time.Hour, r.TimeToLive)
+
+		_, err = c.RecordCNameUpdate(ctx, dns.RecordCNameUpdateParams{Name: name, Zone: testZone, CName: "target3.vagrant.local.", TimeToLive: 2 * time.Hour})
+		suite.Require().NoError(err)
+
+		r, err = c.RecordCNameRead(ctx, dns.RecordCNameReadParams{Name: name, Zone: testZone})
+		suite.Require().NoError(err)
+		suite.Equal("target3.vagrant.local.", r.CName)
+		suite.Equal(2*time.Hour, r.TimeToLive)
+	}
+}
+
 func (suite *DnsAccTestSuite) TestRecordCName4Delete() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
