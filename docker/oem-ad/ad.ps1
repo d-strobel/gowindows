@@ -7,6 +7,17 @@ Install-WindowsFeature -Name AD-Domain-Services -IncludeManagementTools | Out-Nu
 # The DHCP role is only needed for the dhcp acceptance tests.
 Install-WindowsFeature -Name DHCP -IncludeManagementTools | Out-Null
 
+# Kerberos allows 5 minutes of clock skew. The virtual hardware clock runs in UTC, but Windows
+# reads it as Pacific time, so the current local time is the correct UTC time.
+$utc = Get-Date
+Set-TimeZone -Id 'UTC'
+Set-Date -Date $utc | Out-Null
+
+# Kerberos over SSH (gssapi-with-mic). Takes effect with the reboot below.
+$sshdConfig = 'C:\ProgramData\ssh\sshd_config'
+(Get-Content $sshdConfig) -replace '^#GSSAPIAuthentication no', 'GSSAPIAuthentication yes' |
+    Set-Content -Encoding ascii $sshdConfig
+
 # Only used for the Directory Services Restore Mode, must meet the complexity requirements.
 $dsrmPassword = ConvertTo-SecureString -String 'Dsrm-Passw0rd!' -AsPlainText -Force
 
