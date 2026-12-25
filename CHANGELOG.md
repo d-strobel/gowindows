@@ -1,5 +1,87 @@
 # Changelog
 
+## [2.0.0](https://github.com/d-strobel/gowindows/compare/v1.4.0...v2.0.0) (2026-12-25)
+
+
+### ⚠ BREAKING CHANGES
+
+* **winrm:** winrm.NewConnection returns an error for Basic and NTLM over HTTP. Set UseTLS or Kerberos, or opt in with AllowUnencrypted.
+* accounts, dns and dhcp no longer export NewClientWithParser, use NewClient.
+* **accounts:** accounts.UserUpdate returns (User, error) and accounts.GroupUpdate returns (Group, error).
+* Client.Dns and Client.Dhcp are renamed to Client.DNS and Client.DHCP, dns.RecordCName* to dns.RecordCNAME* and its CName field to CNAME.
+* **dns:** an unset TimeToLive no longer resets the TTL to 24h.
+* **dhcp:** optional ScopeV4UpdateParams fields are pointers, unset fields are left unchanged.
+* **accounts:** Description is a pointer, an unset value no longer clears it.
+* **accounts:** it no longer creates a user that never expires.
+* **accounts:** optional UserUpdateParams fields are pointers, unset fields are left unchanged. Use AccountNeverExpires to remove the expiration date. A past AccountExpires is rejected.
+* import paths need the /v2 suffix.
+* the parsing package is no longer importable.
+* dhcp results use netip.Addr, []netip.Addr and time.Duration. accounts.User uses time.Time. The SID fields are strings and the accounts.SID type is removed.
+* **dns:** Zone.NotifyServers, Zone.SecondaryServers and Zone.AllowedDcForNsRecordsAutoCreation are []netip.Addr instead of string.
+
+### Features
+
+* **accounts:** only update the set fields in UserUpdate ([d303669](https://github.com/d-strobel/gowindows/commit/d3036694a974796280fa1fa1d73ed8a9648ff2a4))
+* **accounts:** require an explicit Description in GroupUpdate ([68b470c](https://github.com/d-strobel/gowindows/commit/68b470c6fd47761f12fa31aadd3b3da660d4ce49))
+* **accounts:** return the updated object from UserUpdate and GroupUpdate ([0e1aaa1](https://github.com/d-strobel/gowindows/commit/0e1aaa1369471a6534c856fc69fdfcab315d4f35))
+* add dhcp exclusion range ipv4 functions ([2ec5ff1](https://github.com/d-strobel/gowindows/commit/2ec5ff115ab750d2f3642b97b696c9cfd9cfee2d))
+* add dhcp failover ipv4 read function ([e7979c5](https://github.com/d-strobel/gowindows/commit/e7979c5e19060e624841044d6ab8a2ea5d5442ac))
+* add dhcp ipv4 failover create function ([ecff802](https://github.com/d-strobel/gowindows/commit/ecff8020cc91134c965e6ee2cdcc104a35bb1392))
+* add helper function to handle cim IP Addresses ([54da90d](https://github.com/d-strobel/gowindows/commit/54da90d024cbd47aa6d2bb1b7565c39987fa987c))
+* change CimIpAddress type ([067f004](https://github.com/d-strobel/gowindows/commit/067f004b1de87f08f5d215d0f1a775160476397e))
+* **connection:** add MaxConcurrentCommands limit to SSH and WinRM ([07ce33e](https://github.com/d-strobel/gowindows/commit/07ce33e0805bd321c6054e72770feded684652db))
+* **connection:** add OnCommand hook to SSH and WinRM ([5619bd9](https://github.com/d-strobel/gowindows/commit/5619bd94a8be9562fb850d3a4fc6563a166abed0))
+* **dhcp:** only update the set fields in ScopeV4Update ([aa8338e](https://github.com/d-strobel/gowindows/commit/aa8338e094f3a84eeab2a5b7b3289bac007637ac))
+* limit concurrent commands to 10 by default ([8d24285](https://github.com/d-strobel/gowindows/commit/8d24285136bd7acb93c573c12d6e6f706d6256df))
+* **ssh:** add HostKey/HostKeyFingerprint pinning and KeepAliveInterval, document no reconnect ([8670416](https://github.com/d-strobel/gowindows/commit/8670416f699ea916b6c9c8f077bb6a7f39ce5a16))
+* **ssh:** support Kerberos authentication ([5cdb460](https://github.com/d-strobel/gowindows/commit/5cdb460123de43591db59c204723697e95d9e52b))
+* **ssh:** support passphrase protected private keys ([259ec36](https://github.com/d-strobel/gowindows/commit/259ec36ac3d516108ab4aa2d5ca0ec4f5f39c564))
+* **winerror:** add IsTransient to classify retryable connection and WinRM errors ([92da263](https://github.com/d-strobel/gowindows/commit/92da26378525eedaddbe261f858d9c5dcbbee6e4))
+* **winerror:** classify PowerShell errors, add ErrNotFound and ErrAlreadyExists ([15b8f16](https://github.com/d-strobel/gowindows/commit/15b8f16df33f2d8341254ebf6e51eb3ceef5059b))
+* **winrm:** add CACert, client certificate and NTLM authentication, document Config ([0986997](https://github.com/d-strobel/gowindows/commit/09869972744c333fc556358eccfbc07d3b620200))
+* **winrm:** reject Basic and NTLM over HTTP without AllowUnencrypted ([e91211b](https://github.com/d-strobel/gowindows/commit/e91211bf37de6ad5f4c55363dba63c17e718c479))
+* **winrm:** support Kerberos authentication over HTTPS ([b926a28](https://github.com/d-strobel/gowindows/commit/b926a285a52c130b2dcf24a1c530026e670817df))
+* **winrm:** support Kerberos message encryption over HTTP ([93c205d](https://github.com/d-strobel/gowindows/commit/93c205d2ca2c88ebc470c7261c185a6cc34f52de))
+
+
+### Bug Fixes
+
+* **accounts:** pass AccountExpires as UTC to avoid a timezone shift ([69a3dfc](https://github.com/d-strobel/gowindows/commit/69a3dfc7ae260e339188590ef7511c5bd31572c6))
+* **accounts:** reject a past AccountExpires in UserCreate ([6238b02](https://github.com/d-strobel/gowindows/commit/6238b02ced79919006dd1be703aef7516cdc6d2f))
+* always serialize list results as JSON arrays ([b9c51ef](https://github.com/d-strobel/gowindows/commit/b9c51ef76afdb0d38cda9d6a76f322973f52c5b1))
+* **connection:** copy Config in NewConnection instead of mutating the caller's, reject nil ([cb5ba09](https://github.com/d-strobel/gowindows/commit/cb5ba09bb5e9cbc13d5a8232fe6bb8531623956b))
+* dhcp ipv4 failover create parameter assertion ([d6ca30b](https://github.com/d-strobel/gowindows/commit/d6ca30b3d431435a665d8b6e2c8a311406a3d217))
+* **dhcp:** return an error if ScopeV4Update has nothing to update ([0447ae7](https://github.com/d-strobel/gowindows/commit/0447ae7c4db6da9da2e07b3043b79371e2736b2c))
+* **dns:** keep the TTL if it is not set in CNAME and PTR updates ([f214371](https://github.com/d-strobel/gowindows/commit/f21437184e35436d332f768ef77130a0a79a38e9))
+* **dns:** match ErrAlreadyExists when creating an existing record ([5005235](https://github.com/d-strobel/gowindows/commit/50052351baf35e65c2f4cd95f5de450c0ba18143))
+* **dns:** return an error instead of panicking on empty A/AAAA record output ([c4f8279](https://github.com/d-strobel/gowindows/commit/c4f82791f7ac3c3646d99dcf6d72020720698aad))
+* **dns:** return zone server lists as []netip.Addr ([86360da](https://github.com/d-strobel/gowindows/commit/86360da64a91086b0b418f3c84774f5328318109))
+* **dns:** use winerror.Errorf instead of fmt.Errorf with command as format ([5c42776](https://github.com/d-strobel/gowindows/commit/5c42776967f3bd4727f67914993c23ed92bf8feb))
+* escape user input in PowerShell commands to prevent injection ([5620c72](https://github.com/d-strobel/gowindows/commit/5620c729fcdab19689da5117b3662061b084d460))
+* **krb5:** do not panic on a short AP-REP cipher text ([7c7e613](https://github.com/d-strobel/gowindows/commit/7c7e613e72db5d8d45c66ecd738a47f4c2fd86ec))
+* redact passwords from WinError command and message ([3848551](https://github.com/d-strobel/gowindows/commit/3848551e699a0112171728cc6aa14ddba95cb9c0))
+* **ssh:** resolve known_hosts lazily via os.UserHomeDir, add dial timeout ([331130f](https://github.com/d-strobel/gowindows/commit/331130f13c44a903a9f99f314bc8e148103276d6))
+* **ssh:** retry sessions rejected by the server ([1688a1b](https://github.com/d-strobel/gowindows/commit/1688a1b4d86ad44abe0ada960f605fb1169df6b6))
+* **ssh:** rewrite Run to avoid races and goroutine leaks, expose exit code ([bea4a39](https://github.com/d-strobel/gowindows/commit/bea4a39f88947e9cda4eb1a51a081d4b4ded96e0))
+* stop on first PowerShell error, fail on non-zero exit code, ignore non-error CLIXML records ([651efd8](https://github.com/d-strobel/gowindows/commit/651efd82d05f611608ec9009de0d73e47504cbb5))
+* **winrm:** limit the response size of the own transports ([cb00c52](https://github.com/d-strobel/gowindows/commit/cb00c52950229d15f4fa3fefb5aed2caffa6376a))
+* **winrm:** report oversized responses despite read errors ([f3c3fca](https://github.com/d-strobel/gowindows/commit/f3c3fcab80861a64770c0471c90c1c916630af1c))
+* **winrm:** use one NTLM transport per concurrent request ([ccc53e4](https://github.com/d-strobel/gowindows/commit/ccc53e4bc0794f272f0415ec0a64a0ec77f2611e))
+* wrap errors with %w so errors.Is/As work through the chain ([431e1d4](https://github.com/d-strobel/gowindows/commit/431e1d4c8ae85927659d0160026b85d180a4667f))
+
+
+### Code Refactoring
+
+* move parsing to internal/parsing ([f22863f](https://github.com/d-strobel/gowindows/commit/f22863f92f2bf2f7e8dd5a51300ea505768199b2))
+* remove NewClientWithParser ([05a6f0b](https://github.com/d-strobel/gowindows/commit/05a6f0b9f287f576f85cd983c5967286a4fea4f9))
+* use Go initialisms for DNS, DHCP, CNAME and CLIXML ([d92b9e3](https://github.com/d-strobel/gowindows/commit/d92b9e3b780e2454861cf58a93defee30fb70391))
+* use only standard types in dhcp and accounts results ([513a8b3](https://github.com/d-strobel/gowindows/commit/513a8b380cb97ed36b99f5d149607f22feba7345))
+
+
+### Build System
+
+* change module path to github.com/d-strobel/gowindows/v2 ([4e01ea7](https://github.com/d-strobel/gowindows/commit/4e01ea746d87d2ece1344bf885b75fb8a9adfefc))
+
 ## [1.4.0](https://github.com/d-strobel/gowindows/compare/v1.3.0...v1.4.0) (2024-12-17)
 
 
