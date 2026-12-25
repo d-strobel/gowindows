@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 
+	"github.com/d-strobel/gowindows/v2/connection/kerberos"
 	"github.com/d-strobel/gowindows/v2/connection/ssh"
 )
 
@@ -26,4 +27,21 @@ func ExampleNewConnection() {
 	}
 	// A non-zero exit code is not returned as an error.
 	fmt.Println(result.ExitCode, result.StdOut)
+}
+
+func ExampleNewConnection_kerberos() {
+	// The server needs "GSSAPIAuthentication yes" in sshd_config.
+	conn, err := ssh.NewConnection(&ssh.Config{
+		Host:     "winhost.example.com", // FQDN, or set Kerberos.SPN
+		Username: `EXAMPLE\admin`,       // login name of the server
+		Kerberos: &kerberos.Config{
+			Krb5ConfPath: "/etc/krb5.conf",
+			Username:     "admin", // principal without realm
+			KeytabPath:   "/etc/admin.keytab",
+		},
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
 }

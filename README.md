@@ -73,8 +73,8 @@ func main() {
 ### Multi Client with a WinRM Connection
 
 > **Warning:** WinRM defaults to Basic authentication over HTTP, which sends the
-> credentials in clear text. Set `UseTLS` in production, see
-> [authentication](docs/authentication.md#winrm).
+> credentials in clear text. Set `UseTLS` or `Kerberos` in production, see
+> [authentication](#authentication).
 
 ```go
 package main
@@ -118,7 +118,7 @@ func main() {
 
 ## Documentation
 
-- [Authentication](docs/authentication.md): SSH with Kerberos, WinRM options
+- [Authentication](docs/authentication.md): Kerberos and WinRM options
 - [Configuration](docs/configuration.md): logging, metrics, cost per call and
   concurrency limits
 - [Testing](docs/testing.md): unit and acceptance tests
@@ -135,6 +135,24 @@ Other versions are not tested.
 The remote host needs an OpenSSH server or a WinRM listener, and the PowerShell
 module of what you manage (`Microsoft.PowerShell.LocalAccounts`, `DnsServer`,
 `DhcpServer`).
+
+### Authentication
+
+| SSH method  | `ssh.Config`                                                       | Server requirement                                               |
+| ----------- | ------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| Password    | `Password`                                                         | `PasswordAuthentication yes` (default)                           |
+| Private key | `PrivateKey` or `PrivateKeyPath`, optional `PrivateKeyPassphrase`  | Public key in `authorized_keys` (`administrators_authorized_keys` for administrators) |
+| Kerberos    | `Kerberos`                                                         | Domain member, Windows Server 2022 or later, `GSSAPIAuthentication yes` |
+
+| WinRM method       | `winrm.Config`                         | Server requirement                                                     |
+| ------------------ | -------------------------------------- | ---------------------------------------------------------------------- |
+| Basic (default)    | `Username`, `Password`                 | Local account, `Auth\Basic` enabled, over HTTP `AllowUnencrypted`      |
+| NTLM               | `UseNTLM`                              | Over HTTP `AllowUnencrypted`                                           |
+| Client certificate | `ClientCert`, `ClientKey`, `UseTLS`    | Local account, `Auth\Certificate` enabled with a certificate mapping   |
+| Kerberos           | `Kerberos`                             | Domain member, over HTTPS `CbtHardeningLevel` not `Strict`             |
+
+`UseTLS` needs an HTTPS listener. See [authentication](docs/authentication.md)
+for examples.
 
 ### Permissions
 
