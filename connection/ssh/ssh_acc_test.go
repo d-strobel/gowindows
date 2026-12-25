@@ -5,12 +5,18 @@ import (
 	"crypto/ed25519"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
+	"time"
 
+	"github.com/d-strobel/gowindows/v2/connection/kerberos"
 	"github.com/d-strobel/gowindows/v2/connection/ssh"
+	"github.com/jcmturner/gokrb5/v8/iana/etypeID"
+	"github.com/jcmturner/gokrb5/v8/keytab"
 	"github.com/stretchr/testify/suite"
 	gossh "golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"
@@ -20,6 +26,16 @@ import (
 const (
 	encryptedKeyPath       = "./fixtures/ed25519_encrypted"
 	encryptedKeyPassphrase = "gowindows"
+)
+
+// Kerberos settings of the AD test machine, see docker/compose.yml and docker/krb5.conf.
+const (
+	adRealm   = "VAGRANT.LOCAL"
+	adKDCPort = "2088"
+	adSPN     = "host/win2022ad.vagrant.local"
+	// Login name for sshd and principal of the same user.
+	adLogin     = "vagrant@vagrant.local"
+	adPrincipal = "vagrant"
 )
 
 // Init acceptance test suite for SSH
@@ -390,5 +406,87 @@ func (suite *SSHAccTestSuite) TestPinnedHostKey() {
 	suite.Run("should fail with a wrong HostKeyFingerprint", func() {
 		err := connect(ssh.Config{HostKeyFingerprint: gossh.FingerprintSHA256(otherKey)})
 		suite.ErrorContains(err, "host key fingerprint mismatch")
+	})
+}
+
+// TestKerberos verifies the Kerberos authentication against the AD test machine.
+func (suite *SSHAccTestSuite) TestKerberos() {
+	// The KDC runs on the same address as the other services of the test machine.
+	content, err := os.ReadFile("../../docker/krb5.conf")
+	suite.Require().NoError(err)
+	krb5Conf := strings.ReplaceAll(string(content), "127.0.0.1", suite.adHost)
+	krb5ConfPath := filepath.Join(suite.T().TempDir(), "krb5.conf")
+	suite.Require().NoError(os.WriteFile(krb5ConfPath, []byte(krb5Conf), 0o600))
+
+	kdcs := []string{suite.adHost + ":" + adKDCPort}
+
+	// run connects and executes a command as the domain user.
+	run := func(password string, config kerberos.Config) error {
+		if config.SPN == "" {
+			config.SPN = adSPN
+		}
+		conn, err := ssh.NewConnection(&ssh.Config{
+			Host:     suite.adHost,
+			Port:     suite.adPort,
+			Username: adLogin,
+			Password: password,
+			Kerberos: &config,
+			Insecure: true,
+		})
+		if err != nil {
+			return err
+		}
+		defer func() { _ = conn.Close() }()
+
+		result, err := conn.Run(context.Background(), "whoami")
+		if err != nil {
+			return err
+		}
+		suite.Contains(result.StdOut, `vagrant\vagrant`)
+		return nil
+	}
+
+	suite.Run("should connect with a password and KDCs", func() {
+		suite.NoError(run(suite.adPassword, kerberos.Config{KDCs: kdcs, Realm: adRealm, Username: adPrincipal}))
+	})
+
+	suite.Run("should connect with a password and krb5.conf", func() {
+		suite.NoError(run(suite.adPassword, kerberos.Config{Krb5ConfPath: krb5ConfPath, Username: adPrincipal}))
+	})
+
+	suite.Run("should connect with a keytab", func() {
+		kt := keytab.New()
+		// The key is derived with the salt "<realm><name>". The user of the test machine was a
+		// local user before the promotion, its salt still contains the computer name.
+		suite.Require().NoError(kt.AddEntry(adPrincipal, "WIN2022AD", suite.adPassword, time.Now(), 1, etypeID.AES256_CTS_HMAC_SHA1_96))
+		kt.Entries[0].Principal.Realm = adRealm
+		b, err := kt.Marshal()
+		suite.Require().NoError(err)
+
+		suite.NoError(run("", kerberos.Config{Krb5Conf: krb5Conf, Username: adPrincipal, Keytab: b}))
+	})
+
+	suite.Run("should connect with a credential cache", func() {
+		if _, err := exec.LookPath("kinit"); err != nil {
+			suite.T().Skip("kinit is not installed")
+		}
+		ccache := "FILE:" + filepath.Join(suite.T().TempDir(), "ccache")
+		cmd := exec.Command("kinit", "-c", ccache, adPrincipal+"@"+adRealm) //nolint:gosec // test fixtures
+		cmd.Env = append(os.Environ(), "KRB5_CONFIG="+krb5ConfPath)
+		cmd.Stdin = strings.NewReader(suite.adPassword)
+		out, err := cmd.CombinedOutput()
+		suite.Require().NoError(err, string(out))
+
+		suite.NoError(run("", kerberos.Config{Krb5ConfPath: krb5ConfPath, CCachePath: ccache}))
+	})
+
+	suite.Run("should fail with a wrong password", func() {
+		err := run("wrong", kerberos.Config{KDCs: kdcs, Realm: adRealm, Username: adPrincipal})
+		suite.ErrorContains(err, "krb5: login")
+	})
+
+	suite.Run("should fail with an unknown SPN", func() {
+		err := run(suite.adPassword, kerberos.Config{KDCs: kdcs, Realm: adRealm, Username: adPrincipal, SPN: "host/unknown.vagrant.local"})
+		suite.ErrorContains(err, "service ticket")
 	})
 }

@@ -4,7 +4,7 @@
 // Key Features:
 //   - Establishes SSH connections with remote hosts based on provided configuration.
 //   - Handles authentication mechanisms such as password-based and privatekey-based authentication,
-//     including passphrase protected private keys.
+//     including passphrase protected private keys, and Kerberos.
 //   - Supports execution of commands including cmd and powershell commands.
 package ssh
 
@@ -70,10 +70,11 @@ func NewConnection(config *Config) (*Connection, error) {
 	}
 
 	// Authentication method
-	authMethod, err := config.authenticationMethod()
+	authMethod, cleanup, err := config.authenticationMethod()
 	if err != nil {
 		return nil, fmt.Errorf("ssh: authentication method failed with error: %w", err)
 	}
+	defer cleanup()
 
 	// Configuration
 	sshConfig := &ssh.ClientConfig{

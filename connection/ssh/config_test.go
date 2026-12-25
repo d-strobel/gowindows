@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/d-strobel/gowindows/v2/connection/kerberos"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -152,7 +153,7 @@ func (suite *SSHUnitTestSuite) TestAuthenticationMethodPrivateKey() {
 			{PrivateKey: key, PrivateKeyPassphrase: passphrase},
 			{PrivateKeyPath: path, PrivateKeyPassphrase: passphrase},
 		} {
-			_, err := config.authenticationMethod()
+			_, _, err := config.authenticationMethod()
 			check(err)
 		}
 	}
@@ -296,5 +297,44 @@ func (suite *SSHUnitTestSuite) TestPinnedHostKeyCallback() {
 	suite.Run("invalid HostKey", func() {
 		_, err := (&Config{HostKey: "garbage"}).knownHostCallback()
 		suite.Error(err)
+	})
+}
+
+func (suite *SSHUnitTestSuite) TestKerberos() {
+	config := func() *Config {
+		return &Config{
+			Host:     "win.example.com",
+			Username: "user",
+			Password: "secret",
+			Kerberos: &kerberos.Config{KDCs: []string{"kdc"}, Realm: "EXAMPLE.COM"},
+		}
+	}
+
+	suite.Run("should only use gssapi-with-mic", func() {
+		c := config()
+		suite.Require().NoError(c.validate())
+
+		methods, cleanup, err := c.authenticationMethod()
+		suite.Require().NoError(err)
+		defer cleanup()
+		suite.Len(methods, 1)
+	})
+
+	suite.Run("should not allow a private key", func() {
+		c := config()
+		c.PrivateKeyPath = "key"
+		suite.ErrorContains(c.validate(), "can't be used with")
+	})
+
+	suite.Run("should require a username", func() {
+		c := config()
+		c.Username = ""
+		suite.ErrorContains(c.validate(), "Username")
+	})
+
+	suite.Run("should validate the Kerberos config", func() {
+		c := config()
+		c.Kerberos.Realm = ""
+		suite.ErrorContains(c.validate(), "requires 'Realm'")
 	})
 }
