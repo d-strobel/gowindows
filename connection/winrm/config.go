@@ -2,7 +2,10 @@ package winrm
 
 import (
 	"errors"
+	"fmt"
 	"github.com/d-strobel/gowindows/v2/connection"
+	"github.com/d-strobel/gowindows/v2/connection/kerberos"
+	"github.com/d-strobel/gowindows/v2/internal/krb5"
 	"time"
 )
 
@@ -19,8 +22,8 @@ const (
 
 // Config represents the configuration details for establishing a WinRM connection.
 //
-// The authentication method is chosen as follows: client certificate if ClientCert and ClientKey
-// are set, NTLM if UseNTLM is set, Basic otherwise.
+// The authentication method is chosen as follows: Kerberos if Kerberos is set, client certificate
+// if ClientCert and ClientKey are set, NTLM if UseNTLM is set, Basic otherwise.
 //
 // Warning: Basic authentication (the default) over HTTP (UseTLS is false, the default) sends the
 // username and password in clear text, and the commands and their output are not encrypted either.
@@ -31,9 +34,11 @@ type Config struct {
 	// Port is the WinRM port of the remote server. Defaults to 5985, or 5986 if UseTLS is set.
 	Port int
 	// Username is the user to authenticate as.
-	// Required unless client certificate authentication is used.
+	// Required unless client certificate authentication or a Kerberos credential cache is used.
 	Username string
-	// Password of the user. Required unless client certificate authentication is used.
+	// Password of the user. Required unless client certificate authentication is used
+	// or Kerberos is set with a keytab or credential cache.
+	// With Kerberos it is only sent to the KDC, never to the server.
 	Password string
 	// UseTLS connects via HTTPS instead of HTTP.
 	UseTLS bool
@@ -53,6 +58,11 @@ type Config struct {
 	// NTLM message encryption is not supported: over HTTP the server must allow unencrypted
 	// traffic (AllowUnencrypted), so prefer UseTLS.
 	UseNTLM bool
+	// Kerberos enables Kerberos authentication instead of all other methods. Requires UseTLS.
+	// Channel binding is not supported, so the server setting CbtHardeningLevel must not be
+	// "Strict". Requests to the KDC are not covered by Timeout.
+	// Nil disables Kerberos.
+	Kerberos *kerberos.Config
 	// Timeout is the maximum time to wait for the response headers of a single WinRM request.
 	// Defaults to 60s. Use the context of Run to limit the duration of a command.
 	Timeout time.Duration
@@ -69,6 +79,10 @@ type Config struct {
 func (config *Config) validate() error {
 	if config.MaxConcurrentCommands < 0 {
 		return errors.New("winrm: Config parameter 'MaxConcurrentCommands' must not be negative")
+	}
+
+	if config.Kerberos != nil {
+		return config.validateKerberos()
 	}
 
 	if config.ClientCert != "" || config.ClientKey != "" {
@@ -89,6 +103,32 @@ func (config *Config) validate() error {
 
 	if config.Host == "" || config.Username == "" || config.Password == "" {
 		return errors.New("winrm: Config parameter 'Host', 'Username', and 'Password' must be set")
+	}
+
+	return nil
+}
+
+// validateKerberos validates the configuration if Kerberos is set.
+func (config *Config) validateKerberos() error {
+	if config.Host == "" {
+		return errors.New("winrm: Config parameter 'Host' must be set")
+	}
+
+	// The principal of a credential cache is part of the cache.
+	if config.Username == "" && config.Kerberos.Username == "" && config.Kerberos.CCachePath == "" {
+		return errors.New("winrm: Config parameter 'Username' or 'Kerberos.Username' must be set")
+	}
+
+	if config.ClientCert != "" || config.ClientKey != "" || config.UseNTLM {
+		return errors.New("winrm: Config parameter 'Kerberos' can't be used with 'ClientCert', 'ClientKey' or 'UseNTLM'")
+	}
+
+	if !config.UseTLS {
+		return errors.New("winrm: Config parameter 'Kerberos' requires 'UseTLS'")
+	}
+
+	if err := krb5.Validate(config.Kerberos, config.Host, config.Password); err != nil {
+		return fmt.Errorf("winrm: Config parameter 'Kerberos': %w", err)
 	}
 
 	return nil

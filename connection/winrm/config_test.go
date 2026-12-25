@@ -1,5 +1,7 @@
 package winrm
 
+import "github.com/d-strobel/gowindows/v2/connection/kerberos"
+
 func (suite *WinRMUnitTestSuite) TestValidate() {
 
 	suite.Run("should be a valide WinRM config", func() {
@@ -81,6 +83,59 @@ func (suite *WinRMUnitTestSuite) TestValidate() {
 			suite.T().Logf("test case: %s", tc.description)
 			err := tc.config.validate()
 			suite.Error(err)
+		}
+	})
+}
+
+func (suite *WinRMUnitTestSuite) TestValidateKerberos() {
+	krb := func(modify func(*kerberos.Config)) *kerberos.Config {
+		config := &kerberos.Config{KDCs: []string{"kdc"}, Realm: "EXAMPLE.COM"}
+		if modify != nil {
+			modify(config)
+		}
+		return config
+	}
+	valid := func(modify func(*Config)) *Config {
+		config := &Config{Host: "win.example.com", Username: "u", Password: "p", UseTLS: true, Kerberos: krb(nil)}
+		modify(config)
+		return config
+	}
+
+	suite.Run("should be a valid config", func() {
+		for name, config := range map[string]*Config{
+			"password": valid(func(*Config) {}),
+			"keytab with Kerberos.Username": valid(func(c *Config) {
+				c.Username, c.Password = "", ""
+				c.Kerberos = krb(func(k *kerberos.Config) { k.Username, k.KeytabPath = "u", "kt" })
+			}),
+			"ccache without username": valid(func(c *Config) {
+				c.Username, c.Password = "", ""
+				c.Kerberos = krb(func(k *kerberos.Config) { k.CCachePath = "cc" })
+			}),
+			"IP with SPN": valid(func(c *Config) {
+				c.Host = "10.0.0.1"
+				c.Kerberos = krb(func(k *kerberos.Config) { k.SPN = "HTTP/win.example.com" })
+			}),
+		} {
+			suite.NoError(config.validate(), name)
+		}
+	})
+
+	suite.Run("should return an error", func() {
+		for name, tc := range map[string]struct {
+			config *Config
+			want   string
+		}{
+			"no Host":     {valid(func(c *Config) { c.Host = "" }), "'Host' must be set"},
+			"no Username": {valid(func(c *Config) { c.Username = "" }), "'Username' or 'Kerberos.Username'"},
+			"no UseTLS":   {valid(func(c *Config) { c.UseTLS = false }), "requires 'UseTLS'"},
+			"UseNTLM":     {valid(func(c *Config) { c.UseNTLM = true }), "can't be used with"},
+			"ClientCert":  {valid(func(c *Config) { c.ClientCert = "cert" }), "can't be used with"},
+			"ClientKey":   {valid(func(c *Config) { c.ClientKey = "key" }), "can't be used with"},
+			"no password": {valid(func(c *Config) { c.Password = "" }), "exactly one of 'Password'"},
+			"IP":          {valid(func(c *Config) { c.Host = "10.0.0.1" }), "fully qualified"},
+		} {
+			suite.ErrorContains(tc.config.validate(), tc.want, name)
 		}
 	})
 }

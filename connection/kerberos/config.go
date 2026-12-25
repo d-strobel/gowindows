@@ -28,7 +28,7 @@ type Config struct {
 	// It must not be set with CCachePath, the principal is taken from the cache.
 	Username string
 	// SPN is the service principal name of the server.
-	// Defaults to "host/<Host>" for SSH, Host must then be a fully qualified domain name.
+	// Defaults to "host/<Host>" for SSH and "HTTP/<Host>" for WinRM, Host must then be a fully qualified domain name.
 	SPN string
 
 	// Keytab is the content of a keytab file.

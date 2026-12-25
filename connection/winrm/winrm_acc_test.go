@@ -3,13 +3,27 @@ package winrm_test
 import (
 	"context"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
+	"github.com/d-strobel/gowindows/v2/connection/kerberos"
 	"github.com/d-strobel/gowindows/v2/connection/winrm"
+	"github.com/jcmturner/gokrb5/v8/iana/etypeID"
+	"github.com/jcmturner/gokrb5/v8/keytab"
 	"github.com/stretchr/testify/suite"
+)
+
+// Kerberos settings of the AD test machine, see docker/compose.yml and docker/krb5.conf.
+const (
+	adRealm     = "VAGRANT.LOCAL"
+	adKDCPort   = "2088"
+	adSPN       = "HTTP/win2022ad.vagrant.local"
+	adPrincipal = "vagrant"
 )
 
 // Init acceptance test suite for SSH
@@ -344,4 +358,94 @@ func (suite *WinRMAccTestSuite) TestConcurrentNTLM() {
 			wg.Wait()
 		})
 	}
+}
+
+// TestKerberos verifies the Kerberos authentication over HTTPS against the AD test machine.
+func (suite *WinRMAccTestSuite) TestKerberos() {
+	// The KDC runs on the same address as the other services of the test machine.
+	content, err := os.ReadFile("../../docker/krb5.conf")
+	suite.Require().NoError(err)
+	krb5Conf := strings.ReplaceAll(string(content), "127.0.0.1", suite.adHost)
+	krb5ConfPath := filepath.Join(suite.T().TempDir(), "krb5.conf")
+	suite.Require().NoError(os.WriteFile(krb5ConfPath, []byte(krb5Conf), 0o600))
+
+	kdcs := []string{suite.adHost + ":" + adKDCPort}
+
+	connect := func(username, password string, config kerberos.Config) *winrm.Connection {
+		if config.SPN == "" {
+			config.SPN = adSPN
+		}
+		conn, err := winrm.NewConnection(&winrm.Config{
+			Host:     suite.adHost,
+			Port:     suite.adHttpsPort,
+			Username: username,
+			Password: password,
+			UseTLS:   true,
+			Insecure: true,
+			Kerberos: &config,
+		})
+		suite.Require().NoError(err)
+		suite.T().Cleanup(func() { _ = conn.Close() })
+		return conn
+	}
+	whoami := func(conn *winrm.Connection) {
+		result, err := conn.Run(context.Background(), "whoami")
+		suite.NoError(err)
+		suite.Contains(result.StdOut, `vagrant\vagrant`)
+	}
+
+	suite.Run("should connect with a password and KDCs", func() {
+		whoami(connect(adPrincipal, suite.adPassword, kerberos.Config{KDCs: kdcs, Realm: adRealm}))
+	})
+
+	suite.Run("should connect with a password and krb5.conf", func() {
+		whoami(connect(adPrincipal, suite.adPassword, kerberos.Config{Krb5ConfPath: krb5ConfPath}))
+	})
+
+	suite.Run("should connect with a keytab", func() {
+		kt := keytab.New()
+		// The key is derived with the salt "<realm><name>". The user of the test machine was a
+		// local user before the promotion, its salt still contains the computer name.
+		suite.Require().NoError(kt.AddEntry(adPrincipal, "WIN2022AD", suite.adPassword, time.Now(), 1, etypeID.AES256_CTS_HMAC_SHA1_96))
+		kt.Entries[0].Principal.Realm = adRealm
+		b, err := kt.Marshal()
+		suite.Require().NoError(err)
+
+		whoami(connect(adPrincipal, "", kerberos.Config{Krb5Conf: krb5Conf, Keytab: b}))
+	})
+
+	suite.Run("should connect with a credential cache", func() {
+		if _, err := exec.LookPath("kinit"); err != nil {
+			suite.T().Skip("kinit is not installed")
+		}
+		ccache := "FILE:" + filepath.Join(suite.T().TempDir(), "ccache")
+		cmd := exec.Command("kinit", "-c", ccache, adPrincipal+"@"+adRealm) //nolint:gosec // test fixtures
+		cmd.Env = append(os.Environ(), "KRB5_CONFIG="+krb5ConfPath)
+		cmd.Stdin = strings.NewReader(suite.adPassword)
+		out, err := cmd.CombinedOutput()
+		suite.Require().NoError(err, string(out))
+
+		whoami(connect("", "", kerberos.Config{Krb5ConfPath: krb5ConfPath, CCachePath: ccache}))
+	})
+
+	suite.Run("should run commands in parallel", func() {
+		conn := connect(adPrincipal, suite.adPassword, kerberos.Config{KDCs: kdcs, Realm: adRealm})
+		var wg sync.WaitGroup
+		for range 10 {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				for range 5 {
+					whoami(conn)
+				}
+			}()
+		}
+		wg.Wait()
+	})
+
+	suite.Run("should fail with a wrong password", func() {
+		conn := connect(adPrincipal, "wrong", kerberos.Config{KDCs: kdcs, Realm: adRealm})
+		_, err := conn.Run(context.Background(), "whoami")
+		suite.ErrorContains(err, "winrm: kerberos:")
+	})
 }
