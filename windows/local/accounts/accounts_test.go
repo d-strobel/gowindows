@@ -3,10 +3,12 @@ package accounts
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/d-strobel/gowindows/v2/connection"
 	mockConnection "github.com/d-strobel/gowindows/v2/connection/mocks"
+	"github.com/d-strobel/gowindows/v2/internal/pwshtest"
 	"github.com/d-strobel/gowindows/v2/winerror"
 	"github.com/stretchr/testify/suite"
 )
@@ -187,4 +189,32 @@ func (suite *LocalUnitTestSuite) TestRedactSecretKeepsClassification() {
 	suite.NotContains(err.Error(), "secret'")
 	suite.ErrorIs(err, winerror.ErrAlreadyExists)
 	suite.Equal("UserExists", err.ErrorID)
+}
+
+func quotingCase[P interface{ pwshCommand() string }](t *testing.T) {
+	var p P
+	t.Run(fmt.Sprintf("%T", p), func(t *testing.T) {
+		payloads := pwshtest.Fill(&p)
+		pwshtest.AssertQuoted(t, p.pwshCommand(), payloads)
+	})
+}
+
+// TestPwshCommandQuoting checks that no user input can break out of its string literal.
+func (suite *LocalUnitTestSuite) TestPwshCommandQuoting() {
+	for _, tc := range []func(*testing.T){
+		quotingCase[GroupReadParams],
+		quotingCase[GroupCreateParams],
+		quotingCase[GroupUpdateParams],
+		quotingCase[GroupDeleteParams],
+		quotingCase[GroupMemberReadParams],
+		quotingCase[GroupMemberListParams],
+		quotingCase[GroupMemberCreateParams],
+		quotingCase[GroupMemberDeleteParams],
+		quotingCase[UserReadParams],
+		quotingCase[UserCreateParams],
+		quotingCase[UserUpdateParams],
+		quotingCase[UserDeleteParams],
+	} {
+		tc(suite.T())
+	}
 }

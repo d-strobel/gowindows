@@ -2,10 +2,12 @@ package dhcp
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/d-strobel/gowindows/v2/connection"
 	mockConnection "github.com/d-strobel/gowindows/v2/connection/mocks"
+	"github.com/d-strobel/gowindows/v2/internal/pwshtest"
 	"github.com/stretchr/testify/suite"
 )
 
@@ -80,4 +82,29 @@ func (suite *DhcpServerUnitTestSuite) TestDhcpRun() {
 		err := run(ctx, c, cmd, &v)
 		suite.EqualError(err, "command failed with exit code 1")
 	})
+}
+
+func quotingCase[P interface{ pwshCommand() string }](t *testing.T) {
+	var p P
+	t.Run(fmt.Sprintf("%T", p), func(t *testing.T) {
+		payloads := pwshtest.Fill(&p)
+		pwshtest.AssertQuoted(t, p.pwshCommand(), payloads)
+	})
+}
+
+// TestPwshCommandQuoting checks that no user input can break out of its string literal.
+func (suite *DhcpServerUnitTestSuite) TestPwshCommandQuoting() {
+	for _, tc := range []func(*testing.T){
+		quotingCase[ExclusionRangeV4ReadParams],
+		quotingCase[ExclusionRangeV4CreateParams],
+		quotingCase[ExclusionRangeV4DeleteParams],
+		quotingCase[FailoverV4ReadParams],
+		quotingCase[FailoverV4CreateParams],
+		quotingCase[ScopeV4ReadParams],
+		quotingCase[ScopeV4CreateParams],
+		quotingCase[ScopeV4UpdateParams],
+		quotingCase[ScopeV4DeleteParams],
+	} {
+		tc(suite.T())
+	}
 }

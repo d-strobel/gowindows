@@ -25,15 +25,15 @@ Copy the structure of an existing one, e.g. `windows/dns/record_cname.go`:
 - Lists: `ConvertTo-Json -InputObject @(...)`. Don't add `-Depth`, it breaks `CimClassKeyVal`.
 - Commands run with `$ErrorActionPreference = 'Stop'`.
 
-Tests: unit test with the mock connection, add the `Params` to `quoting_test.go`
-(it only fills `string`/`*string` fields), add an acceptance test that creates and
+Tests: unit test with the mock connection, add the `Params` to `TestPwshCommandQuoting`
+in `<area>_test.go` (it only fills `string`/`*string` fields), add an acceptance test that creates and
 removes its own objects.
 
 Where possible, name test files after the file under test: `x.go` → `x_test.go`, acceptance
 tests `x_acc_test.go`.
 
 Write tests as testify suites (`suite.Suite`, cases in `suite.Run`). A single standalone table
-test (e.g. `quoting_test.go`) may stay a plain `func Test...`.
+test may stay a plain `func Test...`.
 
 ## Rules
 
