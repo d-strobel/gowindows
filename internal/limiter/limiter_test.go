@@ -5,37 +5,45 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
+	"github.com/stretchr/testify/suite"
 )
 
-func TestUnlimited(t *testing.T) {
+// Unit test suite for the limiter
+type LimiterUnitTestSuite struct {
+	suite.Suite
+}
+
+func TestLimiterUnitTestSuite(t *testing.T) {
+	suite.Run(t, &LimiterUnitTestSuite{})
+}
+
+func (suite *LimiterUnitTestSuite) TestUnlimited() {
 	l := New(0)
 	for range 100 {
-		require.NoError(t, l.Acquire(context.Background()))
+		suite.Require().NoError(l.Acquire(context.Background()))
 	}
 	l.Release()
 }
 
-func TestLimit(t *testing.T) {
+func (suite *LimiterUnitTestSuite) TestLimit() {
 	l := New(2)
-	require.NoError(t, l.Acquire(context.Background()))
-	require.NoError(t, l.Acquire(context.Background()))
+	suite.Require().NoError(l.Acquire(context.Background()))
+	suite.Require().NoError(l.Acquire(context.Background()))
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
 	defer cancel()
-	assert.ErrorIs(t, l.Acquire(ctx), context.DeadlineExceeded)
+	suite.ErrorIs(l.Acquire(ctx), context.DeadlineExceeded)
 
 	l.Release()
-	assert.NoError(t, l.Acquire(context.Background()))
+	suite.NoError(l.Acquire(context.Background()))
 }
 
-func TestAcquireCanceledContextWithFreeSlot(t *testing.T) {
+func (suite *LimiterUnitTestSuite) TestAcquireCanceledContextWithFreeSlot() {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
 	l := New(1)
 	for range 100 {
-		require.ErrorIs(t, l.Acquire(ctx), context.Canceled)
+		suite.Require().ErrorIs(l.Acquire(ctx), context.Canceled)
 	}
 }

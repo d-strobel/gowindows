@@ -3,10 +3,14 @@ package ssh
 import (
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
+	"encoding/pem"
 	"os"
 	"path/filepath"
 	"time"
 
+	"github.com/d-strobel/gowindows/v2/connection/kerberos"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -99,6 +103,15 @@ func (suite *SSHUnitTestSuite) TestValidate() {
 					KeepAliveInterval: -time.Second,
 				},
 			},
+			{
+				"PrivateKeyPassphrase without key",
+				&Config{
+					Host:                 "test",
+					Username:             "test",
+					Password:             "test",
+					PrivateKeyPassphrase: "test",
+				},
+			},
 		}
 
 		for _, tc := range tcs {
@@ -106,6 +119,64 @@ func (suite *SSHUnitTestSuite) TestValidate() {
 			err := tc.config.validate()
 			suite.Error(err)
 		}
+	})
+}
+
+func (suite *SSHUnitTestSuite) TestAuthenticationMethodPrivateKey() {
+	_, priv, err := ed25519.GenerateKey(rand.Reader)
+	suite.Require().NoError(err)
+
+	const passphrase = "secret"
+	encode := func(block *pem.Block, err error) string {
+		suite.Require().NoError(err)
+		return string(pem.EncodeToMemory(block))
+	}
+
+	rsaKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	suite.Require().NoError(err)
+	// Deprecated because it is insecure, but such keys still exist.
+	legacyBlock, err := x509.EncryptPEMBlock(rand.Reader, "RSA PRIVATE KEY", //nolint:staticcheck
+		x509.MarshalPKCS1PrivateKey(rsaKey), []byte(passphrase), x509.PEMCipherAES256)
+
+	encrypted := map[string]string{
+		"OpenSSH": encode(ssh.MarshalPrivateKeyWithPassphrase(priv, "", []byte(passphrase))),
+		"PEM":     encode(legacyBlock, err),
+	}
+	unencrypted := encode(ssh.MarshalPrivateKey(priv, ""))
+
+	// authenticate runs authenticationMethod with the key as content and as file.
+	authenticate := func(key, passphrase string, check func(error)) {
+		path := filepath.Join(suite.T().TempDir(), "key")
+		suite.Require().NoError(os.WriteFile(path, []byte(key), 0o600))
+
+		for _, config := range []*Config{
+			{PrivateKey: key, PrivateKeyPassphrase: passphrase},
+			{PrivateKeyPath: path, PrivateKeyPassphrase: passphrase},
+		} {
+			_, _, err := config.authenticationMethod()
+			check(err)
+		}
+	}
+
+	for format, key := range encrypted {
+		suite.Run(format+": correct passphrase", func() {
+			authenticate(key, passphrase, func(err error) { suite.NoError(err) })
+		})
+
+		suite.Run(format+": wrong passphrase", func() {
+			authenticate(key, "wrong", func(err error) { suite.ErrorIs(err, x509.IncorrectPasswordError) })
+		})
+
+		suite.Run(format+": missing passphrase", func() {
+			authenticate(key, "", func(err error) {
+				var missing *ssh.PassphraseMissingError
+				suite.ErrorAs(err, &missing)
+			})
+		})
+	}
+
+	suite.Run("passphrase for an unprotected key", func() {
+		authenticate(unencrypted, passphrase, func(err error) { suite.Error(err) })
 	})
 }
 
@@ -226,5 +297,44 @@ func (suite *SSHUnitTestSuite) TestPinnedHostKeyCallback() {
 	suite.Run("invalid HostKey", func() {
 		_, err := (&Config{HostKey: "garbage"}).knownHostCallback()
 		suite.Error(err)
+	})
+}
+
+func (suite *SSHUnitTestSuite) TestKerberos() {
+	config := func() *Config {
+		return &Config{
+			Host:     "win.example.com",
+			Username: "user",
+			Password: "secret",
+			Kerberos: &kerberos.Config{KDCs: []string{"kdc"}, Realm: "EXAMPLE.COM"},
+		}
+	}
+
+	suite.Run("should only use gssapi-with-mic", func() {
+		c := config()
+		suite.Require().NoError(c.validate())
+
+		methods, cleanup, err := c.authenticationMethod()
+		suite.Require().NoError(err)
+		defer cleanup()
+		suite.Len(methods, 1)
+	})
+
+	suite.Run("should not allow a private key", func() {
+		c := config()
+		c.PrivateKeyPath = "key"
+		suite.ErrorContains(c.validate(), "can't be used with")
+	})
+
+	suite.Run("should require a username", func() {
+		c := config()
+		c.Username = ""
+		suite.ErrorContains(c.validate(), "Username")
+	})
+
+	suite.Run("should validate the Kerberos config", func() {
+		c := config()
+		c.Kerberos.Realm = ""
+		suite.ErrorContains(c.validate(), "requires 'Realm'")
 	})
 }

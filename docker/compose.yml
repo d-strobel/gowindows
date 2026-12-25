@@ -53,15 +53,9 @@ services:
   # Windows Server 2022 Core, domain controller of the forest "vagrant.local" (NetBIOS "VAGRANT").
   # Same base setup as win2022sc, then promoted by oem-ad/ad.ps1 (reboots once more).
   #
-  # TODO(kerberos): Not verified yet, check in a new session. With the former Vagrant AD box,
-  # Kerberos authentication never worked on a local machine and always returned invalid
-  # Kerberos responses. Things to check:
-  #   - the client must reach the KDC (port 88) and resolve the domain via the DC's DNS (port 53),
-  #     both are not forwarded here yet
-  #   - SPN / hostname: Kerberos needs the FQDN (win2022ad.vagrant.local), not 127.0.0.1 or a
-  #     forwarded port
-  #   - clock skew between client and DC must be < 5 minutes
-  #   - the WinRM connection itself does not support Kerberos yet (see TODO F-10)
+  # Kerberos (see docker/krb5.conf): the SPN is host/win2022ad.vagrant.local or
+  # HTTP/win2022ad.vagrant.local, set explicitly or by resolving the name to this machine.
+  # SSH only accepts "vagrant@vagrant.local" or "VAGRANT\vagrant" as username, not "vagrant".
   win2022ad:
     image: dockurr/windows
     container_name: gowindows-win2022ad
@@ -71,7 +65,7 @@ services:
       HOST: "WIN2022AD"
       USERNAME: "vagrant"
       PASSWORD: "vagrant"
-      USER_PORTS: "22,389,5985,5986"  # 389: LDAP, used by the healthcheck
+      USER_PORTS: "22,88,389,5985,5986"  # 88: Kerberos, 389: LDAP (healthcheck)
     devices:
       - /dev/kvm
       - /dev/net/tun
@@ -80,6 +74,7 @@ services:
     ports:
       - "8007:8006"   # web viewer (installation progress)
       - "2222:22"     # ssh
+      - "2088:88"     # kerberos kdc (tcp)
       - "25985:5985"  # winrm http
       - "25986:5986"  # winrm https
     volumes:

@@ -2,20 +2,11 @@ package winrm
 
 import (
 	"crypto/tls"
-	"crypto/x509"
-	"errors"
-	"fmt"
-	"io"
-	"net"
 	"net/http"
-	"strconv"
-	"strings"
 
 	"github.com/masterzen/winrm"
 	"github.com/masterzen/winrm/soap"
 )
-
-const soapContentType = "application/soap+xml"
 
 // certTransport is a WinRM transport with client certificate authentication.
 //
@@ -33,58 +24,27 @@ func (t *certTransport) Transport(endpoint *winrm.Endpoint) error {
 		return err
 	}
 
-	tlsConfig := &tls.Config{
-		Certificates:       []tls.Certificate{cert},
-		InsecureSkipVerify: endpoint.Insecure, //nolint:gosec // opt-in by the user
-		MaxVersion:         tls.VersionTLS12,
-		Renegotiation:      tls.RenegotiateOnceAsClient,
+	tlsConfig, err := newTLSConfig(endpoint)
+	if err != nil {
+		return err
 	}
+	tlsConfig.Certificates = []tls.Certificate{cert}
+	tlsConfig.MaxVersion = tls.VersionTLS12
+	tlsConfig.Renegotiation = tls.RenegotiateOnceAsClient
 
-	if len(endpoint.CACert) > 0 {
-		tlsConfig.RootCAs = x509.NewCertPool()
-		if !tlsConfig.RootCAs.AppendCertsFromPEM(endpoint.CACert) {
-			return errors.New("winrm: unable to read CA certificate")
-		}
-	}
-
-	t.url = "https://" + net.JoinHostPort(endpoint.Host, strconv.Itoa(endpoint.Port)) + "/wsman"
-	t.client = &http.Client{Transport: &http.Transport{
-		Proxy:                 http.ProxyFromEnvironment,
-		TLSClientConfig:       tlsConfig,
-		ResponseHeaderTimeout: endpoint.Timeout,
-	}}
+	t.url = wsmanURL(endpoint)
+	t.client = newHTTPClient(endpoint, tlsConfig)
 
 	return nil
 }
 
 // Post sends a SOAP message. Implements winrm.Transporter.
-// The error messages match the ones of the library, winerror.IsTransient relies on them.
 func (t *certTransport) Post(_ *winrm.Client, message *soap.SoapMessage) (string, error) {
-	req, err := http.NewRequest(http.MethodPost, t.url, strings.NewReader(message.String()))
+	req, err := newSOAPRequest(t.url, message)
 	if err != nil {
 		return "", err
 	}
-	req.Header.Set("Content-Type", soapContentType+";charset=UTF-8")
 	req.Header.Set("Authorization", "http://schemas.dmtf.org/wbem/wsman/1/wsman/secprofile/https/mutual")
 
-	resp, err := t.client.Do(req)
-	if err != nil {
-		return "", fmt.Errorf("unknown error %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if !strings.Contains(resp.Header.Get("Content-Type"), soapContentType) {
-		return "", fmt.Errorf("http response error: %d - invalid content type", resp.StatusCode)
-	}
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("http response error: %d - %w", resp.StatusCode, err)
-	}
-
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("http error %d: %s", resp.StatusCode, body)
-	}
-
-	return string(body), nil
+	return doSOAP(t.client, req)
 }

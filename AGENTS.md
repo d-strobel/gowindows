@@ -29,11 +29,17 @@ Tests: unit test with the mock connection, add the `Params` to `quoting_test.go`
 (it only fills `string`/`*string` fields), add an acceptance test that creates and
 removes its own objects.
 
+Where possible, name test files after the file under test: `x.go` → `x_test.go`, acceptance
+tests `x_acc_test.go`.
+
+Write tests as testify suites (`suite.Suite`, cases in `suite.Run`). A single standalone table
+test (e.g. `quoting_test.go`) may stay a plain `func Test...`.
+
 ## Rules
 
 - Verify: `make test`, `go test -short -race ./...`, `golangci-lint run ./...`,
   `go vet -tags acceptance ./...`
-- Acceptance tests need the Windows machines (README). Say so if you didn't run them.
+- Acceptance tests need the Windows machines (docs/testing.md). Say so if you didn't run them.
 - No `Parallel()` in testify suites.
 - Interface changed: `go generate`. Don't edit mocks or `CHANGELOG.md` by hand.
 - A new connection type must support `OnCommand` and `MaxConcurrentCommands`.

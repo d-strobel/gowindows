@@ -16,7 +16,7 @@ go generate   # after changing an interface, commit the updated mocks
 ```
 
 Changes to PowerShell commands should also run against a real host, see the
-[acceptance tests](README.md#acceptance-test).
+[acceptance tests](docs/testing.md#acceptance-test).
 
 ## Guidelines
 

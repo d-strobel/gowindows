@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/d-strobel/gowindows/v2/connection"
+	"github.com/d-strobel/gowindows/v2/connection/kerberos"
+	"github.com/d-strobel/gowindows/v2/internal/krb5"
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"
 )
@@ -30,13 +32,22 @@ type Config struct {
 	// Username is the user to authenticate as. Required.
 	Username string
 	// Password is used for password authentication.
-	// One of Password, PrivateKey or PrivateKeyPath is required.
+	// One of Password, PrivateKey or PrivateKeyPath is required, unless Kerberos is set.
+	// With Kerberos it is only sent to the KDC, never to the server.
 	Password string
 	// PrivateKey is a PEM encoded private key used for public key authentication.
 	// Takes precedence over PrivateKeyPath.
 	PrivateKey string
 	// PrivateKeyPath is the path to a PEM encoded private key file used for public key authentication.
 	PrivateKeyPath string
+	// PrivateKeyPassphrase decrypts a passphrase protected PrivateKey or PrivateKeyPath.
+	// Setting it for an unprotected key is an error.
+	PrivateKeyPassphrase string
+	// Kerberos enables Kerberos authentication (gssapi-with-mic) instead of all other methods.
+	// The server needs "GSSAPIAuthentication yes" (Windows Server 2022 or later).
+	// The host key is still verified. Requests to the KDC are not covered by Timeout.
+	// Nil disables Kerberos.
+	Kerberos *kerberos.Config
 	// HostKey is the expected public host key in authorized_keys format,
 	// e.g. "ssh-ed25519 AAAAC3...". Takes precedence over HostKeyFingerprint and KnownHostsPath.
 	HostKey string
@@ -67,8 +78,22 @@ type Config struct {
 
 // validate validates the SSH configuration parameters.
 func (config *Config) validate() error {
-	if (config.Host == "" || config.Username == "") || (config.Password == "" && config.PrivateKey == "" && config.PrivateKeyPath == "") {
+	if config.Kerberos != nil {
+		if config.Host == "" || config.Username == "" {
+			return fmt.Errorf("ssh: Config parameter 'Host' and 'Username' must be set")
+		}
+		if config.PrivateKey != "" || config.PrivateKeyPath != "" {
+			return fmt.Errorf("ssh: Config parameter 'Kerberos' can't be used with 'PrivateKey' or 'PrivateKeyPath'")
+		}
+		if err := krb5.Validate(config.Kerberos, config.Host, config.Password); err != nil {
+			return fmt.Errorf("ssh: Config parameter 'Kerberos': %w", err)
+		}
+	} else if (config.Host == "" || config.Username == "") || (config.Password == "" && config.PrivateKey == "" && config.PrivateKeyPath == "") {
 		return fmt.Errorf("ssh: Config parameter 'Host', 'Username' and one of 'Password', 'PrivateKey', 'PrivateKeyPath' must be set")
+	}
+
+	if config.PrivateKeyPassphrase != "" && config.PrivateKey == "" && config.PrivateKeyPath == "" {
+		return fmt.Errorf("ssh: Config parameter 'PrivateKeyPassphrase' requires 'PrivateKey' or 'PrivateKeyPath'")
 	}
 
 	if config.HostKeyFingerprint != "" && !strings.HasPrefix(config.HostKeyFingerprint, "SHA256:") {
@@ -151,26 +176,31 @@ func (config *Config) knownHostCallback() (ssh.HostKeyCallback, error) {
 }
 
 // authenticationMethod generates authentication methods based on the SSH configuration.
-func (config *Config) authenticationMethod() ([]ssh.AuthMethod, error) {
+// The returned cleanup function must be called after the handshake.
+func (config *Config) authenticationMethod() ([]ssh.AuthMethod, func(), error) {
+	// Kerberos is exclusive, the password must not reach the server.
+	if config.Kerberos != nil {
+		client, err := krb5.NewClient(config.Kerberos, config.Username, config.Password)
+		if err != nil {
+			return nil, nil, fmt.Errorf("kerberos: %w", err)
+		}
+
+		spn := config.Kerberos.SPN
+		if spn == "" {
+			spn = "host/" + config.Host
+		}
+		gssapi := &gssapiClient{context: krb5.NewContext(client, spn)}
+
+		return []ssh.AuthMethod{ssh.GSSAPIWithMICAuthMethod(gssapi, config.Host)}, client.Destroy, nil
+	}
+
 	authMethod := []ssh.AuthMethod{}
 
 	// Private key authentication
-	if config.PrivateKey != "" {
-		signer, err := ssh.ParsePrivateKey([]byte(config.PrivateKey))
+	if config.PrivateKey != "" || config.PrivateKeyPath != "" {
+		signer, err := config.signer()
 		if err != nil {
-			return nil, err
-		}
-
-		authMethod = append(authMethod, ssh.PublicKeys(signer))
-	} else if config.PrivateKeyPath != "" {
-		privateKey, err := os.ReadFile(config.PrivateKeyPath)
-		if err != nil {
-			return nil, err
-		}
-
-		signer, err := ssh.ParsePrivateKey(privateKey)
-		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 
 		authMethod = append(authMethod, ssh.PublicKeys(signer))
@@ -181,5 +211,22 @@ func (config *Config) authenticationMethod() ([]ssh.AuthMethod, error) {
 		authMethod = append(authMethod, ssh.Password(config.Password))
 	}
 
-	return authMethod, nil
+	return authMethod, func() {}, nil
+}
+
+// signer parses the private key from PrivateKey or PrivateKeyPath.
+func (config *Config) signer() (ssh.Signer, error) {
+	privateKey := []byte(config.PrivateKey)
+	if config.PrivateKey == "" {
+		var err error
+		if privateKey, err = os.ReadFile(config.PrivateKeyPath); err != nil {
+			return nil, err
+		}
+	}
+
+	if config.PrivateKeyPassphrase != "" {
+		return ssh.ParsePrivateKeyWithPassphrase(privateKey, []byte(config.PrivateKeyPassphrase))
+	}
+
+	return ssh.ParsePrivateKey(privateKey)
 }

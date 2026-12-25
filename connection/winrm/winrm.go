@@ -24,6 +24,8 @@ type Connection struct {
 
 	onCommand connection.CommandHook
 	limiter   limiter.Limiter
+	// closer releases the resources of the authentication method, nil if there are none.
+	closer func()
 }
 
 // NewConnection creates a new WinRM client based on the provided WinRM configuration.
@@ -63,12 +65,25 @@ func NewConnection(config *Config) (*Connection, error) {
 	params := *winrm.DefaultParameters
 	params.TransportDecorator = transportDecorator(config)
 
+	var closer func()
+	if config.Kerberos != nil {
+		transport, err := newKerberosTransport(config)
+		if err != nil {
+			return nil, err
+		}
+		params.TransportDecorator = func() winrm.Transporter { return transport }
+		closer = transport.close
+	}
+
 	client, err := winrm.NewClientWithParameters(winRMEndpoint, config.Username, config.Password, &params)
 	if err != nil {
+		if closer != nil {
+			closer()
+		}
 		return nil, err
 	}
 
-	return &Connection{Client: client, onCommand: config.OnCommand, limiter: limiter.New(config.MaxConcurrentCommands)}, nil
+	return &Connection{Client: client, onCommand: config.OnCommand, limiter: limiter.New(config.MaxConcurrentCommands), closer: closer}, nil
 }
 
 // transportDecorator returns the transport for the configured authentication method.
@@ -87,6 +102,9 @@ func transportDecorator(config *Config) func() winrm.Transporter {
 // Close closes the WinRM connection.
 // Satisfies the Connection interface.
 func (c *Connection) Close() error {
+	if c.closer != nil {
+		c.closer()
+	}
 	return nil
 }
 

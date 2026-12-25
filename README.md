@@ -3,7 +3,6 @@
 <!-- Badges -->
 
 [![CI][ci badge]][ci page] [![GoDoc][godoc badge]][godoc page]
-[![GoReport][goreport badge]][goreport page]
 [![Conventional Commits][convention badge]][convention page]
 
 ![logo](images/logo/gowindows-icon_250.png)
@@ -73,9 +72,8 @@ func main() {
 ### Multi Client with a WinRM Connection
 
 > **Warning:** WinRM defaults to Basic authentication over HTTP, which sends the
-> credentials in clear text. Set `UseTLS` in production. NTLM (`UseNTLM`) and
-> client certificates (`ClientCert`, `ClientKey`) are also supported, see the
-> documentation of `winrm.Config`.
+> credentials in clear text. Set `UseTLS` or `Kerberos` in production, see
+> [authentication](#authentication).
 
 ```go
 package main
@@ -117,33 +115,13 @@ func main() {
 }
 ```
 
-### Logging and metrics
+## Documentation
 
-Set `OnCommand` in `ssh.Config` or `winrm.Config` to get notified after every
-command execution. The hook receives the duration, exit code and error, but
-never the command or its output, as they may contain secrets.
-
-```go
-sshConfig.OnCommand = func(ctx context.Context, info connection.CommandInfo) {
-	slog.DebugContext(ctx, "command executed", "duration", info.Duration, "exitCode", info.ExitCode, "error", info.Err)
-}
-```
-
-### Cost per call and concurrency
-
-Every function call starts at least one new `powershell.exe` on the remote host
-(over WinRM also a new shell), which typically costs several hundred
-milliseconds or more. This adds up when you work with many objects.
-
-A connection runs at most 10 commands at the same time, further calls wait for a
-free slot. Change this with `MaxConcurrentCommands` in `ssh.Config` or
-`winrm.Config`. Mind the server limits: OpenSSH `MaxSessions` per connection
-(default 10, a rejected session is retried for a few seconds, then the command
-fails with `open failed`) and WinRM `MaxShellsPerUser` per user.
-
-```go
-winrmConfig.MaxConcurrentCommands = 5
-```
+- [Authentication](docs/authentication.md): Kerberos and WinRM options
+- [Configuration](docs/configuration.md): logging, metrics, cost per call and
+  concurrency limits
+- [Testing](docs/testing.md): unit and acceptance tests
+- [API reference][godoc page]
 
 ## Requirements and behaviour
 
@@ -157,6 +135,24 @@ The remote host needs an OpenSSH server or a WinRM listener, and the PowerShell
 module of what you manage (`Microsoft.PowerShell.LocalAccounts`, `DnsServer`,
 `DhcpServer`).
 
+### Authentication
+
+| SSH method  | `ssh.Config`                                                       | Server requirement                                               |
+| ----------- | ------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| Password    | `Password`                                                         | `PasswordAuthentication yes` (default)                           |
+| Private key | `PrivateKey` or `PrivateKeyPath`, optional `PrivateKeyPassphrase`  | Public key in `authorized_keys` (`administrators_authorized_keys` for administrators) |
+| Kerberos    | `Kerberos`                                                         | Domain member, Windows Server 2022 or later, `GSSAPIAuthentication yes` |
+
+| WinRM method       | `winrm.Config`                         | Server requirement                                                     |
+| ------------------ | -------------------------------------- | ---------------------------------------------------------------------- |
+| Basic (default)    | `Username`, `Password`                 | Local account, `Auth\Basic` enabled, over HTTP `AllowUnencrypted`      |
+| NTLM               | `UseNTLM`                              | Over HTTP `AllowUnencrypted`                                           |
+| Client certificate | `ClientCert`, `ClientKey`, `UseTLS`    | Local account, `Auth\Certificate` enabled with a certificate mapping   |
+| Kerberos           | `Kerberos`                             | Domain member, over HTTPS `CbtHardeningLevel` not `Strict`             |
+
+`UseTLS` needs an HTTPS listener. See [authentication](docs/authentication.md)
+for examples.
+
 ### Permissions
 
 The user needs the permissions of the underlying cmdlets. In general this means
@@ -167,7 +163,7 @@ accounts, lesser privileged roles are not tested.
 ### Concurrency
 
 Connections and clients can be shared between goroutines, see
-`MaxConcurrentCommands` above.
+[concurrency limits](docs/configuration.md#cost-per-call-and-concurrency).
 
 A connection does not reconnect. Create a new one if it breaks.
 
@@ -203,66 +199,7 @@ case winerror.IsTransient(err):
 
 ## Development
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
-
-### Conventional Commits
-
-**gowindows** follows the conventional commit guidelines. For more information,
-see [conventionalcommits.org](https://www.conventionalcommits.org/). Commit
-messages of pull requests are checked in CI with
-[cocogitto](https://docs.cocogitto.io/).
-
-### Testing
-
-### Unit tests
-
-Run unit tests:
-
-```bash
-make test
-```
-
-### Acceptance test
-
-The test machines run with [dockur/windows](https://github.com/dockur/windows),
-see `docker/compose.yml`:
-
-- `win2022sc`: Windows Server 2022 Core
-- `win2022ad`: Windows Server 2022 Core as domain controller of `vagrant.local`
-
-Prerequisites:
-
-- Docker or Podman on a Linux host with KVM (`/dev/kvm`)
-
-Start the machines. The first start downloads and installs Windows, follow the
-progress at http://127.0.0.1:8006 and http://127.0.0.1:8007:
-
-```bash
-make docker-up                          # Docker
-make docker-up COMPOSE="podman compose" # Podman
-```
-
-The keys and certificates in `connection/*/fixtures` are throwaway test
-credentials for these machines. Never use them anywhere else.
-
-Run acceptance tests (connection settings are read from `docker/test.env`):
-
-```bash
-make testacc
-```
-
-When running inside a dev container, the machines are not reachable on
-`127.0.0.1`. Create a `.env` file, which is used instead of `docker/test.env`:
-
-```bash
-sed 's/=127.0.0.1/=host.containers.internal/' docker/test.env > .env
-```
-
-Remove the machines including their disks:
-
-```bash
-make docker-down
-```
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [testing](docs/testing.md).
 
 ## Third-Party libraries
 
@@ -286,8 +223,6 @@ This project is licensed under the
 
 [godoc badge]: https://pkg.go.dev/badge/github.com/d-strobel/gowindows/v2
 [godoc page]: https://pkg.go.dev/github.com/d-strobel/gowindows/v2
-[goreport badge]: https://goreportcard.com/badge/github.com/d-strobel/gowindows/v2
-[goreport page]: https://goreportcard.com/report/github.com/d-strobel/gowindows/v2
 [ci badge]: https://github.com/d-strobel/gowindows/actions/workflows/ci.yml/badge.svg
 [ci page]: https://github.com/d-strobel/gowindows/actions/workflows/ci.yml
 [convention badge]: https://img.shields.io/badge/Conventional%20Commits-1.0.0-%23FE5196?logo=conventionalcommits&logoColor=white

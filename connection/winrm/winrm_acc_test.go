@@ -2,14 +2,30 @@ package winrm_test
 
 import (
 	"context"
+	"io"
+	"net"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
+	"github.com/d-strobel/gowindows/v2/connection/kerberos"
 	"github.com/d-strobel/gowindows/v2/connection/winrm"
+	"github.com/jcmturner/gokrb5/v8/iana/etypeID"
+	"github.com/jcmturner/gokrb5/v8/keytab"
 	"github.com/stretchr/testify/suite"
+)
+
+// Kerberos settings of the AD test machine, see docker/compose.yml and docker/krb5.conf.
+const (
+	adRealm     = "VAGRANT.LOCAL"
+	adKDCPort   = "2088"
+	adSPN       = "HTTP/win2022ad.vagrant.local"
+	adPrincipal = "vagrant"
 )
 
 // Init acceptance test suite for SSH
@@ -115,17 +131,6 @@ func (suite *WinRMAccTestSuite) TestNewConnection() {
 				},
 			},
 			{
-				"Domain Host + Username + Password + Port + http + insecure",
-				&winrm.Config{
-					Host:     suite.adHost,
-					Username: suite.adUsername,
-					Password: suite.adPassword,
-					Port:     suite.adHttpPort,
-					UseTLS:   false,
-					Insecure: true,
-				},
-			},
-			{
 				"Domain Host + Username + Password + Port + https + insecure",
 				&winrm.Config{
 					Host:     suite.adHost,
@@ -161,13 +166,13 @@ func (suite *WinRMAccTestSuite) TestNewConnection() {
 				},
 			},
 			{
-				"NTLM + Domain Host + http",
+				"NTLM + Domain Host + https",
 				&winrm.Config{
 					Host:     suite.adHost,
 					Username: suite.adUsername,
 					Password: suite.adPassword,
-					Port:     suite.adHttpPort,
-					UseTLS:   false,
+					Port:     suite.adHttpsPort,
+					UseTLS:   true,
 					Insecure: true,
 					UseNTLM:  true,
 				},
@@ -307,20 +312,24 @@ func (suite *WinRMAccTestSuite) TestClientCertificate() {
 func (suite *WinRMAccTestSuite) TestConcurrentNTLM() {
 	const goroutines, runs = 10, 5
 
+	// The AD host refuses unencrypted messages, therefore HTTP runs against the other machine.
 	tcs := []struct {
 		description string
+		host        string
+		username    string
+		password    string
 		port        int
 		useTLS      bool
 	}{
-		{"http", suite.adHttpPort, false},
-		{"https", suite.adHttpsPort, true},
+		{"http", suite.host, suite.username, suite.password, suite.httpPort, false},
+		{"https", suite.adHost, suite.adUsername, suite.adPassword, suite.adHttpsPort, true},
 	}
 	for _, tc := range tcs {
 		suite.Run(tc.description, func() {
 			conn, err := winrm.NewConnection(&winrm.Config{
-				Host:     suite.adHost,
-				Username: suite.adUsername,
-				Password: suite.adPassword,
+				Host:     tc.host,
+				Username: tc.username,
+				Password: tc.password,
 				Port:     tc.port,
 				UseTLS:   tc.useTLS,
 				Insecure: true,
@@ -337,11 +346,196 @@ func (suite *WinRMAccTestSuite) TestConcurrentNTLM() {
 					for range runs {
 						result, err := conn.Run(context.Background(), "whoami")
 						suite.NoError(err)
-						suite.Contains(result.StdOut, strings.ToLower(suite.adUsername))
+						suite.Contains(result.StdOut, strings.ToLower(tc.username))
 					}
 				}()
 			}
 			wg.Wait()
 		})
 	}
+}
+
+// TestUnencryptedRefused verifies that the AD test machine runs with AllowUnencrypted=false,
+// the Windows default. Without this the Kerberos tests over HTTP don't prove the encryption.
+func (suite *WinRMAccTestSuite) TestUnencryptedRefused() {
+	conn, err := winrm.NewConnection(&winrm.Config{
+		Host:     suite.adHost,
+		Username: suite.adUsername,
+		Password: suite.adPassword,
+		Port:     suite.adHttpPort,
+		UseNTLM:  true,
+	})
+	suite.Require().NoError(err)
+	defer func() { _ = conn.Close() }()
+
+	_, err = conn.Run(context.Background(), "whoami")
+	// The credentials are valid, see "NTLM + Domain Host + https".
+	suite.ErrorContains(err, "401")
+}
+
+// TestKerberos verifies the Kerberos authentication against the AD test machine.
+// Over HTTP the messages are encrypted.
+func (suite *WinRMAccTestSuite) TestKerberos() {
+	suite.Run("https", func() { suite.testKerberos(suite.adHttpsPort, true) })
+	suite.Run("http", func() { suite.testKerberos(suite.adHttpPort, false) })
+}
+
+func (suite *WinRMAccTestSuite) testKerberos(port int, useTLS bool) {
+	// The KDC runs on the same address as the other services of the test machine.
+	content, err := os.ReadFile("../../docker/krb5.conf")
+	suite.Require().NoError(err)
+	krb5Conf := strings.ReplaceAll(string(content), "127.0.0.1", suite.adHost)
+	krb5ConfPath := filepath.Join(suite.T().TempDir(), "krb5.conf")
+	suite.Require().NoError(os.WriteFile(krb5ConfPath, []byte(krb5Conf), 0o600))
+
+	kdcs := []string{suite.adHost + ":" + adKDCPort}
+
+	connect := func(username, password string, config kerberos.Config) *winrm.Connection {
+		if config.SPN == "" {
+			config.SPN = adSPN
+		}
+		conn, err := winrm.NewConnection(&winrm.Config{
+			Host:     suite.adHost,
+			Port:     port,
+			Username: username,
+			Password: password,
+			UseTLS:   useTLS,
+			Insecure: true,
+			Kerberos: &config,
+		})
+		suite.Require().NoError(err)
+		suite.T().Cleanup(func() { _ = conn.Close() })
+		return conn
+	}
+	whoami := func(conn *winrm.Connection) {
+		result, err := conn.Run(context.Background(), "whoami")
+		suite.NoError(err)
+		suite.Contains(result.StdOut, `vagrant\vagrant`)
+	}
+
+	suite.Run("should connect with a password and KDCs", func() {
+		whoami(connect(adPrincipal, suite.adPassword, kerberos.Config{KDCs: kdcs, Realm: adRealm}))
+	})
+
+	suite.Run("should connect with a password and krb5.conf", func() {
+		whoami(connect(adPrincipal, suite.adPassword, kerberos.Config{Krb5ConfPath: krb5ConfPath}))
+	})
+
+	suite.Run("should connect with a keytab", func() {
+		kt := keytab.New()
+		// The key is derived with the salt "<realm><name>". The user of the test machine was a
+		// local user before the promotion, its salt still contains the computer name.
+		suite.Require().NoError(kt.AddEntry(adPrincipal, "WIN2022AD", suite.adPassword, time.Now(), 1, etypeID.AES256_CTS_HMAC_SHA1_96))
+		kt.Entries[0].Principal.Realm = adRealm
+		b, err := kt.Marshal()
+		suite.Require().NoError(err)
+
+		whoami(connect(adPrincipal, "", kerberos.Config{Krb5Conf: krb5Conf, Keytab: b}))
+	})
+
+	suite.Run("should connect with a credential cache", func() {
+		if _, err := exec.LookPath("kinit"); err != nil {
+			suite.T().Skip("kinit is not installed")
+		}
+		ccache := "FILE:" + filepath.Join(suite.T().TempDir(), "ccache")
+		cmd := exec.Command("kinit", "-c", ccache, adPrincipal+"@"+adRealm) //nolint:gosec // test fixtures
+		cmd.Env = append(os.Environ(), "KRB5_CONFIG="+krb5ConfPath)
+		cmd.Stdin = strings.NewReader(suite.adPassword)
+		out, err := cmd.CombinedOutput()
+		suite.Require().NoError(err, string(out))
+
+		whoami(connect("", "", kerberos.Config{Krb5ConfPath: krb5ConfPath, CCachePath: ccache}))
+	})
+
+	suite.Run("should run commands in parallel", func() {
+		conn := connect(adPrincipal, suite.adPassword, kerberos.Config{KDCs: kdcs, Realm: adRealm})
+		var wg sync.WaitGroup
+		for range 10 {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				for range 5 {
+					whoami(conn)
+				}
+			}()
+		}
+		wg.Wait()
+	})
+
+	suite.Run("should return a large output", func() {
+		conn := connect(adPrincipal, suite.adPassword, kerberos.Config{KDCs: kdcs, Realm: adRealm})
+		result, err := conn.RunWithPowershell(context.Background(), "'x' * 1MB")
+		suite.NoError(err)
+		suite.Equal(strings.Repeat("x", 1<<20), strings.TrimSpace(result.StdOut))
+	})
+
+	suite.Run("should reconnect after the connection was closed", func() {
+		proxyPort, drop := suite.proxy(net.JoinHostPort(suite.adHost, strconv.Itoa(port)))
+		conn, err := winrm.NewConnection(&winrm.Config{
+			Host:     "127.0.0.1",
+			Port:     proxyPort,
+			Username: adPrincipal,
+			Password: suite.adPassword,
+			UseTLS:   useTLS,
+			Insecure: true,
+			Kerberos: &kerberos.Config{KDCs: kdcs, Realm: adRealm, SPN: adSPN},
+		})
+		suite.Require().NoError(err)
+		defer func() { _ = conn.Close() }()
+
+		whoami(conn)
+		drop()
+		whoami(conn)
+	})
+
+	suite.Run("should fail with a wrong password", func() {
+		conn := connect(adPrincipal, "wrong", kerberos.Config{KDCs: kdcs, Realm: adRealm})
+		_, err := conn.Run(context.Background(), "whoami")
+		suite.ErrorContains(err, "winrm: kerberos:")
+	})
+}
+
+// proxy forwards TCP connections to addr. It returns its port and a function which closes all
+// connections, like an idle timeout does.
+func (suite *WinRMAccTestSuite) proxy(addr string) (int, func()) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	suite.Require().NoError(err)
+
+	var mu sync.Mutex
+	var conns []net.Conn
+	drop := func() {
+		mu.Lock()
+		defer mu.Unlock()
+		for _, c := range conns {
+			_ = c.Close()
+		}
+		conns = nil
+		// Give the client time to notice.
+		time.Sleep(100 * time.Millisecond)
+	}
+	suite.T().Cleanup(func() {
+		_ = listener.Close()
+		drop()
+	})
+
+	go func() {
+		for {
+			client, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			server, err := net.Dial("tcp", addr)
+			if err != nil {
+				_ = client.Close()
+				continue
+			}
+			mu.Lock()
+			conns = append(conns, client, server)
+			mu.Unlock()
+			go func() { _, _ = io.Copy(server, client) }()
+			go func() { _, _ = io.Copy(client, server) }()
+		}
+	}()
+
+	return listener.Addr().(*net.TCPAddr).Port, drop
 }
