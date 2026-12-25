@@ -29,7 +29,7 @@ func key(b byte) types.EncryptionKey {
 }
 
 // apRep answers an AP-REQ token like the server does.
-func apRep(t *testing.T, apReq []byte, sessionKey types.EncryptionKey, modify func(*messages.EncAPRepPart)) []byte {
+func apRep(t testing.TB, apReq []byte, sessionKey types.EncryptionKey, modify func(*messages.EncAPRepPart)) []byte {
 	t.Helper()
 
 	var token spnego.KRB5Token
@@ -45,6 +45,13 @@ func apRep(t *testing.T, apReq []byte, sessionKey types.EncryptionKey, modify fu
 	require.NoError(t, err)
 	encPart, err := crypto.GetEncryptedData(asn1tools.AddASNAppTag(plain, asnAppTag.EncAPRepPart), sessionKey, keyusage.AP_REP_ENCPART, 0)
 	require.NoError(t, err)
+	return apRepToken(t, encPart)
+}
+
+// apRepToken builds the GSS-API token of an AP-REP.
+func apRepToken(t testing.TB, encPart types.EncryptedData) []byte {
+	t.Helper()
+
 	rep, err := asn1.Marshal(messages.APRep{PVNO: 5, MsgType: msgtype.KRB_AP_REP, EncPart: encPart})
 	require.NoError(t, err)
 
@@ -56,7 +63,7 @@ func apRep(t *testing.T, apReq []byte, sessionKey types.EncryptionKey, modify fu
 }
 
 // acceptorWrap builds the wrap token of the server like Windows does.
-func acceptorWrap(t *testing.T, k types.EncryptionKey, flags byte, seq uint64, payload []byte) []byte {
+func acceptorWrap(t testing.TB, k types.EncryptionKey, flags byte, seq uint64, payload []byte) []byte {
 	t.Helper()
 
 	header := []byte{0x05, 0x04, flags, 0xff, 0, 0, 0, 0}
@@ -140,6 +147,21 @@ func (suite *ContextUnitTestSuite) TestContext() {
 		rep := apRep(suite.T(), apReq, suite.sessionKey, nil)
 		c.sessionKey = key(3)
 		suite.ErrorContains(c.Accept(rep), "decrypt AP-REP")
+	})
+
+	suite.Run("rejects a short cipher text without panic", func() {
+		for _, etype := range []int32{
+			etypeID.AES128_CTS_HMAC_SHA1_96, etypeID.AES256_CTS_HMAC_SHA1_96,
+			etypeID.AES128_CTS_HMAC_SHA256_128, etypeID.AES256_CTS_HMAC_SHA384_192,
+			etypeID.DES3_CBC_SHA1_KD, etypeID.RC4_HMAC,
+		} {
+			e, err := crypto.GetEtype(etype)
+			suite.Require().NoError(err)
+			c := Context{sessionKey: types.EncryptionKey{KeyType: etype, KeyValue: make([]byte, e.GetKeyByteSize())}}
+			for length := range 64 {
+				suite.Error(c.Accept(apRepToken(suite.T(), types.EncryptedData{EType: etype, Cipher: make([]byte, length)})), "etype %d, length %d", etype, length)
+			}
+		}
 	})
 
 	suite.Run("rejects other tokens", func() {
