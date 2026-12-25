@@ -131,17 +131,6 @@ func (suite *WinRMAccTestSuite) TestNewConnection() {
 				},
 			},
 			{
-				"Domain Host + Username + Password + Port + http + insecure",
-				&winrm.Config{
-					Host:     suite.adHost,
-					Username: suite.adUsername,
-					Password: suite.adPassword,
-					Port:     suite.adHttpPort,
-					UseTLS:   false,
-					Insecure: true,
-				},
-			},
-			{
 				"Domain Host + Username + Password + Port + https + insecure",
 				&winrm.Config{
 					Host:     suite.adHost,
@@ -177,13 +166,13 @@ func (suite *WinRMAccTestSuite) TestNewConnection() {
 				},
 			},
 			{
-				"NTLM + Domain Host + http",
+				"NTLM + Domain Host + https",
 				&winrm.Config{
 					Host:     suite.adHost,
 					Username: suite.adUsername,
 					Password: suite.adPassword,
-					Port:     suite.adHttpPort,
-					UseTLS:   false,
+					Port:     suite.adHttpsPort,
+					UseTLS:   true,
 					Insecure: true,
 					UseNTLM:  true,
 				},
@@ -323,20 +312,24 @@ func (suite *WinRMAccTestSuite) TestClientCertificate() {
 func (suite *WinRMAccTestSuite) TestConcurrentNTLM() {
 	const goroutines, runs = 10, 5
 
+	// The AD host refuses unencrypted messages, therefore HTTP runs against the other machine.
 	tcs := []struct {
 		description string
+		host        string
+		username    string
+		password    string
 		port        int
 		useTLS      bool
 	}{
-		{"http", suite.adHttpPort, false},
-		{"https", suite.adHttpsPort, true},
+		{"http", suite.host, suite.username, suite.password, suite.httpPort, false},
+		{"https", suite.adHost, suite.adUsername, suite.adPassword, suite.adHttpsPort, true},
 	}
 	for _, tc := range tcs {
 		suite.Run(tc.description, func() {
 			conn, err := winrm.NewConnection(&winrm.Config{
-				Host:     suite.adHost,
-				Username: suite.adUsername,
-				Password: suite.adPassword,
+				Host:     tc.host,
+				Username: tc.username,
+				Password: tc.password,
 				Port:     tc.port,
 				UseTLS:   tc.useTLS,
 				Insecure: true,
@@ -353,13 +346,31 @@ func (suite *WinRMAccTestSuite) TestConcurrentNTLM() {
 					for range runs {
 						result, err := conn.Run(context.Background(), "whoami")
 						suite.NoError(err)
-						suite.Contains(result.StdOut, strings.ToLower(suite.adUsername))
+						suite.Contains(result.StdOut, strings.ToLower(tc.username))
 					}
 				}()
 			}
 			wg.Wait()
 		})
 	}
+}
+
+// TestUnencryptedRefused verifies that the AD test machine runs with AllowUnencrypted=false,
+// the Windows default. Without this the Kerberos tests over HTTP don't prove the encryption.
+func (suite *WinRMAccTestSuite) TestUnencryptedRefused() {
+	conn, err := winrm.NewConnection(&winrm.Config{
+		Host:     suite.adHost,
+		Username: suite.adUsername,
+		Password: suite.adPassword,
+		Port:     suite.adHttpPort,
+		UseNTLM:  true,
+	})
+	suite.Require().NoError(err)
+	defer func() { _ = conn.Close() }()
+
+	_, err = conn.Run(context.Background(), "whoami")
+	// The credentials are valid, see "NTLM + Domain Host + https".
+	suite.ErrorContains(err, "401")
 }
 
 // TestKerberos verifies the Kerberos authentication against the AD test machine.

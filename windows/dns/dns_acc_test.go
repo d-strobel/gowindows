@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/d-strobel/gowindows/v2/connection/kerberos"
 	"github.com/d-strobel/gowindows/v2/connection/ssh"
 	"github.com/d-strobel/gowindows/v2/connection/winrm"
 	"github.com/d-strobel/gowindows/v2/windows/dns"
@@ -50,15 +51,18 @@ func (suite *DnsAccTestSuite) SetupSuite() {
 	suite.Require().NoError(err)
 
 	// Setup WinRM connection
-	// Basic authentication only works with local accounts, therefore NTLM is needed.
+	// The test machine refuses unencrypted messages, Kerberos encrypts them over HTTP.
+	// The KDC runs on the same address as the other services, see docker/compose.yml.
 	winRMConfig := &winrm.Config{
 		Host:     suite.host,
-		Username: suite.username,
+		Username: "vagrant",
 		Password: suite.password,
-		UseTLS:   false,
-		Insecure: true,
-		UseNTLM:  true,
 		Port:     suite.winRMPort,
+		Kerberos: &kerberos.Config{
+			KDCs:  []string{suite.host + ":2088"},
+			Realm: "VAGRANT.LOCAL",
+			SPN:   "HTTP/win2022ad.vagrant.local",
+		},
 	}
 	winRMConn, err := winrm.NewConnection(winRMConfig)
 	suite.Require().NoError(err)

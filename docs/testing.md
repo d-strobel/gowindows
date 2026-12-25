@@ -16,6 +16,14 @@ see [`docker/compose.yml`](../docker/compose.yml):
 - `win2022sc`: Windows Server 2022 Core
 - `win2022ad`: Windows Server 2022 Core as domain controller of `vagrant.local`
 
+`win2022sc` accepts unencrypted WinRM messages (`AllowUnencrypted=true`), `win2022ad` keeps the
+Windows default `false`. Over HTTP, `win2022ad` therefore only works with Kerberos.
+If your `win2022ad` machine was installed before, run this once on it or recreate it:
+
+```powershell
+Set-Item -Path WSMan:\localhost\Service\AllowUnencrypted -Value $false
+```
+
 Prerequisites:
 
 - Docker or Podman on a Linux host with KVM (`/dev/kvm`)

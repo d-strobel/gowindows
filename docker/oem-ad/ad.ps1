@@ -18,6 +18,10 @@ $sshdConfig = 'C:\ProgramData\ssh\sshd_config'
 (Get-Content $sshdConfig) -replace '^#GSSAPIAuthentication no', 'GSSAPIAuthentication yes' |
     Set-Content -Encoding ascii $sshdConfig
 
+# Refuse unencrypted WinRM messages like a default Windows installation. setup.ps1 allows them,
+# the standalone machine keeps that for the tests of basic auth and NTLM over HTTP.
+Set-Item -Path WSMan:\localhost\Service\AllowUnencrypted -Value $false
+
 # Only used for the Directory Services Restore Mode, must meet the complexity requirements.
 $dsrmPassword = ConvertTo-SecureString -String 'Dsrm-Passw0rd!' -AsPlainText -Force
 
