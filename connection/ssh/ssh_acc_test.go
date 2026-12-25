@@ -16,6 +16,12 @@ import (
 	"golang.org/x/crypto/ssh/knownhosts"
 )
 
+// Throwaway key for the test machines, see docker/oem/authorized_keys.
+const (
+	encryptedKeyPath       = "./fixtures/ed25519_encrypted"
+	encryptedKeyPassphrase = "gowindows"
+)
+
 // Init acceptance test suite for SSH
 type SSHAccTestSuite struct {
 	suite.Suite
@@ -173,6 +179,21 @@ func (suite *SSHAccTestSuite) TestNewConnection() {
 
 		conn, err := ssh.NewConnection(&sshConfig)
 		suite.NoError(err)
+		_ = conn.Close()
+	})
+
+	suite.Run("should establish a connection via passphrase protected privatekey", func() {
+		sshConfig := ssh.Config{
+			Host:                 suite.host,
+			Port:                 suite.port,
+			Username:             suite.username,
+			PrivateKeyPath:       encryptedKeyPath,
+			PrivateKeyPassphrase: encryptedKeyPassphrase,
+			Insecure:             true,
+		}
+
+		conn, err := ssh.NewConnection(&sshConfig)
+		suite.Require().NoError(err)
 		_ = conn.Close()
 	})
 

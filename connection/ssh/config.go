@@ -37,6 +37,9 @@ type Config struct {
 	PrivateKey string
 	// PrivateKeyPath is the path to a PEM encoded private key file used for public key authentication.
 	PrivateKeyPath string
+	// PrivateKeyPassphrase decrypts a passphrase protected PrivateKey or PrivateKeyPath.
+	// Setting it for an unprotected key is an error.
+	PrivateKeyPassphrase string
 	// HostKey is the expected public host key in authorized_keys format,
 	// e.g. "ssh-ed25519 AAAAC3...". Takes precedence over HostKeyFingerprint and KnownHostsPath.
 	HostKey string
@@ -69,6 +72,10 @@ type Config struct {
 func (config *Config) validate() error {
 	if (config.Host == "" || config.Username == "") || (config.Password == "" && config.PrivateKey == "" && config.PrivateKeyPath == "") {
 		return fmt.Errorf("ssh: Config parameter 'Host', 'Username' and one of 'Password', 'PrivateKey', 'PrivateKeyPath' must be set")
+	}
+
+	if config.PrivateKeyPassphrase != "" && config.PrivateKey == "" && config.PrivateKeyPath == "" {
+		return fmt.Errorf("ssh: Config parameter 'PrivateKeyPassphrase' requires 'PrivateKey' or 'PrivateKeyPath'")
 	}
 
 	if config.HostKeyFingerprint != "" && !strings.HasPrefix(config.HostKeyFingerprint, "SHA256:") {
@@ -155,20 +162,8 @@ func (config *Config) authenticationMethod() ([]ssh.AuthMethod, error) {
 	authMethod := []ssh.AuthMethod{}
 
 	// Private key authentication
-	if config.PrivateKey != "" {
-		signer, err := ssh.ParsePrivateKey([]byte(config.PrivateKey))
-		if err != nil {
-			return nil, err
-		}
-
-		authMethod = append(authMethod, ssh.PublicKeys(signer))
-	} else if config.PrivateKeyPath != "" {
-		privateKey, err := os.ReadFile(config.PrivateKeyPath)
-		if err != nil {
-			return nil, err
-		}
-
-		signer, err := ssh.ParsePrivateKey(privateKey)
+	if config.PrivateKey != "" || config.PrivateKeyPath != "" {
+		signer, err := config.signer()
 		if err != nil {
 			return nil, err
 		}
@@ -182,4 +177,21 @@ func (config *Config) authenticationMethod() ([]ssh.AuthMethod, error) {
 	}
 
 	return authMethod, nil
+}
+
+// signer parses the private key from PrivateKey or PrivateKeyPath.
+func (config *Config) signer() (ssh.Signer, error) {
+	privateKey := []byte(config.PrivateKey)
+	if config.PrivateKey == "" {
+		var err error
+		if privateKey, err = os.ReadFile(config.PrivateKeyPath); err != nil {
+			return nil, err
+		}
+	}
+
+	if config.PrivateKeyPassphrase != "" {
+		return ssh.ParsePrivateKeyWithPassphrase(privateKey, []byte(config.PrivateKeyPassphrase))
+	}
+
+	return ssh.ParsePrivateKey(privateKey)
 }
