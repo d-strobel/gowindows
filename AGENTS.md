@@ -33,7 +33,7 @@ removes its own objects.
 
 - Verify: `make test`, `go test -short -race ./...`, `golangci-lint run ./...`,
   `go vet -tags acceptance ./...`
-- Acceptance tests need the Windows machines (README). Say so if you didn't run them.
+- Acceptance tests need the Windows machines (docs/testing.md). Say so if you didn't run them.
 - No `Parallel()` in testify suites.
 - Interface changed: `go generate`. Don't edit mocks or `CHANGELOG.md` by hand.
 - A new connection type must support `OnCommand` and `MaxConcurrentCommands`.

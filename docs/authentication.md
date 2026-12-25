@@ -1,0 +1,30 @@
+# Authentication
+
+## SSH with Kerberos
+
+Set `Kerberos` to authenticate with gssapi-with-mic. The server needs
+`GSSAPIAuthentication yes` in `sshd_config` (Windows Server 2022 or later).
+
+```go
+sshConfig := &ssh.Config{
+	Host:     "winsrv.example.com", // FQDN, or set Kerberos.SPN
+	Username: "admin@example.com",  // login name of the server
+	Password: "secret",             // only sent to the KDC
+	Kerberos: &kerberos.Config{
+		KDCs:     []string{"dc01.example.com"},
+		Realm:    "EXAMPLE.COM",
+		Username: "admin", // principal without realm
+	},
+}
+```
+
+Instead of the password a keytab (`Keytab`, `KeytabPath`) or a credential cache
+of `kinit` (`CCachePath`, FILE caches only) can be used, instead of `KDCs` a
+krb5.conf (`Krb5Conf`, `Krb5ConfPath`). See the documentation of `kerberos.Config`.
+
+## WinRM
+
+> **Warning:** WinRM defaults to Basic authentication over HTTP, which sends the
+> credentials in clear text. Set `UseTLS` in production. NTLM (`UseNTLM`) and
+> client certificates (`ClientCert`, `ClientKey`) are also supported, see the
+> documentation of `winrm.Config`.
