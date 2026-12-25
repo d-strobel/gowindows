@@ -3,7 +3,6 @@
 <!-- Badges -->
 
 [![CI][ci badge]][ci page] [![GoDoc][godoc badge]][godoc page]
-[![GoReport][goreport badge]][goreport page]
 [![Conventional Commits][convention badge]][convention page]
 
 ![logo](images/logo/gowindows-icon_250.png)
@@ -224,8 +223,6 @@ This project is licensed under the
 
 [godoc badge]: https://pkg.go.dev/badge/github.com/d-strobel/gowindows/v2
 [godoc page]: https://pkg.go.dev/github.com/d-strobel/gowindows/v2
-[goreport badge]: https://goreportcard.com/badge/github.com/d-strobel/gowindows/v2
-[goreport page]: https://goreportcard.com/report/github.com/d-strobel/gowindows/v2
 [ci badge]: https://github.com/d-strobel/gowindows/actions/workflows/ci.yml/badge.svg
 [ci page]: https://github.com/d-strobel/gowindows/actions/workflows/ci.yml
 [convention badge]: https://img.shields.io/badge/Conventional%20Commits-1.0.0-%23FE5196?logo=conventionalcommits&logoColor=white
