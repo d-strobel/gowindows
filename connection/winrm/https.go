@@ -19,6 +19,22 @@ import (
 
 const soapContentType = "application/soap+xml"
 
+// maxResponseSize limits the body of a response. WinRM splits the output of a command, the client
+// requests envelopes of 150 KiB, so this is far above any legitimate response.
+const maxResponseSize = 4 << 20
+
+// errResponseTooLarge must not be wrapped with the HTTP status, it is not transient.
+var errResponseTooLarge = errors.New("winrm: response exceeds 4 MiB")
+
+// readBody reads a response body of at most maxResponseSize bytes.
+func readBody(body io.Reader) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(body, maxResponseSize+1))
+	if len(data) > maxResponseSize {
+		return nil, errResponseTooLarge
+	}
+	return data, err
+}
+
 // newTLSConfig returns the server verification settings of the endpoint.
 func newTLSConfig(endpoint *winrm.Endpoint) (*tls.Config, error) {
 	tlsConfig := &tls.Config{
@@ -73,7 +89,10 @@ func doSOAP(client *http.Client, req *http.Request) (string, error) {
 		return "", fmt.Errorf("http response error: %d - invalid content type", resp.StatusCode)
 	}
 
-	body, err := io.ReadAll(resp.Body)
+	body, err := readBody(resp.Body)
+	if errors.Is(err, errResponseTooLarge) {
+		return "", err
+	}
 	if err != nil {
 		return "", fmt.Errorf("http response error: %d - %w", resp.StatusCode, err)
 	}

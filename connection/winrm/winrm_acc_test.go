@@ -117,6 +117,8 @@ func (suite *WinRMAccTestSuite) TestNewConnection() {
 					Port:     suite.httpPort,
 					UseTLS:   false,
 					Insecure: true,
+
+					AllowUnencrypted: true,
 				},
 			},
 			{
@@ -151,6 +153,8 @@ func (suite *WinRMAccTestSuite) TestNewConnection() {
 					UseTLS:   false,
 					Insecure: true,
 					UseNTLM:  true,
+
+					AllowUnencrypted: true,
 				},
 			},
 			{
@@ -215,6 +219,8 @@ func (suite *WinRMAccTestSuite) TestNewConnection() {
 					Port:     suite.httpsPort,
 					UseTLS:   false,
 					Insecure: true,
+
+					AllowUnencrypted: true,
 				},
 			},
 			{
@@ -252,6 +258,8 @@ func (suite *WinRMAccTestSuite) TestRun() {
 			Port:     suite.httpPort,
 			UseTLS:   false,
 			Insecure: true,
+
+			AllowUnencrypted: true,
 		}
 		conn, err := winrm.NewConnection(winRMConfig)
 		suite.NoError(err)
@@ -270,6 +278,8 @@ func (suite *WinRMAccTestSuite) TestRun() {
 			Port:     suite.httpPort,
 			UseTLS:   false,
 			Insecure: true,
+
+			AllowUnencrypted: true,
 		}
 		conn, err := winrm.NewConnection(winRMConfig)
 		suite.NoError(err)
@@ -334,6 +344,8 @@ func (suite *WinRMAccTestSuite) TestConcurrentNTLM() {
 				UseTLS:   tc.useTLS,
 				Insecure: true,
 				UseNTLM:  true,
+
+				AllowUnencrypted: !tc.useTLS,
 			})
 			suite.Require().NoError(err)
 			defer func() { _ = conn.Close() }()
@@ -364,6 +376,8 @@ func (suite *WinRMAccTestSuite) TestUnencryptedRefused() {
 		Password: suite.adPassword,
 		Port:     suite.adHttpPort,
 		UseNTLM:  true,
+
+		AllowUnencrypted: true,
 	})
 	suite.Require().NoError(err)
 	defer func() { _ = conn.Close() }()

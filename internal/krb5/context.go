@@ -86,6 +86,14 @@ func (c *Context) Accept(b []byte) error {
 		return errors.New("krb5: server token is not an AP-REP")
 	}
 
+	// gokrb5 panics on a too short cipher text.
+	sessionEtype, err := crypto.GetEtype(c.sessionKey.KeyType)
+	if err != nil {
+		return fmt.Errorf("krb5: decrypt AP-REP: %w", err)
+	}
+	if len(token.APRep.EncPart.Cipher) < sessionEtype.GetConfounderByteSize()+sessionEtype.GetHMACBitLength()/8 {
+		return errors.New("krb5: decrypt AP-REP: cipher text is too short")
+	}
 	plain, err := crypto.DecryptEncPart(token.APRep.EncPart, c.sessionKey, keyusage.AP_REP_ENCPART)
 	if err != nil {
 		return fmt.Errorf("krb5: decrypt AP-REP: %w", err)

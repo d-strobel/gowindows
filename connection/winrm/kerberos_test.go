@@ -38,12 +38,13 @@ func (suite *WinRMUnitTestSuite) tlsServer(handler http.HandlerFunc) *winrm.Endp
 func (suite *WinRMUnitTestSuite) TestKerberosTransport() {
 	var requests int
 	status := http.StatusOK
+	body := "response"
 	endpoint := suite.tlsServer(func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		suite.Equal("Negotiate token", r.Header.Get("Authorization"))
 		w.Header().Set("Content-Type", soapContentType)
 		w.WriteHeader(status)
-		_, _ = w.Write([]byte("response"))
+		_, _ = w.Write([]byte(body))
 	})
 
 	var authorizeErr error
@@ -64,6 +65,17 @@ func (suite *WinRMUnitTestSuite) TestKerberosTransport() {
 		_, err := transport.Post(nil, soap.NewMessage())
 		suite.EqualError(err, "http error 503: response")
 		suite.True(winerror.IsTransient(err))
+	})
+
+	suite.Run("should reject a too large response", func() {
+		for _, status = range []int{http.StatusOK, http.StatusServiceUnavailable} {
+			body = strings.Repeat("x", maxResponseSize+1)
+			response, err := transport.Post(nil, soap.NewMessage())
+			suite.ErrorIs(err, errResponseTooLarge)
+			suite.False(winerror.IsTransient(err))
+			suite.Empty(response)
+		}
+		body = "response"
 	})
 
 	suite.Run("should not send a request if the authorization fails", func() {
@@ -101,6 +113,7 @@ type negotiateServer struct {
 	plain       bool // answer without encryption
 	forget      bool // forget the context before the next request
 	alwaysLost  bool // never remember a context
+	tooLarge    bool // answer with a too large body
 	serverToken string
 }
 
@@ -143,6 +156,12 @@ func (s *negotiateServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	message, err := decryptMessage(fakeUnwrap, body)
 	s.suite.NoError(err)
 
+	if s.tooLarge {
+		w.Header().Set("Content-Type", encryptedContentType)
+		w.WriteHeader(s.status)
+		_, _ = w.Write(make([]byte, maxResponseSize+1))
+		return
+	}
 	if s.plain {
 		w.Header().Set("Content-Type", soapContentType)
 		w.WriteHeader(s.status)
@@ -257,6 +276,15 @@ func (suite *WinRMUnitTestSuite) TestKerberosEncryption() {
 		_, err = transport.Post(nil, message)
 		suite.NoError(err)
 		suite.Equal(2, server.handshakes)
+	})
+
+	suite.Run("should reject a too large response", func() {
+		server, transport := suite.negotiate()
+		server.tooLarge, server.status = true, http.StatusServiceUnavailable
+		_, err := transport.Post(nil, message)
+		suite.ErrorIs(err, errResponseTooLarge)
+		suite.False(winerror.IsTransient(err))
+		suite.Equal(1, server.requests)
 	})
 
 	suite.Run("should not send the message to an unverified server", func() {

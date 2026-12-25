@@ -25,9 +25,9 @@ const (
 // The authentication method is chosen as follows: Kerberos if Kerberos is set, client certificate
 // if ClientCert and ClientKey are set, NTLM if UseNTLM is set, Basic otherwise.
 //
-// Warning: Basic authentication (the default) over HTTP (UseTLS is false, the default) sends the
-// username and password in clear text, and the commands and their output are not encrypted either.
-// Use UseTLS or Kerberos in production.
+// Basic and NTLM over HTTP (UseTLS is false, the default) don't encrypt the commands and their output,
+// and Basic (the default) sends the username and password in clear text. Both are rejected unless
+// AllowUnencrypted is set. Use UseTLS or Kerberos in production.
 type Config struct {
 	// Host is the hostname or IP address of the remote server. Required.
 	Host string
@@ -42,6 +42,9 @@ type Config struct {
 	Password string
 	// UseTLS connects via HTTPS instead of HTTP.
 	UseTLS bool
+	// AllowUnencrypted permits Basic and NTLM authentication over HTTP. Do not use in production.
+	// Not needed with UseTLS or Kerberos, which encrypt the messages.
+	AllowUnencrypted bool
 	// Insecure disables the server certificate verification. Do not use in production.
 	// Takes precedence over CACert.
 	Insecure bool
@@ -55,12 +58,12 @@ type Config struct {
 	// ClientKey is the PEM encoded private key belonging to ClientCert.
 	ClientKey string
 	// UseNTLM authenticates with NTLM instead of Basic, so the password is not sent to the server.
-	// NTLM message encryption is not supported: over HTTP the server must allow unencrypted
-	// traffic (AllowUnencrypted), so prefer UseTLS.
+	// NTLM message encryption is not supported: over HTTP AllowUnencrypted must be set and the
+	// server must allow unencrypted traffic, so prefer UseTLS.
 	UseNTLM bool
 	// Kerberos enables Kerberos authentication instead of all other methods.
 	// Over HTTP the messages are encrypted with Kerberos (AES only), so the server setting
-	// AllowUnencrypted can stay disabled.
+	// AllowUnencrypted can stay disabled. Config.AllowUnencrypted is not needed.
 	// Channel binding is not supported, so the server setting CbtHardeningLevel must not be
 	// "Strict". Requests to the KDC are not covered by Timeout.
 	// Nil disables Kerberos.
@@ -105,6 +108,10 @@ func (config *Config) validate() error {
 
 	if config.Host == "" || config.Username == "" || config.Password == "" {
 		return errors.New("winrm: Config parameter 'Host', 'Username', and 'Password' must be set")
+	}
+
+	if !config.UseTLS && !config.AllowUnencrypted {
+		return errors.New("winrm: unencrypted HTTP is disabled, set 'UseTLS', 'Kerberos' or 'AllowUnencrypted'")
 	}
 
 	return nil
