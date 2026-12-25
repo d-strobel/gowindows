@@ -71,9 +71,9 @@ func main() {
 
 ### Multi Client with a WinRM Connection
 
-> **Warning:** WinRM defaults to Basic authentication over HTTP, which sends the
-> credentials in clear text. Set `UseTLS` or `Kerberos` in production, see
-> [authentication](#authentication).
+> **Note:** WinRM defaults to Basic authentication over HTTP, which sends the
+> credentials in clear text and is therefore rejected. Set `UseTLS` or `Kerberos`,
+> see [authentication](#authentication). `AllowUnencrypted` permits it for tests.
 
 ```go
 package main
@@ -92,6 +92,7 @@ func main() {
 		Host:     "winsrv",
 		Username: "vagrant",
 		Password: "vagrant",
+		UseTLS:   true,
 	}
 
 	// Create a new connection.
@@ -145,8 +146,8 @@ module of what you manage (`Microsoft.PowerShell.LocalAccounts`, `DnsServer`,
 
 | WinRM method       | `winrm.Config`                         | Server requirement                                                     |
 | ------------------ | -------------------------------------- | ---------------------------------------------------------------------- |
-| Basic (default)    | `Username`, `Password`                 | Local account, `Auth\Basic` enabled, over HTTP `AllowUnencrypted`      |
-| NTLM               | `UseNTLM`                              | Over HTTP `AllowUnencrypted`                                           |
+| Basic (default)    | `Username`, `Password`                 | Local account, `Auth\Basic` enabled, over HTTP `AllowUnencrypted` (both) |
+| NTLM               | `UseNTLM`                              | Over HTTP `AllowUnencrypted` (both)                                    |
 | Client certificate | `ClientCert`, `ClientKey`, `UseTLS`    | Local account, `Auth\Certificate` enabled with a certificate mapping   |
 | Kerberos           | `Kerberos`                             | Domain member, over HTTPS `CbtHardeningLevel` not `Strict`             |
 

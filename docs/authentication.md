@@ -49,7 +49,10 @@ The keytab, credential cache and krb5.conf options are the same as for SSH.
 
 ### Other methods
 
-> **Warning:** WinRM defaults to Basic authentication over HTTP, which sends the
-> credentials in clear text. Set `UseTLS` or `Kerberos` in production. NTLM (`UseNTLM`) and
-> client certificates (`ClientCert`, `ClientKey`) are also supported, see the
-> documentation of `winrm.Config`.
+NTLM (`UseNTLM`) and client certificates (`ClientCert`, `ClientKey`) are also
+supported, see the documentation of `winrm.Config`.
+
+> **Warning:** Basic (the default) and NTLM over HTTP are rejected unless
+> `AllowUnencrypted` is set, because the commands and their output are not
+> encrypted and Basic sends the credentials in clear text. Set `UseTLS` or
+> `Kerberos` in production.

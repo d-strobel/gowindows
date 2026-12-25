@@ -56,6 +56,8 @@ func (suite *LocalAccTestSuite) SetupSuite() {
 		UseTLS:   false,
 		Insecure: true,
 		Port:     suite.winRMPort,
+
+		AllowUnencrypted: true,
 	}
 	winRMConn, err := winrm.NewConnection(winRMConfig)
 	suite.Require().NoError(err)

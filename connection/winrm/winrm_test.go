@@ -35,7 +35,7 @@ func TestWinRMUnitTestSuite(t *testing.T) {
 }
 
 func (suite *WinRMUnitTestSuite) TestNewConnectionDoesNotMutateConfig() {
-	config := &Config{Host: "localhost", Username: "u", Password: "p"}
+	config := &Config{Host: "localhost", Username: "u", Password: "p", AllowUnencrypted: true}
 	want := *config
 
 	_, err := NewConnection(config)
@@ -98,6 +98,7 @@ func (suite *WinRMUnitTestSuite) authHeader(config *Config, useTLS bool) ([]stri
 	config.Port, err = strconv.Atoi(port)
 	suite.Require().NoError(err)
 	config.UseTLS = useTLS
+	config.AllowUnencrypted = !useTLS
 
 	conn, err := NewConnection(config)
 	suite.Require().NoError(err)
@@ -160,7 +161,7 @@ func (suite *WinRMUnitTestSuite) TestRunCallsCommandHook() {
 	var got []connection.CommandInfo
 	// Port 1 on localhost is closed, so Run fails with a transport error.
 	conn, err := NewConnection(&Config{
-		Host: "127.0.0.1", Port: 1, Username: "u", Password: "p",
+		Host: "127.0.0.1", Port: 1, Username: "u", Password: "p", AllowUnencrypted: true,
 		OnCommand: func(_ context.Context, info connection.CommandInfo) { got = append(got, info) },
 	})
 	suite.Require().NoError(err)
@@ -172,7 +173,7 @@ func (suite *WinRMUnitTestSuite) TestRunCallsCommandHook() {
 }
 
 func (suite *WinRMUnitTestSuite) TestRunMaxConcurrentCommands() {
-	c, err := NewConnection(&Config{Host: "localhost", Username: "u", Password: "p", MaxConcurrentCommands: 1})
+	c, err := NewConnection(&Config{Host: "localhost", Username: "u", Password: "p", UseTLS: true, MaxConcurrentCommands: 1})
 	suite.Require().NoError(err)
 
 	// Occupy the only slot, so Run must give up without contacting the server.

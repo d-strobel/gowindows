@@ -81,6 +81,8 @@ func (suite *GowindowsAccTestSuite) TestNewClient() {
 			Port:     suite.httpPort,
 			Username: suite.username,
 			Password: suite.password,
+
+			AllowUnencrypted: true,
 		}
 
 		conn, err := winrm.NewConnection(winrmConfig)

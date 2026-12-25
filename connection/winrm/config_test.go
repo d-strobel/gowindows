@@ -10,12 +10,16 @@ func (suite *WinRMUnitTestSuite) TestValidate() {
 			config      *Config
 		}{
 			{
-				"Host + Username + Password",
-				&Config{
-					Host:     "test",
-					Username: "test",
-					Password: "test",
-				},
+				"Basic over HTTP with AllowUnencrypted",
+				&Config{Host: "test", Username: "test", Password: "test", AllowUnencrypted: true},
+			},
+			{
+				"NTLM over HTTP with AllowUnencrypted",
+				&Config{Host: "test", Username: "test", Password: "test", UseNTLM: true, AllowUnencrypted: true},
+			},
+			{
+				"NTLM over HTTPS",
+				&Config{Host: "test", Username: "test", Password: "test", UseNTLM: true, UseTLS: true},
 			},
 			{
 				"Host + Username + Password + Port + UseTLS + Insecure + Timeout",
@@ -60,6 +64,14 @@ func (suite *WinRMUnitTestSuite) TestValidate() {
 					Host:     "test",
 					Password: "test",
 				},
+			},
+			{
+				"Basic over HTTP without AllowUnencrypted",
+				&Config{Host: "test", Username: "test", Password: "test"},
+			},
+			{
+				"NTLM over HTTP without AllowUnencrypted",
+				&Config{Host: "test", Username: "test", Password: "test", UseNTLM: true},
 			},
 			{
 				"ClientCert without ClientKey",

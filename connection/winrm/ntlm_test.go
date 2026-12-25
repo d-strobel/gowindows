@@ -56,7 +56,7 @@ func TestNTLMTransportConcurrentRequests(t *testing.T) {
 	p, err := strconv.Atoi(port)
 	require.NoError(t, err)
 
-	conn, err := NewConnection(&Config{Host: host, Port: p, Username: "u", Password: "p", UseNTLM: true})
+	conn, err := NewConnection(&Config{Host: host, Port: p, Username: "u", Password: "p", UseNTLM: true, AllowUnencrypted: true})
 	require.NoError(t, err)
 
 	// Post directly, a full command would need a fake of the whole WinRM protocol.
