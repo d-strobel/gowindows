@@ -29,6 +29,12 @@ Tests: unit test with the mock connection, add the `Params` to `quoting_test.go`
 (it only fills `string`/`*string` fields), add an acceptance test that creates and
 removes its own objects.
 
+Where possible, name test files after the file under test: `x.go` → `x_test.go`, acceptance
+tests `x_acc_test.go`.
+
+Write tests as testify suites (`suite.Suite`, cases in `suite.Run`). A single standalone table
+test (e.g. `quoting_test.go`) may stay a plain `func Test...`.
+
 ## Rules
 
 - Verify: `make test`, `go test -short -race ./...`, `golangci-lint run ./...`,
