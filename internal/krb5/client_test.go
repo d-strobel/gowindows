@@ -27,7 +27,7 @@ var kdcs = &kerberos.Config{KDCs: []string{"127.0.0.1:1"}, Realm: realm}
 
 // writeCCache writes a version 4 credential cache of user@EXAMPLE.COM with a ticket per service.
 // gokrb5 can only read them.
-func writeCCache(t *testing.T, endTime time.Time, sessionKey types.EncryptionKey, services ...string) string {
+func writeCCache(t testing.TB, endTime time.Time, sessionKey types.EncryptionKey, services ...string) string {
 	t.Helper()
 
 	b := []byte{5, 4, 0, 0} // version 4 without header fields

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
+	"testing"
 )
 
 // signature is the size of the signature of a fake wrap token.
@@ -83,5 +84,17 @@ func (suite *WinRMUnitTestSuite) TestEncryptMessage() {
 		suite.False(isEncrypted(soapContentType))
 		suite.False(isEncrypted(""))
 		suite.False(isEncrypted(`multipart/encrypted;protocol="other"`))
+	})
+}
+
+func FuzzDecryptMessage(f *testing.F) {
+	body, err := encryptMessage(fakeWrap, []byte("<s:Envelope/>"))
+	if err != nil {
+		f.Fatal(err)
+	}
+	f.Add(body)
+
+	f.Fuzz(func(_ *testing.T, body []byte) {
+		_, _ = decryptMessage(fakeUnwrap, body)
 	})
 }

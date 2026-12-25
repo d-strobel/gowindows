@@ -266,3 +266,34 @@ func (suite *ContextUnitTestSuite) TestWrap() {
 		suite.ErrorContains(err, "not established")
 	})
 }
+
+// The server token is read before the server is authenticated.
+func FuzzAccept(f *testing.F) {
+	sessionKey := key(1)
+	path := writeCCache(f, time.Now().Add(time.Hour), sessionKey, "krbtgt/"+realm, spn)
+	cl, err := NewClient(&kerberos.Config{KDCs: kdcs.KDCs, Realm: realm, CCachePath: "FILE:" + path}, "ignored", "")
+	require.NoError(f, err)
+	f.Cleanup(cl.Destroy)
+
+	context := NewContext(cl, spn)
+	apReq, err := context.Init()
+	require.NoError(f, err)
+	f.Add(apRep(f, apReq, sessionKey, nil))
+	f.Add(apReq)
+
+	f.Fuzz(func(_ *testing.T, token []byte) {
+		c := *context
+		_ = c.Accept(token)
+	})
+}
+
+func FuzzUnwrap(f *testing.F) {
+	k := key(2)
+	context := Context{established: true, key: k}
+	f.Add(acceptorWrap(f, k, 0x03, 0, []byte("<s:Envelope/>")))
+
+	f.Fuzz(func(_ *testing.T, token []byte) {
+		c := context
+		_, _ = c.Unwrap(token)
+	})
+}
