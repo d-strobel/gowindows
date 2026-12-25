@@ -21,7 +21,7 @@ Changes to PowerShell commands should also run against a real host, see the
 ## Guidelines
 
 - Quote every user input with `parsing.QuotePwshString` and add new `Params`
-  types to the `quoting_test.go` of the package.
+  types to `TestPwshCommandQuoting` in the package test file (e.g. `dns_test.go`).
 - Redact secrets from commands and errors.
 - Every acceptance test creates and removes its own objects, tests must not
   depend on each other.
