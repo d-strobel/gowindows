@@ -29,7 +29,7 @@ var errResponseTooLarge = errors.New("winrm: response exceeds 4 MiB")
 // readBody reads a response body of at most maxResponseSize bytes.
 func readBody(body io.Reader) ([]byte, error) {
 	data, err := io.ReadAll(io.LimitReader(body, maxResponseSize+1))
-	if err == nil && len(data) > maxResponseSize {
+	if len(data) > maxResponseSize {
 		return nil, errResponseTooLarge
 	}
 	return data, err
