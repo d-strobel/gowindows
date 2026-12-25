@@ -72,7 +72,7 @@ func NewConnection(config *Config) (*Connection, error) {
 			return nil, err
 		}
 		params.TransportDecorator = func() winrm.Transporter { return transport }
-		closer = transport.destroy
+		closer = transport.close
 	}
 
 	client, err := winrm.NewClientWithParameters(winRMEndpoint, config.Username, config.Password, &params)

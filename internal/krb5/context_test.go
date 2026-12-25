@@ -2,6 +2,7 @@ package krb5
 
 import (
 	"bytes"
+	"encoding/binary"
 	"encoding/hex"
 	"testing"
 	"time"
@@ -52,6 +53,21 @@ func apRep(t *testing.T, apReq []byte, sessionKey types.EncryptionKey, modify fu
 	tokenID, _ := hex.DecodeString(spnego.TOK_ID_KRB_AP_REP)
 	b = append(append(b, tokenID...), asn1tools.AddASNAppTag(rep, asnAppTag.APREP)...)
 	return asn1tools.AddASNAppTag(b, 0)
+}
+
+// acceptorWrap builds the wrap token of the server like Windows does.
+func acceptorWrap(t *testing.T, k types.EncryptionKey, flags byte, seq uint64, payload []byte) []byte {
+	t.Helper()
+
+	header := []byte{0x05, 0x04, flags, 0xff, 0, 0, 0, 0}
+	header = binary.BigEndian.AppendUint64(header, seq)
+	etype, err := crypto.GetEtype(k.KeyType)
+	require.NoError(t, err)
+	_, encrypted, err := etype.EncryptMessage(k.KeyValue, append(bytes.Clone(payload), header...), keyusage.GSSAPI_ACCEPTOR_SEAL)
+	require.NoError(t, err)
+
+	header[7] = 28 // RRC
+	return append(header, append(bytes.Clone(encrypted[len(encrypted)-28:]), encrypted[:len(encrypted)-28]...)...)
 }
 
 // Unit test suite for the security context
@@ -135,5 +151,96 @@ func (suite *ContextUnitTestSuite) TestContext() {
 	suite.Run("fails without a service ticket", func() {
 		_, err := NewContext(suite.client, "host/other.example.com").Init()
 		suite.ErrorContains(err, `service ticket for "host/other.example.com"`)
+	})
+}
+
+func (suite *ContextUnitTestSuite) TestWrap() {
+	const acceptorFlags = 0x07 // sent by acceptor, sealed, acceptor subkey
+	subkey := key(2)
+	payload := []byte("<s:Envelope>payload</s:Envelope>")
+
+	established := func(subkey types.EncryptionKey) *Context {
+		c, apReq := suite.start()
+		suite.Require().NoError(c.Accept(apRep(suite.T(), apReq, suite.sessionKey,
+			func(p *messages.EncAPRepPart) { p.Subkey = subkey })))
+		return c
+	}
+
+	suite.Run("wraps with the layout of Windows", func() {
+		c := established(subkey)
+		seq := uint64(c.authenticator.SeqNumber) //nolint:gosec // never negative
+		etype, err := crypto.GetEtype(subkey.KeyType)
+		suite.Require().NoError(err)
+
+		for i := range uint64(2) {
+			token, err := c.Wrap(payload)
+			suite.Require().NoError(err)
+			suite.Require().Len(token, len(payload)+60)
+			suite.Equal([]byte{0x05, 0x04, 0x06, 0xff, 0, 0, 0, 28}, token[:8])
+			suite.Equal(seq+i, binary.BigEndian.Uint64(token[8:16]))
+
+			plain, err := etype.DecryptMessage(subkey.KeyValue, append(bytes.Clone(token[44:]), token[16:44]...), keyusage.GSSAPI_INITIATOR_SEAL)
+			suite.Require().NoError(err)
+			suite.Equal(payload, plain[:len(payload)])
+		}
+	})
+
+	suite.Run("unwraps the tokens of the server in order", func() {
+		c := established(subkey)
+		for seq := range uint64(2) {
+			plain, err := c.Unwrap(acceptorWrap(suite.T(), subkey, acceptorFlags, 42+seq, payload))
+			suite.Require().NoError(err)
+			suite.Equal(payload, plain)
+		}
+	})
+
+	suite.Run("rejects invalid tokens", func() {
+		valid := acceptorWrap(suite.T(), subkey, acceptorFlags, 42, payload)
+		modified := func(i int) []byte {
+			b := bytes.Clone(valid)
+			b[i] ^= 1
+			return b
+		}
+
+		tokens := map[string][]byte{
+			"empty":                 nil,
+			"header only":           valid[:16],
+			"truncated":             valid[:len(valid)-1],
+			"modified flags":        modified(2),
+			"modified EC":           modified(5),
+			"modified RRC":          modified(7),
+			"modified HMAC":         modified(35),
+			"modified payload":      modified(len(valid) - 1),
+			"wrong sequence number": acceptorWrap(suite.T(), subkey, acceptorFlags, 43, payload),
+			"not from acceptor":     acceptorWrap(suite.T(), subkey, 0x06, 42, payload),
+			"not sealed":            acceptorWrap(suite.T(), subkey, 0x05, 42, payload),
+			"wrong key":             acceptorWrap(suite.T(), key(3), acceptorFlags, 42, payload),
+		}
+		c := established(subkey)
+		for name, token := range tokens {
+			_, err := c.Unwrap(token)
+			suite.Error(err, name)
+		}
+		// Rejected tokens don't advance the sequence number.
+		_, err := c.Unwrap(valid)
+		suite.NoError(err)
+		_, err = c.Unwrap(valid)
+		suite.Error(err, "replay")
+	})
+
+	suite.Run("rejects other encryption types", func() {
+		c := established(types.EncryptionKey{KeyType: etypeID.RC4_HMAC, KeyValue: make([]byte, 16)})
+		_, err := c.Wrap(payload)
+		suite.ErrorContains(err, "only AES-SHA1")
+		_, err = c.Unwrap(make([]byte, 100))
+		suite.ErrorContains(err, "only AES-SHA1")
+	})
+
+	suite.Run("fails without an established context", func() {
+		c, _ := suite.start()
+		_, err := c.Wrap(payload)
+		suite.ErrorContains(err, "not established")
+		_, err = c.Unwrap(payload)
+		suite.ErrorContains(err, "not established")
 	})
 }

@@ -104,6 +104,7 @@ func (suite *WinRMUnitTestSuite) TestValidateKerberos() {
 	suite.Run("should be a valid config", func() {
 		for name, config := range map[string]*Config{
 			"password": valid(func(*Config) {}),
+			"http":     valid(func(c *Config) { c.UseTLS = false }),
 			"keytab with Kerberos.Username": valid(func(c *Config) {
 				c.Username, c.Password = "", ""
 				c.Kerberos = krb(func(k *kerberos.Config) { k.Username, k.KeytabPath = "u", "kt" })
@@ -128,7 +129,6 @@ func (suite *WinRMUnitTestSuite) TestValidateKerberos() {
 		}{
 			"no Host":     {valid(func(c *Config) { c.Host = "" }), "'Host' must be set"},
 			"no Username": {valid(func(c *Config) { c.Username = "" }), "'Username' or 'Kerberos.Username'"},
-			"no UseTLS":   {valid(func(c *Config) { c.UseTLS = false }), "requires 'UseTLS'"},
 			"UseNTLM":     {valid(func(c *Config) { c.UseNTLM = true }), "can't be used with"},
 			"ClientCert":  {valid(func(c *Config) { c.ClientCert = "cert" }), "can't be used with"},
 			"ClientKey":   {valid(func(c *Config) { c.ClientKey = "key" }), "can't be used with"},

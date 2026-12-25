@@ -27,7 +27,7 @@ const (
 //
 // Warning: Basic authentication (the default) over HTTP (UseTLS is false, the default) sends the
 // username and password in clear text, and the commands and their output are not encrypted either.
-// Use UseTLS in production.
+// Use UseTLS or Kerberos in production.
 type Config struct {
 	// Host is the hostname or IP address of the remote server. Required.
 	Host string
@@ -58,7 +58,9 @@ type Config struct {
 	// NTLM message encryption is not supported: over HTTP the server must allow unencrypted
 	// traffic (AllowUnencrypted), so prefer UseTLS.
 	UseNTLM bool
-	// Kerberos enables Kerberos authentication instead of all other methods. Requires UseTLS.
+	// Kerberos enables Kerberos authentication instead of all other methods.
+	// Over HTTP the messages are encrypted with Kerberos (AES only), so the server setting
+	// AllowUnencrypted can stay disabled.
 	// Channel binding is not supported, so the server setting CbtHardeningLevel must not be
 	// "Strict". Requests to the KDC are not covered by Timeout.
 	// Nil disables Kerberos.
@@ -121,10 +123,6 @@ func (config *Config) validateKerberos() error {
 
 	if config.ClientCert != "" || config.ClientKey != "" || config.UseNTLM {
 		return errors.New("winrm: Config parameter 'Kerberos' can't be used with 'ClientCert', 'ClientKey' or 'UseNTLM'")
-	}
-
-	if !config.UseTLS {
-		return errors.New("winrm: Config parameter 'Kerberos' requires 'UseTLS'")
 	}
 
 	if err := krb5.Validate(config.Kerberos, config.Host, config.Password); err != nil {

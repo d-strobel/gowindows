@@ -15,7 +15,7 @@ import (
 	"github.com/masterzen/winrm/soap"
 )
 
-// HTTPS helpers shared by the own transports.
+// HTTP helpers shared by the own transports.
 
 const soapContentType = "application/soap+xml"
 
@@ -44,7 +44,11 @@ func newHTTPClient(endpoint *winrm.Endpoint, tlsConfig *tls.Config) *http.Client
 }
 
 func wsmanURL(endpoint *winrm.Endpoint) string {
-	return "https://" + net.JoinHostPort(endpoint.Host, strconv.Itoa(endpoint.Port)) + "/wsman"
+	scheme := "http"
+	if endpoint.HTTPS {
+		scheme = "https"
+	}
+	return scheme + "://" + net.JoinHostPort(endpoint.Host, strconv.Itoa(endpoint.Port)) + "/wsman"
 }
 
 func newSOAPRequest(url string, message *soap.SoapMessage) (*http.Request, error) {

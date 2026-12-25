@@ -2,6 +2,8 @@ package winrm_test
 
 import (
 	"context"
+	"io"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -360,8 +362,14 @@ func (suite *WinRMAccTestSuite) TestConcurrentNTLM() {
 	}
 }
 
-// TestKerberos verifies the Kerberos authentication over HTTPS against the AD test machine.
+// TestKerberos verifies the Kerberos authentication against the AD test machine.
+// Over HTTP the messages are encrypted.
 func (suite *WinRMAccTestSuite) TestKerberos() {
+	suite.Run("https", func() { suite.testKerberos(suite.adHttpsPort, true) })
+	suite.Run("http", func() { suite.testKerberos(suite.adHttpPort, false) })
+}
+
+func (suite *WinRMAccTestSuite) testKerberos(port int, useTLS bool) {
 	// The KDC runs on the same address as the other services of the test machine.
 	content, err := os.ReadFile("../../docker/krb5.conf")
 	suite.Require().NoError(err)
@@ -377,10 +385,10 @@ func (suite *WinRMAccTestSuite) TestKerberos() {
 		}
 		conn, err := winrm.NewConnection(&winrm.Config{
 			Host:     suite.adHost,
-			Port:     suite.adHttpsPort,
+			Port:     port,
 			Username: username,
 			Password: password,
-			UseTLS:   true,
+			UseTLS:   useTLS,
 			Insecure: true,
 			Kerberos: &config,
 		})
@@ -443,9 +451,80 @@ func (suite *WinRMAccTestSuite) TestKerberos() {
 		wg.Wait()
 	})
 
+	suite.Run("should return a large output", func() {
+		conn := connect(adPrincipal, suite.adPassword, kerberos.Config{KDCs: kdcs, Realm: adRealm})
+		result, err := conn.RunWithPowershell(context.Background(), "'x' * 1MB")
+		suite.NoError(err)
+		suite.Equal(strings.Repeat("x", 1<<20), strings.TrimSpace(result.StdOut))
+	})
+
+	suite.Run("should reconnect after the connection was closed", func() {
+		proxyPort, drop := suite.proxy(net.JoinHostPort(suite.adHost, strconv.Itoa(port)))
+		conn, err := winrm.NewConnection(&winrm.Config{
+			Host:     "127.0.0.1",
+			Port:     proxyPort,
+			Username: adPrincipal,
+			Password: suite.adPassword,
+			UseTLS:   useTLS,
+			Insecure: true,
+			Kerberos: &kerberos.Config{KDCs: kdcs, Realm: adRealm, SPN: adSPN},
+		})
+		suite.Require().NoError(err)
+		defer func() { _ = conn.Close() }()
+
+		whoami(conn)
+		drop()
+		whoami(conn)
+	})
+
 	suite.Run("should fail with a wrong password", func() {
 		conn := connect(adPrincipal, "wrong", kerberos.Config{KDCs: kdcs, Realm: adRealm})
 		_, err := conn.Run(context.Background(), "whoami")
 		suite.ErrorContains(err, "winrm: kerberos:")
 	})
+}
+
+// proxy forwards TCP connections to addr. It returns its port and a function which closes all
+// connections, like an idle timeout does.
+func (suite *WinRMAccTestSuite) proxy(addr string) (int, func()) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	suite.Require().NoError(err)
+
+	var mu sync.Mutex
+	var conns []net.Conn
+	drop := func() {
+		mu.Lock()
+		defer mu.Unlock()
+		for _, c := range conns {
+			_ = c.Close()
+		}
+		conns = nil
+		// Give the client time to notice.
+		time.Sleep(100 * time.Millisecond)
+	}
+	suite.T().Cleanup(func() {
+		_ = listener.Close()
+		drop()
+	})
+
+	go func() {
+		for {
+			client, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			server, err := net.Dial("tcp", addr)
+			if err != nil {
+				_ = client.Close()
+				continue
+			}
+			mu.Lock()
+			conns = append(conns, client, server)
+			mu.Unlock()
+			go func() { _, _ = io.Copy(server, client) }()
+			go func() { _, _ = io.Copy(client, server) }()
+		}
+	}()
+
+	return listener.Addr().(*net.TCPAddr).Port, drop
 }

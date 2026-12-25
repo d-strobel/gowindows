@@ -26,16 +26,18 @@ krb5.conf (`Krb5Conf`, `Krb5ConfPath`). See the documentation of `kerberos.Confi
 
 ### Kerberos
 
-Set `Kerberos` to authenticate with Kerberos. Only HTTPS is supported for now.
-The server setting `CbtHardeningLevel` must not be `Strict`, channel binding is
-not supported.
+Set `Kerberos` to authenticate with Kerberos. Over HTTP (the default, port 5985)
+the messages are encrypted with Kerberos, so `AllowUnencrypted` can stay disabled
+on the server. This needs AES encryption types, RC4 is not supported.
+
+Over HTTPS the server setting `CbtHardeningLevel` must not be `Strict`, channel
+binding is not supported.
 
 ```go
 winrmConfig := &winrm.Config{
 	Host:     "winsrv.example.com", // FQDN, or set Kerberos.SPN
 	Username: "admin",              // principal without realm
 	Password: "secret",             // only sent to the KDC
-	UseTLS:   true,
 	Kerberos: &kerberos.Config{
 		KDCs:  []string{"dc01.example.com"},
 		Realm: "EXAMPLE.COM",
@@ -48,6 +50,6 @@ The keytab, credential cache and krb5.conf options are the same as for SSH.
 ### Other methods
 
 > **Warning:** WinRM defaults to Basic authentication over HTTP, which sends the
-> credentials in clear text. Set `UseTLS` in production. NTLM (`UseNTLM`) and
+> credentials in clear text. Set `UseTLS` or `Kerberos` in production. NTLM (`UseNTLM`) and
 > client certificates (`ClientCert`, `ClientKey`) are also supported, see the
 > documentation of `winrm.Config`.
