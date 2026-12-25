@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
 	"sync"
@@ -268,7 +267,10 @@ func (t *kerberosTransport) do(session *kerberosSession, body []byte, contentTyp
 	}
 	defer func() { _ = resp.Body.Close() }()
 
-	data, err := io.ReadAll(resp.Body)
+	data, err := readBody(resp.Body)
+	if errors.Is(err, errResponseTooLarge) {
+		return nil, nil, err
+	}
 	if err != nil {
 		return nil, nil, fmt.Errorf("http response error: %d - %w", resp.StatusCode, err)
 	}
