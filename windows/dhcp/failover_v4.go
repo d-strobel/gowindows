@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/d-strobel/gowindows/v2/internal/parsing"
+	"github.com/d-strobel/gowindows/v2/internal/pwsh"
 	"github.com/d-strobel/gowindows/v2/winerror"
 )
 
@@ -185,12 +186,15 @@ func (params FailoverV4CreateParams) pwshCommand() string {
 	}
 
 	if params.SharedSecret != "" {
-		cmd = append(cmd, fmt.Sprintf("-SharedSecret %s", parsing.QuotePwshString(params.SharedSecret)))
+		// -Force suppresses the confirmation for the secret, which fails in a non-interactive session.
+		cmd = append(cmd, fmt.Sprintf("-SharedSecret %s -Force", parsing.QuotePwshString(params.SharedSecret)))
 	}
 
 	if params.StateSwitchInterval != 0 {
 		cmd = append(cmd, fmt.Sprintf("-StateSwitchInterval %s", parsing.PwshTimespanString(params.StateSwitchInterval)))
 	}
+
+	cmd = append(cmd, "| ConvertTo-Json -Compress")
 
 	// Return the full command.
 	return strings.Join(cmd, " ")
@@ -211,7 +215,11 @@ func (c *Client) FailoverV4Create(ctx context.Context, params FailoverV4CreatePa
 	// Run command
 	cmd := params.pwshCommand()
 	if err := run(ctx, c, cmd, &o); err != nil {
-		return f, winerror.Errorf(cmd, "windows.dhcp.FailoverV4Create: %w", err)
+		redacted := params
+		if redacted.SharedSecret != "" {
+			redacted.SharedSecret = pwsh.RedactedSecret
+		}
+		return f, winerror.Errorf(redacted.pwshCommand(), "windows.dhcp.FailoverV4Create: %w", pwsh.RedactSecret(err, params.SharedSecret))
 	}
 
 	f = o.convert()

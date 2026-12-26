@@ -180,17 +180,6 @@ func (suite *LocalUnitTestSuite) TestLocalRun() {
 	})
 }
 
-func (suite *LocalUnitTestSuite) TestRedactSecretKeepsClassification() {
-	pe := winerror.FromPwsh("New-LocalUser -Password 'secret' failed\n" +
-		"CategoryInfo          : ResourceExists: (u:String) [New-LocalUser], UserExistsException\n" +
-		"FullyQualifiedErrorId : UserExists,Microsoft.PowerShell.Commands.NewLocalUserCommand")
-	err := winerror.Errorf("cmd", "op: %w", redactSecret(pe, "secret"))
-
-	suite.NotContains(err.Error(), "secret'")
-	suite.ErrorIs(err, winerror.ErrAlreadyExists)
-	suite.Equal("UserExists", err.ErrorID)
-}
-
 func quotingCase[P interface{ pwshCommand() string }](t *testing.T) {
 	var p P
 	t.Run(fmt.Sprintf("%T", p), func(t *testing.T) {

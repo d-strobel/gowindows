@@ -8,30 +8,9 @@ import (
 	"time"
 
 	"github.com/d-strobel/gowindows/v2/internal/parsing"
+	"github.com/d-strobel/gowindows/v2/internal/pwsh"
 	"github.com/d-strobel/gowindows/v2/winerror"
 )
-
-// redactedSecret replaces secrets in commands and error messages.
-const redactedSecret = "***"
-
-// redactSecret replaces every quoted occurrence of secret in the error message.
-// PowerShell echoes the failing script line in its error output, which would leak the secret.
-// If nothing is redacted the original error is returned, so errors.Is/As keep working
-// (e.g. context.DeadlineExceeded). Otherwise a flat error is returned on purpose:
-// unwrapping to the original would expose the secret again.
-func redactSecret(err error, secret string) error {
-	if secret == "" {
-		return err
-	}
-	msg := err.Error()
-	redacted := strings.ReplaceAll(msg, parsing.QuotePwshString(secret), parsing.QuotePwshString(redactedSecret))
-	if redacted == msg {
-		return err
-	}
-	// Flat error on purpose so Unwrap can't leak the secret,
-	// re-parsed to keep the PowerShell error classification.
-	return winerror.FromPwsh(redacted)
-}
 
 // User represents a Windows local user with its properties.
 type User struct {
@@ -242,9 +221,9 @@ func (c *Client) UserCreate(ctx context.Context, params UserCreateParams) (User,
 	if err := run(ctx, c, params.pwshCommand(), &o); err != nil {
 		redacted := params
 		if redacted.Password != "" {
-			redacted.Password = redactedSecret
+			redacted.Password = pwsh.RedactedSecret
 		}
-		return u, winerror.Errorf(redacted.pwshCommand(), "windows.local.accounts.UserCreate: %w", redactSecret(err, params.Password))
+		return u, winerror.Errorf(redacted.pwshCommand(), "windows.local.accounts.UserCreate: %w", pwsh.RedactSecret(err, params.Password))
 	}
 
 	u = o.convert()
@@ -375,9 +354,9 @@ func (c *Client) UserUpdate(ctx context.Context, params UserUpdateParams) (User,
 	if err := run(ctx, c, params.pwshCommand(), &o); err != nil {
 		redacted := params
 		if redacted.Password != "" {
-			redacted.Password = redactedSecret
+			redacted.Password = pwsh.RedactedSecret
 		}
-		return u, winerror.Errorf(redacted.pwshCommand(), "windows.local.accounts.UserUpdate: %w", redactSecret(err, params.Password))
+		return u, winerror.Errorf(redacted.pwshCommand(), "windows.local.accounts.UserUpdate: %w", pwsh.RedactSecret(err, params.Password))
 	}
 
 	return o.convert(), nil
