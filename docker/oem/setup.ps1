@@ -36,9 +36,9 @@ New-NetFirewallRule -Name 'WinRM-HTTPS-In-TCP-Any' -DisplayName 'WinRM HTTPS' `
     -Direction Inbound -Protocol TCP -LocalPort 5986 -Action Allow | Out-Null
 
 # Client certificate auth for the local test user, the key is in connection/winrm/fixtures.
-# The certificate is missing on the domain controller: WinRM can only map local accounts.
+# Skipped on the domain controller: WinRM can only map local accounts.
 $clientCert = 'C:\OEM\winrm_client_cert.pem'
-if (Test-Path $clientCert) {
+if ($env:COMPUTERNAME -ne 'WIN2022AD') {
     # The certificate is self-signed, so it is its own issuer.
     $issuer = Import-Certificate -FilePath $clientCert -CertStoreLocation Cert:\LocalMachine\Root
     Import-Certificate -FilePath $clientCert -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null

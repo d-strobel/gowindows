@@ -24,6 +24,12 @@ If your `win2022ad` machine was installed before, run this once on it or recreat
 Set-Item -Path WSMan:\localhost\Service\AllowUnencrypted -Value $false
 ```
 
+A second network card connects both machines (`192.168.99.0/24`), it is used by the DHCP failover
+test. [`docker/oem/dhcp.ps1`](../docker/oem/dhcp.ps1) configures it during the
+installation and installs the DHCP role on `win2022sc`, which stays in its workgroup.
+If your machines were installed before, recreate them with `make docker-up` and run the script
+once on both, or remove them with `make docker-down` first.
+
 Prerequisites:
 
 - Docker or Podman on a Linux host with KVM (`/dev/kvm`)
