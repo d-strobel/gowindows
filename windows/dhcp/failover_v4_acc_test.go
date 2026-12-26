@@ -2,7 +2,9 @@ package dhcp_test
 
 import (
 	"context"
+	"errors"
 	"net/netip"
+	"time"
 
 	"github.com/d-strobel/gowindows/v2/windows/dhcp"
 	"github.com/d-strobel/gowindows/v2/winerror"
@@ -34,11 +36,13 @@ func (suite *DhcpAccTestSuite) TestFailoverV4Create() {
 		suite.NoError(suite.standalone.ScopeV4Delete(ctx, dhcp.ScopeV4DeleteParams{ScopeId: scopeId}))
 	}()
 
-	// There is no FailoverV4Delete yet. This also removes the scope from the partner.
+	// This also removes the scope from the partner.
+	// The failover is already gone if the test reaches its end.
 	defer func() {
-		result, err := suite.standalone.Connection.RunWithPowershell(ctx, "Remove-DhcpServerv4Failover -Name '"+name+"' -Force")
-		suite.NoError(err)
-		suite.Zero(result.ExitCode, result.StdErr)
+		err := suite.standalone.FailoverV4Delete(ctx, dhcp.FailoverV4DeleteParams{Name: name, Force: true})
+		if !errors.Is(err, winerror.ErrNotFound) {
+			suite.NoError(err)
+		}
 	}()
 
 	created, err := suite.standalone.FailoverV4Create(ctx, dhcp.FailoverV4CreateParams{
@@ -59,4 +63,34 @@ func (suite *DhcpAccTestSuite) TestFailoverV4Create() {
 	suite.Require().NoError(err)
 	suite.Equal(created.Name, read.Name)
 	suite.Equal(created.ScopeId, read.ScopeId)
+
+	autoStateTransition := true
+	loadBalancePercent := uint32(70)
+	updated, err := suite.standalone.FailoverV4Update(ctx, dhcp.FailoverV4UpdateParams{
+		Name:                name,
+		AutoStateTransition: &autoStateTransition,
+		LoadBalancePercent:  &loadBalancePercent,
+		MaxClientLeadTime:   2 * time.Hour,
+		StateSwitchInterval: 3 * time.Hour,
+		SharedSecret:        "gowindows-secret-updated",
+	})
+	suite.Require().NoError(err)
+	suite.True(updated.AutoStateTransition)
+	suite.Equal(loadBalancePercent, updated.LoadBalancePercent)
+	suite.Equal(2*time.Hour, updated.MaxClientLeadTime)
+	suite.Equal(3*time.Hour, updated.StateSwitchInterval)
+
+	reservePercent := uint32(10)
+	updated, err = suite.standalone.FailoverV4Update(ctx, dhcp.FailoverV4UpdateParams{
+		Name:           name,
+		Mode:           "HotStandby",
+		ReservePercent: &reservePercent,
+	})
+	suite.Require().NoError(err)
+	suite.Equal("HotStandby", updated.Mode)
+	suite.Equal(reservePercent, updated.ReservePercent)
+
+	suite.Require().NoError(suite.standalone.FailoverV4Delete(ctx, dhcp.FailoverV4DeleteParams{Name: name}))
+	_, err = suite.standalone.FailoverV4Read(ctx, dhcp.FailoverV4ReadParams{Name: name})
+	suite.ErrorIs(err, winerror.ErrNotFound)
 }

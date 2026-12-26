@@ -100,6 +100,8 @@ func (suite *DhcpServerUnitTestSuite) TestPwshCommandQuoting() {
 		quotingCase[ExclusionRangeV4DeleteParams],
 		quotingCase[FailoverV4ReadParams],
 		quotingCase[FailoverV4CreateParams],
+		quotingCase[FailoverV4UpdateParams],
+		quotingCase[FailoverV4DeleteParams],
 		quotingCase[ScopeV4ReadParams],
 		quotingCase[ScopeV4CreateParams],
 		quotingCase[ScopeV4UpdateParams],
