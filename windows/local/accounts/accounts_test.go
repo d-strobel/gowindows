@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"testing"
 
 	"github.com/d-strobel/gowindows/v2/connection"
@@ -185,6 +186,12 @@ func quotingCase[P interface{ pwshCommand() string }](t *testing.T) {
 	t.Run(fmt.Sprintf("%T", p), func(t *testing.T) {
 		payloads := pwshtest.Fill(&p)
 		pwshtest.AssertQuoted(t, p.pwshCommand(), payloads)
+
+		// SID takes precedence over Name, so check again without it.
+		if sid := reflect.ValueOf(&p).Elem().FieldByName("SID"); sid.IsValid() {
+			sid.SetString("")
+			pwshtest.AssertQuoted(t, p.pwshCommand(), payloads)
+		}
 	})
 }
 
