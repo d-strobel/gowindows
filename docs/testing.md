@@ -45,6 +45,11 @@ make docker-up COMPOSE="podman compose" # Podman
 The keys and certificates in `connection/*/fixtures` are throwaway test
 credentials for these machines. Never use them anywhere else.
 
+Wait until both containers are `healthy` (`podman ps` or `docker ps`) before running the tests.
+If one stays `starting` or `unhealthy` after the installation has finished, the failed check is shown by
+`podman inspect --format '{{json .State.Health}}' gowindows-win2022sc`, and the output of the
+setup scripts is in `C:\OEM\setup.log` on the machine.
+
 Run acceptance tests (connection settings are read from `docker/test.env`):
 
 ```bash

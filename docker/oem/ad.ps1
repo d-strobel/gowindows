@@ -2,6 +2,7 @@
 # The local test user (USERNAME in compose.yml) becomes a domain user with the same password,
 # so it can log in as "VAGRANT\vagrant" afterwards. The machine reboots automatically.
 $ErrorActionPreference = 'Stop'
+Start-Transcript -Path 'C:\OEM\setup.log' -Append | Out-Null
 
 Install-WindowsFeature -Name AD-Domain-Services -IncludeManagementTools | Out-Null
 

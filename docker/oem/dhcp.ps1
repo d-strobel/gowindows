@@ -2,6 +2,7 @@
 # (see compose.yml), for the acceptance tests of windows/dhcp. win2022sc stays in its workgroup.
 # Can be run again.
 $ErrorActionPreference = 'Stop'
+Start-Transcript -Path 'C:\OEM\setup.log' -Append | Out-Null
 
 $isAd = $env:COMPUTERNAME -eq 'WIN2022AD'
 if ($isAd) {
