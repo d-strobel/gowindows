@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/d-strobel/gowindows/v2/connection"
+	"github.com/masterzen/winrm"
 	"github.com/stretchr/testify/suite"
 )
 
@@ -188,4 +189,61 @@ func (suite *WinRMUnitTestSuite) TestRunMaxConcurrentCommands() {
 func (suite *WinRMUnitTestSuite) TestNewConnectionNegativeMaxConcurrentCommands() {
 	_, err := NewConnection(&Config{Host: "localhost", Username: "u", Password: "p", MaxConcurrentCommands: -1})
 	suite.ErrorContains(err, "MaxConcurrentCommands")
+}
+
+func (suite *WinRMUnitTestSuite) TestIPv6() {
+	l, err := net.Listen("tcp", "[::1]:0")
+	if err != nil {
+		suite.T().Skipf("listen on [::1]: %v", err)
+	}
+
+	var requests int
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests++
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	_ = server.Listener.Close()
+	server.Listener = l
+	server.Start()
+	defer server.Close()
+
+	suite.Run("should connect with and without brackets", func() {
+		for _, host := range []string{"::1", "[::1]"} {
+			for _, useNTLM := range []bool{false, true} {
+				requests = 0
+				conn, err := NewConnection(&Config{Host: host, Port: l.Addr().(*net.TCPAddr).Port, Username: "u", Password: "p", AllowUnencrypted: true, UseNTLM: useNTLM})
+				suite.Require().NoError(err)
+
+				_, err = conn.Run(context.Background(), "ipconfig")
+				suite.ErrorContains(err, "401")
+				suite.Positive(requests)
+			}
+		}
+	})
+
+	suite.Run("should build the URL of the own transports", func() {
+		for _, host := range []string{"::1", "[::1]"} {
+			suite.Equal("http://[::1]:5985/wsman", wsmanURL(&winrm.Endpoint{Host: host, Port: 5985}))
+		}
+	})
+}
+
+func (suite *WinRMUnitTestSuite) TestPoolDrain() {
+	suite.Run("should not keep items after drain", func() {
+		p := pool[int]{}
+		suite.True(p.put(1))
+		suite.Equal([]int{1}, p.drain())
+		suite.False(p.put(2))
+		suite.Empty(p.drain())
+	})
+}
+
+func (suite *WinRMUnitTestSuite) TestNewConnectionInvalidTimeoutAndPort() {
+	suite.Run("should reject a negative timeout and invalid ports", func() {
+		for _, config := range []Config{{Timeout: -time.Second}, {Port: -1}, {Port: 65536}} {
+			_, err := NewConnection(&config)
+			suite.ErrorContains(err, "Config parameter")
+			suite.Regexp("Timeout|Port", err.Error())
+		}
+	})
 }

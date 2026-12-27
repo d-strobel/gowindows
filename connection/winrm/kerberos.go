@@ -93,6 +93,9 @@ func (t *kerberosTransport) close() {
 	for _, session := range t.sessions.drain() {
 		session.client.CloseIdleConnections()
 	}
+	if t.client != nil {
+		t.client.CloseIdleConnections()
+	}
 	t.destroy()
 }
 
@@ -137,7 +140,12 @@ func (t *kerberosTransport) postEncrypted(message string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer t.sessions.put(session)
+	defer func() {
+		// The connection was closed while the request was running.
+		if !t.sessions.put(session) {
+			session.client.CloseIdleConnections()
+		}
+	}()
 
 	response, err := t.exchange(session, message)
 	// The server doesn't know the context anymore, e.g. because the connection was closed.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"testing"
 
 	"github.com/d-strobel/gowindows/v2/connection"
@@ -180,22 +181,17 @@ func (suite *LocalUnitTestSuite) TestLocalRun() {
 	})
 }
 
-func (suite *LocalUnitTestSuite) TestRedactSecretKeepsClassification() {
-	pe := winerror.FromPwsh("New-LocalUser -Password 'secret' failed\n" +
-		"CategoryInfo          : ResourceExists: (u:String) [New-LocalUser], UserExistsException\n" +
-		"FullyQualifiedErrorId : UserExists,Microsoft.PowerShell.Commands.NewLocalUserCommand")
-	err := winerror.Errorf("cmd", "op: %w", redactSecret(pe, "secret"))
-
-	suite.NotContains(err.Error(), "secret'")
-	suite.ErrorIs(err, winerror.ErrAlreadyExists)
-	suite.Equal("UserExists", err.ErrorID)
-}
-
 func quotingCase[P interface{ pwshCommand() string }](t *testing.T) {
 	var p P
 	t.Run(fmt.Sprintf("%T", p), func(t *testing.T) {
 		payloads := pwshtest.Fill(&p)
 		pwshtest.AssertQuoted(t, p.pwshCommand(), payloads)
+
+		// SID takes precedence over Name, so check again without it.
+		if sid := reflect.ValueOf(&p).Elem().FieldByName("SID"); sid.IsValid() {
+			sid.SetString("")
+			pwshtest.AssertQuoted(t, p.pwshCommand(), payloads)
+		}
 	})
 }
 
@@ -217,4 +213,29 @@ func (suite *LocalUnitTestSuite) TestPwshCommandQuoting() {
 	} {
 		tc(suite.T())
 	}
+}
+
+func (suite *LocalUnitTestSuite) TestRejectWildcards() {
+	// The mock fails the test if a command is run.
+	c := NewClient(mockConnection.NewMockConnection(suite.T()))
+	ctx := context.Background()
+
+	suite.Run("should reject wildcards in all reads", func() {
+		for _, name := range []string{"vagran?", "*agr*", "[v]agrant"} {
+			_, err := c.UserRead(ctx, UserReadParams{Name: name})
+			suite.ErrorContains(err, "wildcards")
+
+			_, err = c.GroupRead(ctx, GroupReadParams{Name: name})
+			suite.ErrorContains(err, "wildcards")
+
+			_, err = c.GroupMemberRead(ctx, GroupMemberReadParams{Name: name, Member: "vagrant"})
+			suite.ErrorContains(err, "wildcards")
+
+			_, err = c.GroupMemberRead(ctx, GroupMemberReadParams{Name: "Users", Member: name})
+			suite.ErrorContains(err, "wildcards")
+
+			_, err = c.GroupMemberList(ctx, GroupMemberListParams{Name: name})
+			suite.ErrorContains(err, "wildcards")
+		}
+	})
 }

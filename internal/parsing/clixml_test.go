@@ -132,10 +132,10 @@ func (suite *CLIXMLUnitTestSuite) TestDecodeCLIXML() {
 		suite.Require().NoError(err)
 		suite.Equal(suite.expectedString, actualResult)
 	})
-	suite.Run("should return error if not a clixml string", func() {
-		actualResult, err := DecodeCLIXMLErr("")
-		suite.Error(err)
-		suite.Equal("", actualResult)
+	suite.Run("should return plain text as it is", func() {
+		actualResult, err := DecodeCLIXMLErr("The command line is too long.\r\n")
+		suite.Require().NoError(err)
+		suite.Equal("The command line is too long.", actualResult)
 	})
 	suite.Run("should ignore warning, verbose and debug records", func() {
 		in := `#< CLIXML

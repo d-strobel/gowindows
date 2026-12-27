@@ -23,11 +23,14 @@ type DhcpAccTestSuite struct {
 	winRMPort int
 	sshPort   int
 	clients   []dhcp.Client
+
+	// standalone is the workgroup server, the failover partner of the Active-Directory host.
+	standalone dhcp.Client
 }
 
 // SetupSuite setups the acceptance test suite for all dhcp functions.
 // We ensure that all commands return the same output with WinRM and SSH.
-// The DHCP server role is only installed on the Active-Directory host.
+// Only the failover tests use the standalone server, see docker/oem/dhcp.ps1.
 func (suite *DhcpAccTestSuite) SetupSuite() {
 	var err error
 
@@ -76,6 +79,30 @@ func (suite *DhcpAccTestSuite) SetupSuite() {
 	sshConn, err := ssh.NewConnection(sshConfig)
 	suite.Require().NoError(err)
 	suite.clients = append(suite.clients, *dhcp.NewClient(sshConn))
+
+	// Setup SSH connection to the standalone server.
+	// Password authentication is required: a failover needs credentials to access the partner.
+	host := os.Getenv("GOWINDOWS_TEST_HOST")
+	suite.Require().NotEmpty(host, "Environment variable not set: GOWINDOWS_TEST_HOST")
+
+	username := os.Getenv("GOWINDOWS_TEST_USERNAME")
+	suite.Require().NotEmpty(username, "Environment variable not set: GOWINDOWS_TEST_USERNAME")
+
+	password := os.Getenv("GOWINDOWS_TEST_PASSWORD")
+	suite.Require().NotEmpty(password, "Environment variable not set: GOWINDOWS_TEST_PASSWORD")
+
+	sshPort, err := strconv.Atoi(os.Getenv("GOWINDOWS_TEST_SSH_PORT"))
+	suite.Require().NoError(err)
+
+	standaloneConn, err := ssh.NewConnection(&ssh.Config{
+		Host:     host,
+		Username: username,
+		Password: password,
+		Port:     sshPort,
+		Insecure: true,
+	})
+	suite.Require().NoError(err)
+	suite.standalone = *dhcp.NewClient(standaloneConn)
 }
 
 func (suite *DhcpAccTestSuite) TearDownSuite() {
@@ -83,6 +110,7 @@ func (suite *DhcpAccTestSuite) TearDownSuite() {
 	for _, c := range suite.clients {
 		_ = c.Connection.Close()
 	}
+	_ = suite.standalone.Connection.Close()
 }
 
 func TestDhcpAccTestSuite(t *testing.T) {

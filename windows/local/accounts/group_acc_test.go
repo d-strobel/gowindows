@@ -3,7 +3,6 @@ package accounts_test
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/d-strobel/gowindows/v2/windows/local/accounts"
 	"github.com/d-strobel/gowindows/v2/winerror"
@@ -85,7 +84,7 @@ func (suite *LocalAccTestSuite) TestGroupUpdate() {
 
 		g, err = c.GroupRead(ctx, accounts.GroupReadParams{Name: name})
 		suite.Require().NoError(err)
-		suite.Empty(strings.TrimSpace(g.Description))
+		suite.Empty(g.Description)
 		suite.Equal(before.SID, g.SID)
 
 		updated, err := c.GroupUpdate(ctx, accounts.GroupUpdateParams{SID: before.SID, Description: new("Updated by SID")})

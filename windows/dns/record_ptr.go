@@ -29,6 +29,15 @@ func (r *RecordPTR) convertOutput(o recordObject) {
 	r.PTR = o.RecordData.CimInstanceProperties["PtrDomainName"]
 }
 
+// pwshGetRecordPTR returns the PowerShell command to read the only PTR-Record of a name into $r.
+// DNS permits several PTR-Records per name, which is not supported.
+func pwshGetRecordPTR(name, zone string) string {
+	return fmt.Sprintf("$r=@(Get-DnsServerResourceRecord -RRType 'PTR' -Node -Name %s -ZoneName %s)"+
+		" ;if($r.Count -gt 1){Write-Error -Category InvalidResult -ErrorId 'MultiplePTRRecords' -Message 'multiple PTR records found'}"+
+		" ;$r=$r[0]",
+		parsing.QuotePwshString(name), parsing.QuotePwshString(zone))
+}
+
 // RecordPTRReadParams represents parameters for the PTR-Record read function.
 type RecordPTRReadParams struct {
 	// Specifies the name of the Record.
@@ -40,19 +49,11 @@ type RecordPTRReadParams struct {
 
 // pwshCommand returns the PowerShell command to read a PTR-Record.
 func (params RecordPTRReadParams) pwshCommand() string {
-	// Base command
-	cmd := []string{"Get-DnsServerResourceRecord -RRType 'PTR' -Node"}
-
-	// Add parameters
-	cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
-	cmd = append(cmd, fmt.Sprintf("-ZoneName %s", parsing.QuotePwshString(params.Zone)))
-
-	// Ensure Json Output
-	cmd = append(cmd, "| ConvertTo-Json -Compress")
-	return strings.Join(cmd, " ")
+	return pwshGetRecordPTR(params.Name, params.Zone) + " ;$r | ConvertTo-Json -Compress"
 }
 
 // RecordPTRRead gets a PTR-Record. It returns a RecordPTR object.
+// It fails with the WinError.ErrorID "MultiplePTRRecords" if the name has more than one PTR-Record.
 // It returns a *winerror.WinError if the windows client returns an error.
 func (c *Client) RecordPTRRead(ctx context.Context, params RecordPTRReadParams) (RecordPTR, error) {
 	var r RecordPTR
@@ -94,8 +95,11 @@ type RecordPTRCreateParams struct {
 
 // pwshCommand returns the PowerShell command to create a new PTR-Record.
 func (params RecordPTRCreateParams) pwshCommand() string {
-	// Base command
-	cmd := []string{"Add-DnsServerResourceRecordPTR -AllowUpdateAny:$false -AgeRecord:$false -Confirm:$false -PassThru"}
+	// Windows adds further PTR-Records to an existing name, so check for one first.
+	cmd := []string{fmt.Sprintf("if(Get-DnsServerResourceRecord -RRType 'PTR' -Node -Name %s -ZoneName %s -ErrorAction SilentlyContinue)"+
+		"{Write-Error -Category ResourceExists -ErrorId 'PTRRecordExists' -Message 'a PTR record already exists'} ;",
+		parsing.QuotePwshString(params.Name), parsing.QuotePwshString(params.Zone))}
+	cmd = append(cmd, "Add-DnsServerResourceRecordPTR -AllowUpdateAny:$false -AgeRecord:$false -Confirm:$false -PassThru")
 
 	// Add parameters
 	cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
@@ -118,6 +122,7 @@ func (params RecordPTRCreateParams) pwshCommand() string {
 }
 
 // RecordPTRCreate creates a PTR-Record. It returns a RecordPTR object.
+// It fails with winerror.ErrAlreadyExists if the name already has a PTR-Record.
 // It returns a *winerror.WinError if the windows client returns an error.
 func (c *Client) RecordPTRCreate(ctx context.Context, params RecordPTRCreateParams) (RecordPTR, error) {
 	var r RecordPTR
@@ -160,9 +165,7 @@ type RecordPTRUpdateParams struct {
 // pwshCommand returns the PowerShell command to update a PTR-Record.
 func (params RecordPTRUpdateParams) pwshCommand() string {
 	// Get command
-	cmd := []string{"$r=Get-DnsServerResourceRecord -RRType 'PTR' -Node"}
-	cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
-	cmd = append(cmd, fmt.Sprintf("-ZoneName %s", parsing.QuotePwshString(params.Zone)))
+	cmd := []string{pwshGetRecordPTR(params.Name, params.Zone)}
 
 	// Add logic for handling TTL and PTR update.
 	cmd = append(cmd, ";$n=[ciminstance]::new($r)")
@@ -183,6 +186,8 @@ func (params RecordPTRUpdateParams) pwshCommand() string {
 }
 
 // RecordPTRUpdate updates a PTR-Record. It returns a RecordPTR object.
+// It changes nothing and fails with the WinError.ErrorID "MultiplePTRRecords"
+// if the name has more than one PTR-Record.
 // It returns a *winerror.WinError if the windows client returns an error.
 func (c *Client) RecordPTRUpdate(ctx context.Context, params RecordPTRUpdateParams) (RecordPTR, error) {
 	var r RecordPTR
@@ -220,7 +225,7 @@ func (params RecordPTRDeleteParams) pwshCommand() string {
 	return fmt.Sprintf("Remove-DnsServerResourceRecord -RRType 'PTR' -Force -Name %s -ZoneName %s", parsing.QuotePwshString(params.Name), parsing.QuotePwshString(params.Zone))
 }
 
-// RecordPTRDelete deletes a PTR-Record.
+// RecordPTRDelete deletes all PTR-Records of the name.
 // It returns a *winerror.WinError if the windows client returns an error.
 func (c *Client) RecordPTRDelete(ctx context.Context, params RecordPTRDeleteParams) error {
 	var o recordObject

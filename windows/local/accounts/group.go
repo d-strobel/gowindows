@@ -12,7 +12,8 @@ import (
 
 // Group represents a Windows local group with its properties.
 type Group struct {
-	Name        string `json:"Name"`
+	Name string `json:"Name"`
+	// Description is empty if the group has none. A description of a single space reads as empty too.
 	Description string `json:"Description"`
 	SID         string `json:"SID"`
 }
@@ -27,6 +28,10 @@ type groupObject struct {
 func (o groupObject) convert() Group {
 	v := o.Group
 	v.SID = o.SID.Value
+	// GroupUpdate clears a description with a single space.
+	if v.Description == " " {
+		v.Description = ""
+	}
 	return v
 }
 
@@ -68,7 +73,7 @@ func (c *Client) GroupRead(ctx context.Context, params GroupReadParams) (Group, 
 	}
 
 	// We want to retrieve exactly one group.
-	if strings.Contains(params.Name, "*") {
+	if hasWildcard(params.Name) {
 		return g, errors.New("windows.local.accounts.GroupRead: group parameter 'Name' does not allow wildcards")
 	}
 

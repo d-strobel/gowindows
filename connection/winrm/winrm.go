@@ -10,6 +10,7 @@ package winrm
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/d-strobel/gowindows/v2/connection"
 	"github.com/d-strobel/gowindows/v2/internal/limiter"
@@ -48,9 +49,15 @@ func NewConnection(config *Config) (*Connection, error) {
 		return nil, err
 	}
 
+	// The library builds the URL with "host:port", so IPv6 addresses need brackets.
+	host := config.Host
+	if strings.Contains(host, ":") {
+		host = "[" + strings.Trim(host, "[]") + "]"
+	}
+
 	// WinRM connection
 	winRMEndpoint := winrm.NewEndpoint(
-		config.Host,
+		host,
 		config.Port,
 		config.UseTLS,
 		config.Insecure,
@@ -66,6 +73,11 @@ func NewConnection(config *Config) (*Connection, error) {
 	params.TransportDecorator = transportDecorator(config)
 
 	var closer func()
+	if config.ClientCert != "" {
+		transport := &certTransport{}
+		params.TransportDecorator = func() winrm.Transporter { return transport }
+		closer = transport.close
+	}
 	if config.Kerberos != nil {
 		transport, err := newKerberosTransport(config)
 		if err != nil {
@@ -86,20 +98,17 @@ func NewConnection(config *Config) (*Connection, error) {
 	return &Connection{Client: client, onCommand: config.OnCommand, limiter: limiter.New(config.MaxConcurrentCommands), closer: closer}, nil
 }
 
-// transportDecorator returns the transport for the configured authentication method.
+// transportDecorator returns the transport for NTLM or Basic authentication.
 // Nil selects the library default, which is Basic authentication.
 func transportDecorator(config *Config) func() winrm.Transporter {
-	switch {
-	case config.ClientCert != "":
-		return func() winrm.Transporter { return &certTransport{} }
-	case config.UseNTLM:
+	if config.UseNTLM {
 		return func() winrm.Transporter { return &ntlmTransport{} }
-	default:
-		return nil
 	}
+	return nil
 }
 
 // Close closes the WinRM connection.
+// Idle connections of Basic and NTLM authentication belong to the underlying library and stay open.
 // Satisfies the Connection interface.
 func (c *Connection) Close() error {
 	if c.closer != nil {

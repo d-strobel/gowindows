@@ -24,6 +24,12 @@ If your `win2022ad` machine was installed before, run this once on it or recreat
 Set-Item -Path WSMan:\localhost\Service\AllowUnencrypted -Value $false
 ```
 
+A second network card connects both machines (`192.168.99.0/24`), it is used by the DHCP failover
+test. [`docker/oem/dhcp.ps1`](../docker/oem/dhcp.ps1) configures it during the
+installation and installs the DHCP role on `win2022sc`, which stays in its workgroup.
+If your machines were installed before, recreate them with `make docker-up` and run the script
+once on both, or remove them with `make docker-down` first.
+
 Prerequisites:
 
 - Docker or Podman on a Linux host with KVM (`/dev/kvm`)
@@ -38,6 +44,11 @@ make docker-up COMPOSE="podman compose" # Podman
 
 The keys and certificates in `connection/*/fixtures` are throwaway test
 credentials for these machines. Never use them anywhere else.
+
+Wait until both containers are `healthy` (`podman ps` or `docker ps`) before running the tests.
+If one stays `starting` or `unhealthy` after the installation has finished, the failed check is shown by
+`podman inspect --format '{{json .State.Health}}' gowindows-win2022sc`, and the output of the
+setup scripts is in `C:\OEM\setup.log` on the machine.
 
 Run acceptance tests (connection settings are read from `docker/test.env`):
 

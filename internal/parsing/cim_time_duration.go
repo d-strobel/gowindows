@@ -2,6 +2,7 @@ package parsing
 
 import (
 	"encoding/json"
+	"math"
 	"time"
 )
 
@@ -32,12 +33,23 @@ func (t *CimTimeDuration) UnmarshalJSON(b []byte) error {
 		return err
 	}
 
-	// Convert the fields into a time.Duration object.
-	duration := time.Duration(d.Days)*24*time.Hour +
-		time.Duration(d.Hours)*time.Hour +
-		time.Duration(d.Minutes)*time.Minute +
-		time.Duration(d.Seconds)*time.Second +
-		time.Duration(d.MilliSeconds)*time.Millisecond
+	// Sum up in milliseconds, the int32 fields can't overflow int64 that way.
+	ms := int64(d.Days)*24*60*60*1000 +
+		int64(d.Hours)*60*60*1000 +
+		int64(d.Minutes)*60*1000 +
+		int64(d.Seconds)*1000 +
+		int64(d.MilliSeconds)
+
+	// Saturate, [TimeSpan]::MaxValue is far longer than the longest time.Duration.
+	var duration time.Duration
+	switch {
+	case ms > math.MaxInt64/int64(time.Millisecond):
+		duration = math.MaxInt64
+	case ms < math.MinInt64/int64(time.Millisecond):
+		duration = math.MinInt64
+	default:
+		duration = time.Duration(ms) * time.Millisecond
+	}
 
 	// Set the time.Duration object to the CimTimeDuration object.
 	t.Duration = duration

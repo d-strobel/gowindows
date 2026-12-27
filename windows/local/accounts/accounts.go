@@ -6,6 +6,7 @@ package accounts
 
 import (
 	"context"
+	"strings"
 
 	"github.com/d-strobel/gowindows/v2/connection"
 	"github.com/d-strobel/gowindows/v2/internal/parsing"
@@ -29,6 +30,12 @@ func NewClient(conn connection.Connection) *Client {
 // sidObject contains the unmarshaled json of the powershell SID object.
 type sidObject struct {
 	Value string `json:"Value"`
+}
+
+// hasWildcard reports whether a name contains a wildcard of the read cmdlets.
+// None of these characters is valid in a user or group name.
+func hasWildcard(name string) bool {
+	return strings.ContainsAny(name, "*?[]")
 }
 
 // run runs a PowerShell command and unmarshals the output into v, see pwsh.Run.

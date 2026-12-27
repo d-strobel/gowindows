@@ -2,10 +2,9 @@
 # The local test user (USERNAME in compose.yml) becomes a domain user with the same password,
 # so it can log in as "VAGRANT\vagrant" afterwards. The machine reboots automatically.
 $ErrorActionPreference = 'Stop'
+Start-Transcript -Path 'C:\OEM\setup.log' -Append | Out-Null
 
 Install-WindowsFeature -Name AD-Domain-Services -IncludeManagementTools | Out-Null
-# The DHCP role is only needed for the dhcp acceptance tests.
-Install-WindowsFeature -Name DHCP -IncludeManagementTools | Out-Null
 
 # Kerberos allows 5 minutes of clock skew. The virtual hardware clock runs in UTC, but Windows
 # reads it as Pacific time, so the current local time is the correct UTC time.

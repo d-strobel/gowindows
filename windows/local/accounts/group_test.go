@@ -420,3 +420,11 @@ func (suite *LocalUnitTestSuite) TestGroupUpdateReturnsGroup() {
 		suite.Equal(Group{Name: "Test", Description: "new", SID: "S-1000"}, g)
 	})
 }
+
+func (suite *LocalUnitTestSuite) TestGroupConvertDescription() {
+	suite.Run("should read a single space as an empty description", func() {
+		for in, want := range map[string]string{"": "", " ": "", "  ": "  ", " a ": " a "} {
+			suite.Equal(want, groupObject{Group: Group{Description: in}}.convert().Description)
+		}
+	})
+}

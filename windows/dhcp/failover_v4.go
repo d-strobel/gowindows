@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/d-strobel/gowindows/v2/internal/parsing"
+	"github.com/d-strobel/gowindows/v2/internal/pwsh"
 	"github.com/d-strobel/gowindows/v2/winerror"
 )
 
@@ -185,12 +186,15 @@ func (params FailoverV4CreateParams) pwshCommand() string {
 	}
 
 	if params.SharedSecret != "" {
-		cmd = append(cmd, fmt.Sprintf("-SharedSecret %s", parsing.QuotePwshString(params.SharedSecret)))
+		// -Force suppresses the confirmation for the secret, which fails in a non-interactive session.
+		cmd = append(cmd, fmt.Sprintf("-SharedSecret %s -Force", parsing.QuotePwshString(params.SharedSecret)))
 	}
 
 	if params.StateSwitchInterval != 0 {
 		cmd = append(cmd, fmt.Sprintf("-StateSwitchInterval %s", parsing.PwshTimespanString(params.StateSwitchInterval)))
 	}
+
+	cmd = append(cmd, "| ConvertTo-Json -Compress")
 
 	// Return the full command.
 	return strings.Join(cmd, " ")
@@ -211,10 +215,169 @@ func (c *Client) FailoverV4Create(ctx context.Context, params FailoverV4CreatePa
 	// Run command
 	cmd := params.pwshCommand()
 	if err := run(ctx, c, cmd, &o); err != nil {
-		return f, winerror.Errorf(cmd, "windows.dhcp.FailoverV4Create: %w", err)
+		redacted := params
+		if redacted.SharedSecret != "" {
+			redacted.SharedSecret = pwsh.RedactedSecret
+		}
+		return f, winerror.Errorf(redacted.pwshCommand(), "windows.dhcp.FailoverV4Create: %w", pwsh.RedactSecret(err, params.SharedSecret))
 	}
 
 	f = o.convert()
 
 	return f, nil
+}
+
+// FailoverV4UpdateParams represents the parameters for the FailoverV4Update function.
+// Only the fields that are set are changed: nil pointers and zero values are left unchanged.
+type FailoverV4UpdateParams struct {
+	// Specifies whether the DHCP server service automatically transitions from the
+	// COMMUNICATION INTERRUPTED state to the PARTNER DOWN state after StateSwitchInterval.
+	AutoStateTransition *bool
+
+	// Specifies the percentage of DHCP client requests which should be served by the
+	// local DHCP server service. Only used in the LoadBalance mode.
+	LoadBalancePercent *uint32
+
+	// Specifies the maximum client lead time for the failover relationship.
+	MaxClientLeadTime time.Duration
+
+	// Specifies the mode of the failover relationship.
+	//
+	// The acceptable values for this parameter are: LoadBalance or HotStandby.
+	Mode string
+
+	// Specifies the name of the failover relationship to update.
+	Name string
+
+	// Specifies the percentage of free IPv4 addresses which should be reserved on the
+	// standby DHCP server service. Only used in the HotStandby mode.
+	ReservePercent *uint32
+
+	// Specifies the shared secret to be used for message digest authentication.
+	SharedSecret string
+
+	// Specifies the time interval for which the DHCP server service operates
+	// in the COMMUNICATION INTERRUPTED state before transitioning to the PARTNER DOWN state.
+	StateSwitchInterval time.Duration
+}
+
+// pwshCommand returns the PowerShell command to update an IPv4 Failover.
+func (params FailoverV4UpdateParams) pwshCommand() string {
+	// Base command
+	cmd := []string{
+		fmt.Sprintf("Set-DhcpServerv4Failover -PassThru -Confirm:$false -Name %s",
+			parsing.QuotePwshString(params.Name),
+		),
+	}
+
+	// Add optional parameters
+	if params.Mode != "" {
+		cmd = append(cmd, fmt.Sprintf("-Mode %s", parsing.QuotePwshString(params.Mode)))
+	}
+
+	if params.AutoStateTransition != nil {
+		cmd = append(cmd, fmt.Sprintf("-AutoStateTransition $%t", *params.AutoStateTransition))
+	}
+
+	if params.LoadBalancePercent != nil {
+		cmd = append(cmd, fmt.Sprintf("-LoadBalancePercent %d", *params.LoadBalancePercent))
+	}
+
+	if params.MaxClientLeadTime != 0 {
+		cmd = append(cmd, fmt.Sprintf("-MaxClientLeadTime %s", parsing.PwshTimespanString(params.MaxClientLeadTime)))
+	}
+
+	if params.ReservePercent != nil {
+		cmd = append(cmd, fmt.Sprintf("-ReservePercent %d", *params.ReservePercent))
+	}
+
+	if params.SharedSecret != "" {
+		cmd = append(cmd, fmt.Sprintf("-SharedSecret %s", parsing.QuotePwshString(params.SharedSecret)))
+	}
+
+	if params.StateSwitchInterval != 0 {
+		cmd = append(cmd, fmt.Sprintf("-StateSwitchInterval %s", parsing.PwshTimespanString(params.StateSwitchInterval)))
+	}
+
+	// -Force suppresses the confirmation for a new secret or mode, which fails in a non-interactive session.
+	if params.SharedSecret != "" || params.Mode != "" {
+		cmd = append(cmd, "-Force")
+	}
+
+	// Convert output to json
+	cmd = append(cmd, "| ConvertTo-Json -Compress")
+
+	// Return the full command
+	return strings.Join(cmd, " ")
+}
+
+// FailoverV4Update updates an IPv4 failover and returns a FailoverV4 object.
+func (c *Client) FailoverV4Update(ctx context.Context, params FailoverV4UpdateParams) (FailoverV4, error) {
+	var f FailoverV4
+	var o failoverV4Object
+
+	// Assert needed parameters.
+	if params.Name == "" {
+		return f, errors.New("windows.dhcp.FailoverV4Update: failover parameter 'Name' must be set")
+	}
+
+	if params == (FailoverV4UpdateParams{Name: params.Name}) {
+		return f, errors.New("windows.dhcp.FailoverV4Update: at least one optional failover parameter must be set")
+	}
+
+	if params.Mode != "" && params.Mode != "LoadBalance" && params.Mode != "HotStandby" {
+		return f, errors.New("windows.dhcp.FailoverV4Update: failover parameter 'Mode' must be one of the following values: 'LoadBalance', 'HotStandby'")
+	}
+
+	// Run command
+	cmd := params.pwshCommand()
+	if err := run(ctx, c, cmd, &o); err != nil {
+		redacted := params
+		if redacted.SharedSecret != "" {
+			redacted.SharedSecret = pwsh.RedactedSecret
+		}
+		return f, winerror.Errorf(redacted.pwshCommand(), "windows.dhcp.FailoverV4Update: %w", pwsh.RedactSecret(err, params.SharedSecret))
+	}
+
+	f = o.convert()
+
+	return f, nil
+}
+
+// FailoverV4DeleteParams represents the parameters for the FailoverV4Delete function.
+type FailoverV4DeleteParams struct {
+	// Specifies that the failover relationship is deleted from the local DHCP server service
+	// even if the partner DHCP server service cannot be reached.
+	Force bool
+
+	// Specifies the name of the failover relationship to delete.
+	Name string
+}
+
+// pwshCommand returns the PowerShell command to delete an IPv4 Failover.
+func (params FailoverV4DeleteParams) pwshCommand() string {
+	cmd := fmt.Sprintf("Remove-DhcpServerv4Failover -Confirm:$false -Name %s", parsing.QuotePwshString(params.Name))
+	if params.Force {
+		cmd += " -Force"
+	}
+	return cmd
+}
+
+// FailoverV4Delete removes an IPv4 failover.
+// The scopes of the relationship are also removed from the partner server.
+func (c *Client) FailoverV4Delete(ctx context.Context, params FailoverV4DeleteParams) error {
+	var o failoverV4Object
+
+	// Assert needed parameters.
+	if params.Name == "" {
+		return errors.New("windows.dhcp.FailoverV4Delete: failover parameter 'Name' must be set")
+	}
+
+	// Run command
+	cmd := params.pwshCommand()
+	if err := run(ctx, c, cmd, &o); err != nil {
+		return winerror.Errorf(cmd, "windows.dhcp.FailoverV4Delete: %w", err)
+	}
+
+	return nil
 }
