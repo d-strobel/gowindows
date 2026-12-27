@@ -14,6 +14,8 @@ type DotnetTime struct {
 	time.Time
 }
 
+var dotnetTimeRegexp = regexp.MustCompile(`^"\\/Date\((\d+)\)\\/"$`)
+
 // UnmarshalJSON implements the json.Unmarshaler interface for the DotnetTime type.
 // It parses a JSON-encoded dotnet JSON datetime string and converts it into a DotnetTime object.
 // The input byte slice is expected to represent a dotnet JSON datetime string in the format "\"/Date(timestamp)/\"".
@@ -24,28 +26,17 @@ func (t *DotnetTime) UnmarshalJSON(b []byte) error {
 	}
 
 	// Check for valid dotnet timestring
-	re, err := regexp.Compile(`^"\\/Date\(\d+\)\\/"$`)
-	if err != nil {
-		return fmt.Errorf("parsing.UnmarshalJSON(DotnetTime): %w", err)
-	}
-
-	if !re.Match(b) {
+	match := dotnetTimeRegexp.FindSubmatch(b)
+	if match == nil {
 		return fmt.Errorf("parsing.UnmarshalJSON(DotnetTime): input string is not a dotnet JSON datetime: %s", string(b))
 	}
 
-	// Extract timestamp
-	re, err = regexp.Compile(`\d+`)
+	// ParseInt, millisecond timestamps overflow int on 32-bit platforms.
+	i, err := strconv.ParseInt(string(match[1]), 10, 64)
 	if err != nil {
 		return fmt.Errorf("parsing.UnmarshalJSON(DotnetTime): %w", err)
 	}
-	timestamp := re.Find(b)
-
-	// Convert to seconds
-	i, err := strconv.Atoi(string(timestamp))
-	if err != nil {
-		return fmt.Errorf("parsing.UnmarshalJSON(DotnetTime): %w", err)
-	}
-	seconds := int64(i / 1000)
+	seconds := i / 1000
 
 	// Unmarshal unix time into DotnetTime object
 	unixTime := time.Unix(seconds, 0).UTC()
