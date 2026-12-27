@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/masterzen/winrm"
 	"github.com/masterzen/winrm/soap"
@@ -35,6 +36,9 @@ func readBody(body io.Reader) ([]byte, error) {
 	return data, err
 }
 
+// idleConnTimeout is the one of http.DefaultTransport.
+const idleConnTimeout = 90 * time.Second
+
 // newTLSConfig returns the server verification settings of the endpoint.
 func newTLSConfig(endpoint *winrm.Endpoint) (*tls.Config, error) {
 	tlsConfig := &tls.Config{
@@ -56,6 +60,7 @@ func newHTTPClient(endpoint *winrm.Endpoint, tlsConfig *tls.Config) *http.Client
 		Proxy:                 http.ProxyFromEnvironment,
 		TLSClientConfig:       tlsConfig,
 		ResponseHeaderTimeout: endpoint.Timeout,
+		IdleConnTimeout:       idleConnTimeout,
 	}}
 }
 
@@ -64,7 +69,8 @@ func wsmanURL(endpoint *winrm.Endpoint) string {
 	if endpoint.HTTPS {
 		scheme = "https"
 	}
-	return scheme + "://" + net.JoinHostPort(endpoint.Host, strconv.Itoa(endpoint.Port)) + "/wsman"
+	// JoinHostPort adds the brackets of IPv6 addresses itself.
+	return scheme + "://" + net.JoinHostPort(strings.Trim(endpoint.Host, "[]"), strconv.Itoa(endpoint.Port)) + "/wsman"
 }
 
 func newSOAPRequest(url string, message *soap.SoapMessage) (*http.Request, error) {

@@ -38,6 +38,13 @@ func (t *certTransport) Transport(endpoint *winrm.Endpoint) error {
 	return nil
 }
 
+// close closes the idle connections.
+func (t *certTransport) close() {
+	if t.client != nil {
+		t.client.CloseIdleConnections()
+	}
+}
+
 // Post sends a SOAP message. Implements winrm.Transporter.
 func (t *certTransport) Post(_ *winrm.Client, message *soap.SoapMessage) (string, error) {
 	req, err := newSOAPRequest(t.url, message)
