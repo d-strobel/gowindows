@@ -13,6 +13,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/d-strobel/gowindows/v2/connection"
@@ -60,8 +63,8 @@ func NewConnection(config *Config) (*Connection, error) {
 		return nil, err
 	}
 
-	// Parse SSH host string
-	sshHost := fmt.Sprintf("%s:%d", config.Host, config.Port)
+	// Parse SSH host string. JoinHostPort adds the brackets of IPv6 addresses itself.
+	sshHost := net.JoinHostPort(strings.Trim(config.Host, "[]"), strconv.Itoa(config.Port))
 
 	// Check known host key callback
 	knownHostCallback, err := config.knownHostCallback()
@@ -81,11 +84,10 @@ func NewConnection(config *Config) (*Connection, error) {
 		User:            config.Username,
 		Auth:            authMethod,
 		HostKeyCallback: knownHostCallback,
-		Timeout:         config.Timeout,
 	}
 
 	// Connect to the remote server and perform the SSH handshake
-	client, err := ssh.Dial("tcp", sshHost, sshConfig)
+	client, err := dial(sshHost, sshConfig, config.Timeout)
 	if err != nil {
 		return nil, fmt.Errorf("ssh: %w", err)
 	}
@@ -97,8 +99,36 @@ func NewConnection(config *Config) (*Connection, error) {
 	return &Connection{Client: client, onCommand: config.OnCommand, limiter: limiter.New(config.MaxConcurrentCommands)}, nil
 }
 
+// dial is like ssh.Dial, but the timeout covers the handshake too and not only the TCP connect.
+func dial(addr string, config *ssh.ClientConfig, timeout time.Duration) (*ssh.Client, error) {
+	deadline := time.Now().Add(timeout)
+
+	conn, err := (&net.Dialer{Deadline: deadline}).Dial("tcp", addr)
+	if err != nil {
+		return nil, err
+	}
+	if err := conn.SetDeadline(deadline); err != nil {
+		_ = conn.Close()
+		return nil, err
+	}
+
+	c, chans, reqs, err := ssh.NewClientConn(conn, addr, config)
+	if err != nil {
+		_ = conn.Close()
+		return nil, err
+	}
+
+	// The deadline must not apply to the commands.
+	if err := conn.SetDeadline(time.Time{}); err != nil {
+		_ = c.Close()
+		return nil, err
+	}
+
+	return ssh.NewClient(c, chans, reqs), nil
+}
+
 // keepAlive sends keepalive requests until the client is closed.
-// A failed request closes the client, so callers notice the broken connection.
+// A failed or unanswered request closes the client, so callers notice the broken connection.
 // The connection is not re-established, create a new one with NewConnection instead.
 func keepAlive(client *ssh.Client, interval time.Duration) {
 	closed := make(chan struct{})
@@ -115,11 +145,24 @@ func keepAlive(client *ssh.Client, interval time.Duration) {
 		case <-closed:
 			return
 		case <-t.C:
-			// A rejected request (false, nil) still proves the connection is alive.
-			if _, _, err := client.SendRequest("keepalive@openssh.com", true, nil); err != nil {
-				_ = client.Close()
-				return
+			// SendRequest has no timeout and blocks if the connection is silently dropped.
+			// Closing the client unblocks it, together with a hanging NewSession.
+			reply := make(chan error, 1)
+			go func() {
+				// A rejected request (false, nil) still proves the connection is alive.
+				_, _, err := client.SendRequest("keepalive@openssh.com", true, nil)
+				reply <- err
+			}()
+
+			select {
+			case err := <-reply:
+				if err == nil {
+					continue
+				}
+			case <-time.After(interval):
 			}
+			_ = client.Close()
+			return
 		}
 	}
 }

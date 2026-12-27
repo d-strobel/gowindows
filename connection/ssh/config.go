@@ -63,8 +63,8 @@ type Config struct {
 	// Timeout is the maximum time for establishing the TCP connection and the SSH handshake.
 	// Defaults to 30s.
 	Timeout time.Duration
-	// KeepAliveInterval sends a keepalive request at this interval. If a request fails,
-	// the connection is closed so that subsequent Run calls fail fast instead of hanging.
+	// KeepAliveInterval sends a keepalive request at this interval. If a request fails or is not
+	// answered within the interval, the connection is closed so that subsequent Run calls fail fast instead of hanging.
 	// Zero disables keepalive.
 	KeepAliveInterval time.Duration
 	// MaxConcurrentCommands limits how many commands this connection runs at the same time.

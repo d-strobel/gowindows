@@ -5,7 +5,9 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/binary"
+	"io"
 	"net"
+	"os"
 	"testing"
 	"time"
 
@@ -256,4 +258,96 @@ func (suite *SSHUnitTestSuite) TestRunMaxConcurrentCommands() {
 func (suite *SSHUnitTestSuite) TestNewConnectionNegativeMaxConcurrentCommands() {
 	_, err := NewConnection(&Config{Host: "localhost", Username: "u", Password: "p", MaxConcurrentCommands: -1})
 	suite.ErrorContains(err, "MaxConcurrentCommands")
+}
+
+// listen accepts one connection and passes it to handle.
+func (suite *SSHUnitTestSuite) listen(address string, handle func(net.Conn)) *net.TCPAddr {
+	l, err := net.Listen("tcp", address)
+	if err != nil {
+		suite.T().Skipf("listen on %s: %v", address, err)
+	}
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		nc, err := l.Accept()
+		if err != nil {
+			return
+		}
+		defer func() { _ = nc.Close() }()
+		handle(nc)
+	}()
+
+	suite.T().Cleanup(func() {
+		_ = l.Close()
+		<-done
+	})
+
+	return l.Addr().(*net.TCPAddr)
+}
+
+// handshake runs the server side of the handshake and waits until the client disconnects.
+// Global requests like keepalives are never answered.
+func (suite *SSHUnitTestSuite) handshake() func(net.Conn) {
+	_, priv, err := ed25519.GenerateKey(rand.Reader)
+	suite.Require().NoError(err)
+	signer, err := ssh.NewSignerFromKey(priv)
+	suite.Require().NoError(err)
+
+	config := &ssh.ServerConfig{
+		PasswordCallback: func(ssh.ConnMetadata, []byte) (*ssh.Permissions, error) { return nil, nil },
+	}
+	config.AddHostKey(signer)
+
+	return func(nc net.Conn) {
+		_, _, reqs, err := ssh.NewServerConn(nc, config)
+		if err != nil {
+			return
+		}
+		for range reqs {
+		}
+	}
+}
+
+func (suite *SSHUnitTestSuite) TestNewConnectionIPv6() {
+	suite.Run("should connect to an IPv6 address with and without brackets", func() {
+		for _, host := range []string{"::1", "[::1]"} {
+			addr := suite.listen("[::1]:0", suite.handshake())
+
+			c, err := NewConnection(&Config{Host: host, Port: addr.Port, Username: "u", Password: "p", Insecure: true})
+			suite.Require().NoError(err)
+			suite.NoError(c.Close())
+		}
+	})
+}
+
+func (suite *SSHUnitTestSuite) TestNewConnectionHandshakeTimeout() {
+	suite.Run("should time out if the server is silent", func() {
+		addr := suite.listen("127.0.0.1:0", func(nc net.Conn) { _, _ = io.Copy(io.Discard, nc) })
+
+		_, err := NewConnection(&Config{Host: "127.0.0.1", Port: addr.Port, Username: "u", Password: "p", Insecure: true, Timeout: 200 * time.Millisecond})
+		suite.ErrorIs(err, os.ErrDeadlineExceeded)
+	})
+}
+
+func (suite *SSHUnitTestSuite) TestKeepAliveWithoutReply() {
+	suite.Run("should close the connection", func() {
+		addr := suite.listen("127.0.0.1:0", suite.handshake())
+
+		c, err := NewConnection(&Config{Host: "127.0.0.1", Port: addr.Port, Username: "u", Password: "p", Insecure: true, KeepAliveInterval: 100 * time.Millisecond})
+		suite.Require().NoError(err)
+		defer func() { _ = c.Close() }()
+
+		closed := make(chan struct{})
+		go func() {
+			_ = c.Client.Wait()
+			close(closed)
+		}()
+
+		select {
+		case <-closed:
+		case <-time.After(5 * time.Second):
+			suite.Fail("connection is still open")
+		}
+	})
 }
