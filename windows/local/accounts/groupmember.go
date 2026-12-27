@@ -75,6 +75,11 @@ func (c *Client) GroupMemberRead(ctx context.Context, params GroupMemberReadPara
 		return gm, errors.New("windows.local.accounts.GroupMemberRead: group member parameter 'Member' must be set")
 	}
 
+	// We want to retrieve exactly the given group member.
+	if hasWildcard(params.Name) || hasWildcard(params.Member) {
+		return gm, errors.New("windows.local.accounts.GroupMemberRead: group member parameters 'Name' and 'Member' do not allow wildcards")
+	}
+
 	// Run command
 	cmd := params.pwshCommand()
 	if err := run(ctx, c, cmd, &o); err != nil {
@@ -122,6 +127,11 @@ func (c *Client) GroupMemberList(ctx context.Context, params GroupMemberListPara
 	// Assert needed parameters
 	if params.Name == "" && params.SID == "" {
 		return gm, errors.New("windows.local.accounts.GroupMemberList: group member parameter 'Name' or 'SID' must be set")
+	}
+
+	// We want to retrieve exactly the given group.
+	if hasWildcard(params.Name) {
+		return gm, errors.New("windows.local.accounts.GroupMemberList: group member parameter 'Name' does not allow wildcards")
 	}
 
 	// Run command

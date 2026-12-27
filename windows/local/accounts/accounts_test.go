@@ -207,3 +207,28 @@ func (suite *LocalUnitTestSuite) TestPwshCommandQuoting() {
 		tc(suite.T())
 	}
 }
+
+func (suite *LocalUnitTestSuite) TestRejectWildcards() {
+	// The mock fails the test if a command is run.
+	c := NewClient(mockConnection.NewMockConnection(suite.T()))
+	ctx := context.Background()
+
+	suite.Run("should reject wildcards in all reads", func() {
+		for _, name := range []string{"vagran?", "*agr*", "[v]agrant"} {
+			_, err := c.UserRead(ctx, UserReadParams{Name: name})
+			suite.ErrorContains(err, "wildcards")
+
+			_, err = c.GroupRead(ctx, GroupReadParams{Name: name})
+			suite.ErrorContains(err, "wildcards")
+
+			_, err = c.GroupMemberRead(ctx, GroupMemberReadParams{Name: name, Member: "vagrant"})
+			suite.ErrorContains(err, "wildcards")
+
+			_, err = c.GroupMemberRead(ctx, GroupMemberReadParams{Name: "Users", Member: name})
+			suite.ErrorContains(err, "wildcards")
+
+			_, err = c.GroupMemberList(ctx, GroupMemberListParams{Name: name})
+			suite.ErrorContains(err, "wildcards")
+		}
+	})
+}

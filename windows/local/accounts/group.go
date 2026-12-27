@@ -68,7 +68,7 @@ func (c *Client) GroupRead(ctx context.Context, params GroupReadParams) (Group, 
 	}
 
 	// We want to retrieve exactly one group.
-	if strings.Contains(params.Name, "*") {
+	if hasWildcard(params.Name) {
 		return g, errors.New("windows.local.accounts.GroupRead: group parameter 'Name' does not allow wildcards")
 	}
 

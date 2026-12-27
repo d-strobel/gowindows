@@ -89,7 +89,7 @@ func (c *Client) UserRead(ctx context.Context, params UserReadParams) (User, err
 	}
 
 	// We want to retrieve exactly one user.
-	if strings.Contains(params.Name, "*") {
+	if hasWildcard(params.Name) {
 		return u, errors.New("windows.local.accounts.UserRead: user parameter 'Name' does not allow wildcards")
 	}
 
