@@ -2,6 +2,7 @@ package parsing
 
 import (
 	"encoding/json"
+	"math"
 	"testing"
 	"time"
 
@@ -81,5 +82,18 @@ func (suite *CimTimeDurationUnitTestSuite) TestUnmarshalJSON() {
 		err := json.Unmarshal([]byte(suite.testJson), &testCimTime)
 		suite.NoError(err)
 		suite.Equal(suite.testExpected, testCimTime)
+	})
+}
+
+func (suite *CimTimeDurationUnitTestSuite) TestUnmarshalJSONSaturates() {
+	suite.Run("should not overflow", func() {
+		for json, expected := range map[string]time.Duration{
+			`{"Days":10675199,"Hours":2,"Minutes":48,"Seconds":5,"Milliseconds":477}`: math.MaxInt64,
+			`{"Days":-10675199}`: math.MinInt64,
+		} {
+			cimTime := CimTimeDuration{}
+			suite.NoError(cimTime.UnmarshalJSON([]byte(json)))
+			suite.Equal(expected, cimTime.Duration)
+		}
 	})
 }

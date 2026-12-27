@@ -1,7 +1,9 @@
 package ssh
 
 import (
+	"errors"
 	"fmt"
+	"math"
 	"net"
 	"os"
 	"path/filepath"
@@ -78,6 +80,15 @@ type Config struct {
 
 // validate validates the SSH configuration parameters.
 func (config *Config) validate() error {
+	if config.Timeout < 0 {
+		return errors.New("ssh: Config parameter 'Timeout' must not be negative")
+	}
+
+	// 0 selects the default port.
+	if config.Port < 0 || config.Port > math.MaxUint16 {
+		return errors.New("ssh: Config parameter 'Port' must be between 0 and 65535")
+	}
+
 	if config.Kerberos != nil {
 		if config.Host == "" || config.Username == "" {
 			return fmt.Errorf("ssh: Config parameter 'Host' and 'Username' must be set")

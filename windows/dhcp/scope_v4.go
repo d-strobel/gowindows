@@ -390,6 +390,9 @@ func (c *Client) ScopeV4Update(ctx context.Context, params ScopeV4UpdateParams) 
 			return s, errors.New("windows.dhcp.ScopeV4Update: scope parameter 'Type' must be one of the following values: 'Dhcp', 'Bootp', 'Both'")
 		}
 	}
+	if (params.StartRange.IsValid() && !params.StartRange.Is4()) || (params.EndRange.IsValid() && !params.EndRange.Is4()) {
+		return s, errors.New("windows.dhcp.ScopeV4Update: scope parameter 'StartRange' and 'EndRange' must be IPv4 addresses")
+	}
 	if (params.StartRange.Is4() && !params.EndRange.Is4()) || (params.EndRange.Is4() && !params.StartRange.Is4()) {
 		return s, errors.New("windows.dhcp.ScopeV4Update: scope parameter 'StartRange' and 'EndRange' must be set together")
 	}

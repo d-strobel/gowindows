@@ -237,3 +237,13 @@ func (suite *WinRMUnitTestSuite) TestPoolDrain() {
 		suite.Empty(p.drain())
 	})
 }
+
+func (suite *WinRMUnitTestSuite) TestNewConnectionInvalidTimeoutAndPort() {
+	suite.Run("should reject a negative timeout and invalid ports", func() {
+		for _, config := range []Config{{Timeout: -time.Second}, {Port: -1}, {Port: 65536}} {
+			_, err := NewConnection(&config)
+			suite.ErrorContains(err, "Config parameter")
+			suite.Regexp("Timeout|Port", err.Error())
+		}
+	})
+}

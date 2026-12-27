@@ -6,6 +6,7 @@ import (
 	"github.com/d-strobel/gowindows/v2/connection"
 	"github.com/d-strobel/gowindows/v2/connection/kerberos"
 	"github.com/d-strobel/gowindows/v2/internal/krb5"
+	"math"
 	"time"
 )
 
@@ -82,6 +83,15 @@ type Config struct {
 
 // validate validates the WinRM configuration.
 func (config *Config) validate() error {
+	if config.Timeout < 0 {
+		return errors.New("winrm: Config parameter 'Timeout' must not be negative")
+	}
+
+	// 0 selects the default port.
+	if config.Port < 0 || config.Port > math.MaxUint16 {
+		return errors.New("winrm: Config parameter 'Port' must be between 0 and 65535")
+	}
+
 	if config.MaxConcurrentCommands < 0 {
 		return errors.New("winrm: Config parameter 'MaxConcurrentCommands' must not be negative")
 	}
