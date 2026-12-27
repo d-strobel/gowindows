@@ -51,8 +51,10 @@ func (suite *DnsAccTestSuite) TestRecordPTRCreate() {
 		suite.Equal("target1.vagrant.local.", r.PTR)
 		suite.Equal(24*time.Hour, r.TimeToLive)
 
-		_, err := c.RecordPTRCreate(context.Background(), dns.RecordPTRCreateParams{Name: r.Name, Zone: testReverseZone, PTR: r.PTR})
-		suite.ErrorIs(err, winerror.ErrAlreadyExists)
+		for _, ptr := range []string{r.PTR, "target2.vagrant.local."} {
+			_, err := c.RecordPTRCreate(context.Background(), dns.RecordPTRCreateParams{Name: r.Name, Zone: testReverseZone, PTR: ptr})
+			suite.ErrorIs(err, winerror.ErrAlreadyExists)
+		}
 	}
 }
 
@@ -99,6 +101,36 @@ func (suite *DnsAccTestSuite) TestRecordPTRUpdate() {
 		suite.Require().NoError(err)
 		suite.Equal("target3.vagrant.local.", r.PTR)
 		suite.Equal(2*time.Hour, r.TimeToLive)
+	}
+}
+
+// TestRecordPTRMultiple adds the second record with PowerShell, the library refuses to.
+func (suite *DnsAccTestSuite) TestRecordPTRMultiple() {
+	ctx := context.Background()
+	suite.createTestReverseZone()
+
+	for i, c := range suite.clients {
+		name := strconv.Itoa(50 + i)
+		suite.createTestRecordPTR(c, name)
+
+		result, err := c.Connection.RunWithPowershell(ctx,
+			"Add-DnsServerResourceRecordPTR -ZoneName '"+testReverseZone+"' -Name '"+name+"' -PtrDomainName 'target2.vagrant.local.'")
+		suite.Require().NoError(err)
+		suite.Require().Zero(result.ExitCode, result.StdErr)
+
+		var winErr *winerror.WinError
+		_, err = c.RecordPTRRead(ctx, dns.RecordPTRReadParams{Name: name, Zone: testReverseZone})
+		suite.Require().ErrorAs(err, &winErr)
+		suite.Equal("MultiplePTRRecords", winErr.ErrorID)
+
+		_, err = c.RecordPTRUpdate(ctx, dns.RecordPTRUpdateParams{Name: name, Zone: testReverseZone, PTR: "target3.vagrant.local."})
+		suite.Require().ErrorAs(err, &winErr)
+		suite.Equal("MultiplePTRRecords", winErr.ErrorID)
+
+		// Delete removes all of them.
+		suite.NoError(c.RecordPTRDelete(ctx, dns.RecordPTRDeleteParams{Name: name, Zone: testReverseZone}))
+		_, err = c.RecordPTRRead(ctx, dns.RecordPTRReadParams{Name: name, Zone: testReverseZone})
+		suite.ErrorIs(err, winerror.ErrNotFound)
 	}
 }
 
