@@ -2,7 +2,6 @@ package parsing
 
 import (
 	"encoding/xml"
-	"errors"
 	"fmt"
 	"strings"
 )
@@ -70,10 +69,11 @@ func (x *clixml) stringSlice() []string {
 // DecodeCLIXMLErr converts a CLIXML error string to a
 // human-readable PowerShell error message.
 // Only error records are returned; it returns an empty string if there are none.
+// Plain text, e.g. of cmd.exe, is returned as it is.
 func DecodeCLIXMLErr(text string) (string, error) {
 	// Check if input string is a valid CLIXML document
 	if !strings.Contains(text, "#< CLIXML") {
-		return "", errors.New("parsing.DecodeCLIXMLErr: the input string is not a CLIXML error string")
+		return strings.TrimSpace(text), nil
 	}
 
 	clixml := &clixml{}
