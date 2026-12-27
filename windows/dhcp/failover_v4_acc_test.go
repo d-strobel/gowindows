@@ -61,8 +61,25 @@ func (suite *DhcpAccTestSuite) TestFailoverV4Create() {
 
 	read, err := suite.standalone.FailoverV4Read(ctx, dhcp.FailoverV4ReadParams{Name: name})
 	suite.Require().NoError(err)
-	suite.Equal(created.Name, read.Name)
-	suite.Equal(created.ScopeId, read.ScopeId)
+	// The state changes from Startup to Normal shortly after the creation.
+	created.State = read.State
+	suite.Equal(created, read)
+	suite.Equal(netip.MustParseAddr("192.168.99.1"), read.PrimaryServerIp)
+	suite.Equal("LoadBalance", read.Mode)
+	suite.Equal("PrimaryServer", read.ServerType)
+	suite.Equal(time.Hour, read.MaxClientLeadTime)
+
+	// The partner holds the same relationship, read it over WinRM and SSH.
+	for _, c := range suite.clients {
+		partner, err := c.FailoverV4Read(ctx, dhcp.FailoverV4ReadParams{Name: name})
+		suite.Require().NoError(err)
+		suite.Equal(created.Name, partner.Name)
+		suite.Equal(created.ScopeId, partner.ScopeId)
+		suite.Equal("SecondaryServer", partner.ServerType)
+		suite.Equal(uint32(40), partner.LoadBalancePercent)
+		suite.Equal(created.MaxClientLeadTime, partner.MaxClientLeadTime)
+		suite.True(partner.EnableAuth)
+	}
 
 	autoStateTransition := true
 	loadBalancePercent := uint32(70)
@@ -89,6 +106,11 @@ func (suite *DhcpAccTestSuite) TestFailoverV4Create() {
 	suite.Require().NoError(err)
 	suite.Equal("HotStandby", updated.Mode)
 	suite.Equal(reservePercent, updated.ReservePercent)
+
+	read, err = suite.standalone.FailoverV4Read(ctx, dhcp.FailoverV4ReadParams{Name: name})
+	suite.Require().NoError(err)
+	updated.State = read.State
+	suite.Equal(updated, read)
 
 	suite.Require().NoError(suite.standalone.FailoverV4Delete(ctx, dhcp.FailoverV4DeleteParams{Name: name}))
 	_, err = suite.standalone.FailoverV4Read(ctx, dhcp.FailoverV4ReadParams{Name: name})
