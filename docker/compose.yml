@@ -14,6 +14,8 @@
 # (QEMU stream netdev over TCP port 4000, not published). The DHCP failover needs more ports than
 # USER_PORTS forwards. HOST_PORTS keeps port 4000 in the container. oem/dhcp.ps1 configures
 # the NICs inside Windows. win2022sc is never joined to the domain.
+# addr=0x6 pins the PCI slot: Windows identifies a NIC by its PCI location, so without it a QEMU
+# slot reassignment creates a new adapter with a new GUID and drops the static IP from dhcp.ps1.
 #
 # Health: healthcheck.sh checks SSH, WinRM and (AD only) LDAP on protocol level.
 # The first installation takes a while, so failures within start_period don't count.
@@ -39,7 +41,7 @@ services:
       HOST_PORTS: "4000"
       ARGUMENTS: >-
         -netdev stream,id=failover,server=on,addr.type=inet,addr.host=0.0.0.0,addr.port=4000
-        -device virtio-net-pci,netdev=failover,mac=52:54:00:99:00:01
+        -device virtio-net-pci,netdev=failover,mac=52:54:00:99:00:01,addr=0x6
     devices:
       - /dev/kvm
       - /dev/net/tun
@@ -77,7 +79,7 @@ services:
       USER_PORTS: "22,88,389,5985,5986"  # 88: Kerberos, 389: LDAP (healthcheck)
       ARGUMENTS: >-
         -netdev stream,id=failover,server=off,addr.type=inet,addr.host=win2022sc,addr.port=4000,reconnect-ms=1000
-        -device virtio-net-pci,netdev=failover,mac=52:54:00:99:00:02
+        -device virtio-net-pci,netdev=failover,mac=52:54:00:99:00:02,addr=0x6
     devices:
       - /dev/kvm
       - /dev/net/tun
