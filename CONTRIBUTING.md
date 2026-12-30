@@ -20,6 +20,7 @@ Changes to PowerShell commands should also run against a real host, see the
 
 ## Guidelines
 
+- Follow the struct and pointer rules in [docs/params.md](docs/params.md).
 - Quote every user input with `parsing.QuotePwshString` and add new `Params`
   types to `TestPwshCommandQuoting` in the package test file (e.g. `dns_test.go`).
 - Redact secrets from commands and errors.

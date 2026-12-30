@@ -20,7 +20,7 @@ Copy the structure of an existing one, e.g. `windows/dns/record_cname.go`:
   or match error text, callers rely on `errors.Is`.
 - Redact secrets from commands and errors (see `UserCreate`).
 - Results use only stdlib types; parsing types stay in the internal `...Object` structs.
-- Update only what is set (pointer or zero value = unchanged), no silent defaults or coercion.
+- Update only what is set (pointer = unchanged, no silent defaults or coercion), see [docs/params.md](docs/params.md) for pointer/zero-value rules on all params and read structs.
 - Create/Update return the object.
 - Lists: `ConvertTo-Json -InputObject @(...)`. Don't add `-Depth`, it breaks `CimClassKeyVal`.
 - Commands run with `$ErrorActionPreference = 'Stop'`.
