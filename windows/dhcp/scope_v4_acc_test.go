@@ -31,6 +31,7 @@ func (suite *DhcpAccTestSuite) createTestScope(c dhcp.Client, testNet func(int, 
 		EndRange:      testNet(i, 100),
 		SubnetMask:    netip.MustParseAddr("255.255.255.0"),
 		LeaseDuration: 26*time.Hour + 30*time.Minute,
+		Enabled:       new(false),
 	})
 	suite.Require().NoError(err)
 	return s
@@ -69,7 +70,7 @@ func (suite *DhcpAccTestSuite) TestScopeV4Update() {
 
 		s, err := c.ScopeV4Update(ctx, dhcp.ScopeV4UpdateParams{
 			ScopeId:     scopeTestNet(i, 0),
-			Name:        fmt.Sprintf("gowindows-scope-updated-%d", i),
+			Name:        new(fmt.Sprintf("gowindows-scope-updated-%d", i)),
 			Description: new("updated"),
 		})
 		suite.Require().NoError(err)
@@ -94,16 +95,16 @@ func (suite *DhcpAccTestSuite) TestScopeV4UpdatePartial() {
 			change func(s *dhcp.ScopeV4)
 		}{
 			{"enable", dhcp.ScopeV4UpdateParams{Enabled: new(true)}, func(s *dhcp.ScopeV4) { s.State = "Active" }},
-			{"only Name keeps it enabled", dhcp.ScopeV4UpdateParams{Name: fmt.Sprintf("gowindows-partial-%d", i)}, func(s *dhcp.ScopeV4) { s.Name = fmt.Sprintf("gowindows-partial-%d", i) }},
+			{"only Name keeps it enabled", dhcp.ScopeV4UpdateParams{Name: new(fmt.Sprintf("gowindows-partial-%d", i))}, func(s *dhcp.ScopeV4) { s.Name = fmt.Sprintf("gowindows-partial-%d", i) }},
 			{"disable", dhcp.ScopeV4UpdateParams{Enabled: new(false)}, func(s *dhcp.ScopeV4) { s.State = "Inactive" }},
 			{"clear Description", dhcp.ScopeV4UpdateParams{Description: new("")}, func(s *dhcp.ScopeV4) { s.Description = "" }},
 			{"set Delay", dhcp.ScopeV4UpdateParams{Delay: new(uint16(100))}, func(s *dhcp.ScopeV4) { s.Delay = 100 }},
 			{"reset Delay", dhcp.ScopeV4UpdateParams{Delay: new(uint16(0))}, func(s *dhcp.ScopeV4) { s.Delay = 0 }},
-			{"only LeaseDuration", dhcp.ScopeV4UpdateParams{LeaseDuration: 48 * time.Hour}, func(s *dhcp.ScopeV4) { s.LeaseDuration = 48 * time.Hour }},
+			{"only LeaseDuration", dhcp.ScopeV4UpdateParams{LeaseDuration: new(48 * time.Hour)}, func(s *dhcp.ScopeV4) { s.LeaseDuration = 48 * time.Hour }},
 			{"ActivatePolicies off", dhcp.ScopeV4UpdateParams{ActivatePolicies: new(false)}, func(s *dhcp.ScopeV4) { s.ActivatePolicies = false }},
 			{"ActivatePolicies on", dhcp.ScopeV4UpdateParams{ActivatePolicies: new(true)}, func(s *dhcp.ScopeV4) { s.ActivatePolicies = true }},
 			{"NapEnable off", dhcp.ScopeV4UpdateParams{NapEnable: new(false)}, func(s *dhcp.ScopeV4) { s.NapEnable = false }},
-			{"Type Both with MaxBootpClients", dhcp.ScopeV4UpdateParams{Type: "Both", MaxBootpClients: new(uint32(10))}, func(s *dhcp.ScopeV4) { s.MaxBootpClients = 10 }},
+			{"Type Both with MaxBootpClients", dhcp.ScopeV4UpdateParams{Type: new("Both"), MaxBootpClients: new(uint32(10))}, func(s *dhcp.ScopeV4) { s.MaxBootpClients = 10 }},
 			{"MaxBootpClients zero", dhcp.ScopeV4UpdateParams{MaxBootpClients: new(uint32(0))}, func(s *dhcp.ScopeV4) { s.MaxBootpClients = 0 }},
 		}
 

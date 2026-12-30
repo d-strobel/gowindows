@@ -55,7 +55,7 @@ func (suite *DnsAccTestSuite) TestRecordCNAMEUpdate() {
 		name := fmt.Sprintf("gowindows-cname-update-%d", i)
 		suite.createTestRecordCNAME(c, name)
 
-		r, err := c.RecordCNAMEUpdate(ctx, dns.RecordCNAMEUpdateParams{Name: name, Zone: testZone, CNAME: "target2.vagrant.local.", TimeToLive: time.Hour})
+		r, err := c.RecordCNAMEUpdate(ctx, dns.RecordCNAMEUpdateParams{Name: name, Zone: testZone, CNAME: "target2.vagrant.local.", TimeToLive: new(time.Hour)})
 		suite.Require().NoError(err)
 		suite.Equal("target2.vagrant.local.", r.CNAME)
 		suite.Equal(time.Hour, r.TimeToLive)
@@ -68,7 +68,7 @@ func (suite *DnsAccTestSuite) TestRecordCNAMEUpdate() {
 		suite.Equal("target3.vagrant.local.", r.CNAME)
 		suite.Equal(time.Hour, r.TimeToLive)
 
-		_, err = c.RecordCNAMEUpdate(ctx, dns.RecordCNAMEUpdateParams{Name: name, Zone: testZone, CNAME: "target3.vagrant.local.", TimeToLive: 2 * time.Hour})
+		_, err = c.RecordCNAMEUpdate(ctx, dns.RecordCNAMEUpdateParams{Name: name, Zone: testZone, CNAME: "target3.vagrant.local.", TimeToLive: new(2 * time.Hour)})
 		suite.Require().NoError(err)
 
 		r, err = c.RecordCNAMERead(ctx, dns.RecordCNAMEReadParams{Name: name, Zone: testZone})

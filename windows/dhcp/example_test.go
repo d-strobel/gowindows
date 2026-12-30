@@ -21,7 +21,7 @@ func ExampleClient_ScopeV4Create() {
 		StartRange: netip.MustParseAddr("192.0.2.10"),
 		EndRange:   netip.MustParseAddr("192.0.2.100"),
 		SubnetMask: netip.MustParseAddr("255.255.255.0"),
-		Enabled:    true,
+		Enabled:    new(true),
 	})
 	if err != nil {
 		log.Fatal(err)

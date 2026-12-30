@@ -14,18 +14,23 @@ import (
 
 // User represents a Windows local user with its properties.
 type User struct {
-	AccountExpires         time.Time `json:"AccountExpires"`
-	Description            string    `json:"Description"`
-	Enabled                bool      `json:"Enabled"`
-	FullName               string    `json:"FullName"`
-	PasswordChangeableDate time.Time `json:"PasswordChangeableDate"`
-	PasswordExpires        time.Time `json:"PasswordExpires"`
-	UserMayChangePassword  bool      `json:"UserMayChangePassword"`
-	PasswordRequired       bool      `json:"PasswordRequired"`
-	PasswordLastSet        time.Time `json:"PasswordLastSet"`
-	LastLogon              time.Time `json:"LastLogon"`
-	Name                   string    `json:"Name"`
-	SID                    string    `json:"SID"`
+	// AccountExpires is nil if no expiration date is set.
+	AccountExpires *time.Time `json:"AccountExpires"`
+	Description    string     `json:"Description"`
+	Enabled        bool       `json:"Enabled"`
+	FullName       string     `json:"FullName"`
+	// PasswordChangeableDate is nil if no change date is set.
+	PasswordChangeableDate *time.Time `json:"PasswordChangeableDate"`
+	// PasswordExpires is nil if no password expiration is set.
+	PasswordExpires       *time.Time `json:"PasswordExpires"`
+	UserMayChangePassword bool       `json:"UserMayChangePassword"`
+	PasswordRequired      bool       `json:"PasswordRequired"`
+	// PasswordLastSet is nil if no password is set.
+	PasswordLastSet *time.Time `json:"PasswordLastSet"`
+	// LastLogon is nil if the user has never logged on.
+	LastLogon *time.Time `json:"LastLogon"`
+	Name      string     `json:"Name"`
+	SID       string     `json:"SID"`
 }
 
 // userObject contains the unmarshaled json of the powershell user object.
@@ -42,11 +47,11 @@ type userObject struct {
 // convert returns the User object.
 func (o userObject) convert() User {
 	u := o.User
-	u.AccountExpires = o.AccountExpires.Time
-	u.PasswordChangeableDate = o.PasswordChangeableDate.Time
-	u.PasswordExpires = o.PasswordExpires.Time
-	u.PasswordLastSet = o.PasswordLastSet.Time
-	u.LastLogon = o.LastLogon.Time
+	u.AccountExpires = o.AccountExpires.TimePtr()
+	u.PasswordChangeableDate = o.PasswordChangeableDate.TimePtr()
+	u.PasswordExpires = o.PasswordExpires.TimePtr()
+	u.PasswordLastSet = o.PasswordLastSet.TimePtr()
+	u.LastLogon = o.LastLogon.TimePtr()
 	u.SID = o.SID.Value
 	return u
 }
@@ -132,28 +137,33 @@ type UserCreateParams struct {
 	Name string
 
 	// Specifies a comment for the user account.
-	// The maximum length is 48 characters.
+	// The maximum length is 48 characters. Defaults to an empty string.
 	Description string
 
 	// Specifies when the user account expires.
-	// Must be in the future. If you don't specify this parameter, the account doesn't expire.
+	// Must be in the future. If it is zero, the account never expires.
 	AccountExpires time.Time
 
 	// Indicates whether the account is enabled.
-	Enabled bool
+	// Nil uses the library default, which creates an enabled account.
+	Enabled *bool
 
 	// Specifies the full name for the user account.
 	// The full name differs from the user name of the user account.
+	// Defaults to an empty string.
 	FullName string
 
 	// Specifies a password for the user account.
+	// If empty, the account is created without a password.
 	Password string
 
 	// Indicates whether the new user's password expires.
+	// Defaults to false. It is only used when Password is set.
 	PasswordNeverExpires bool
 
 	// Indicates that the user can change the password on the user account.
-	UserMayChangePassword bool
+	// Nil uses the library default, which allows the user to change the password.
+	UserMayChangePassword *bool
 }
 
 // pwshCommand returns a PowerShell command for creating a local user.
@@ -163,10 +173,7 @@ func (params UserCreateParams) pwshCommand() string {
 
 	// Add parameters
 	cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
-
-	if params.Description != "" {
-		cmd = append(cmd, fmt.Sprintf("-Description %s", parsing.QuotePwshString(params.Description)))
-	}
+	cmd = append(cmd, fmt.Sprintf("-Description %s", parsing.QuotePwshString(params.Description)))
 
 	if !params.AccountExpires.IsZero() {
 		accountExpires := params.AccountExpires.UTC().Format(time.RFC3339)
@@ -175,15 +182,17 @@ func (params UserCreateParams) pwshCommand() string {
 		cmd = append(cmd, "-AccountNeverExpires")
 	}
 
-	if params.Enabled {
+	enabled := true
+	if params.Enabled != nil {
+		enabled = *params.Enabled
+	}
+	if enabled {
 		cmd = append(cmd, "-Disabled:$false")
 	} else {
 		cmd = append(cmd, "-Disabled")
 	}
 
-	if params.FullName != "" {
-		cmd = append(cmd, fmt.Sprintf("-FullName %s", parsing.QuotePwshString(params.FullName)))
-	}
+	cmd = append(cmd, fmt.Sprintf("-FullName %s", parsing.QuotePwshString(params.FullName)))
 
 	if params.Password != "" {
 		cmd = append(cmd, fmt.Sprintf("-Password $(ConvertTo-SecureString -String %s -AsPlainText -Force)", parsing.QuotePwshString(params.Password)))
@@ -192,7 +201,11 @@ func (params UserCreateParams) pwshCommand() string {
 		cmd = append(cmd, "-NoPassword")
 	}
 
-	if params.UserMayChangePassword {
+	mayChangePassword := true
+	if params.UserMayChangePassword != nil {
+		mayChangePassword = *params.UserMayChangePassword
+	}
+	if mayChangePassword {
 		cmd = append(cmd, "-UserMayNotChangePassword:$false")
 	} else {
 		cmd = append(cmd, "-UserMayNotChangePassword")
@@ -262,8 +275,8 @@ type UserUpdateParams struct {
 	FullName *string
 
 	// Specifies a password for the user account.
-	// An empty string leaves it unchanged.
-	Password string
+	// Nil leaves it unchanged.
+	Password *string
 
 	// Indicates whether the new user's password expires.
 	// Nil leaves it unchanged.
@@ -302,8 +315,8 @@ func (params UserUpdateParams) pwshCommand() string {
 		cmd = append(cmd, fmt.Sprintf("-FullName %s", parsing.QuotePwshString(*params.FullName)))
 	}
 
-	if params.Password != "" {
-		cmd = append(cmd, fmt.Sprintf("-Password $(ConvertTo-SecureString -String %s -AsPlainText -Force)", parsing.QuotePwshString(params.Password)))
+	if params.Password != nil {
+		cmd = append(cmd, fmt.Sprintf("-Password $(ConvertTo-SecureString -String %s -AsPlainText -Force)", parsing.QuotePwshString(*params.Password)))
 	}
 
 	if params.PasswordNeverExpires != nil {
@@ -341,6 +354,17 @@ func (c *Client) UserUpdate(ctx context.Context, params UserUpdateParams) (User,
 		return u, errors.New("windows.local.accounts.UserUpdate: user parameter 'Name' or 'SID' must be set")
 	}
 
+	if params.Description == nil &&
+		params.AccountExpires == nil &&
+		!params.AccountNeverExpires &&
+		params.Enabled == nil &&
+		params.FullName == nil &&
+		params.Password == nil &&
+		params.PasswordNeverExpires == nil &&
+		params.UserMayChangePassword == nil {
+		return u, errors.New("windows.local.accounts.UserUpdate: at least one optional user parameter must be set")
+	}
+
 	if params.AccountExpires != nil {
 		if params.AccountNeverExpires {
 			return u, errors.New("windows.local.accounts.UserUpdate: user parameters 'AccountExpires' and 'AccountNeverExpires' are mutually exclusive")
@@ -350,13 +374,19 @@ func (c *Client) UserUpdate(ctx context.Context, params UserUpdateParams) (User,
 		}
 	}
 
+	if params.Password != nil && *params.Password == "" {
+		return u, errors.New("windows.local.accounts.UserUpdate: user parameter 'Password' must not be empty")
+	}
+
 	// Run command
 	if err := run(ctx, c, params.pwshCommand(), &o); err != nil {
 		redacted := params
-		if redacted.Password != "" {
-			redacted.Password = pwsh.RedactedSecret
+		var secret string
+		if redacted.Password != nil {
+			secret = *redacted.Password
+			redacted.Password = new(pwsh.RedactedSecret)
 		}
-		return u, winerror.Errorf(redacted.pwshCommand(), "windows.local.accounts.UserUpdate: %w", pwsh.RedactSecret(err, params.Password))
+		return u, winerror.Errorf(redacted.pwshCommand(), "windows.local.accounts.UserUpdate: %w", pwsh.RedactSecret(err, secret))
 	}
 
 	return o.convert(), nil

@@ -81,7 +81,7 @@ func (suite *DnsAccTestSuite) TestRecordPTRUpdate() {
 		name := strconv.Itoa(30 + i)
 		suite.createTestRecordPTR(c, name)
 
-		r, err := c.RecordPTRUpdate(ctx, dns.RecordPTRUpdateParams{Name: name, Zone: testReverseZone, PTR: "target2.vagrant.local.", TimeToLive: time.Hour})
+		r, err := c.RecordPTRUpdate(ctx, dns.RecordPTRUpdateParams{Name: name, Zone: testReverseZone, PTR: "target2.vagrant.local.", TimeToLive: new(time.Hour)})
 		suite.Require().NoError(err)
 		suite.Equal("target2.vagrant.local.", r.PTR)
 		suite.Equal(time.Hour, r.TimeToLive)
@@ -94,7 +94,7 @@ func (suite *DnsAccTestSuite) TestRecordPTRUpdate() {
 		suite.Equal("target3.vagrant.local.", r.PTR)
 		suite.Equal(time.Hour, r.TimeToLive)
 
-		_, err = c.RecordPTRUpdate(ctx, dns.RecordPTRUpdateParams{Name: name, Zone: testReverseZone, PTR: "target3.vagrant.local.", TimeToLive: 2 * time.Hour})
+		_, err = c.RecordPTRUpdate(ctx, dns.RecordPTRUpdateParams{Name: name, Zone: testReverseZone, PTR: "target3.vagrant.local.", TimeToLive: new(2 * time.Hour)})
 		suite.Require().NoError(err)
 
 		r, err = c.RecordPTRRead(ctx, dns.RecordPTRReadParams{Name: name, Zone: testReverseZone})

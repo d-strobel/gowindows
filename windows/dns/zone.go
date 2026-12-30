@@ -14,6 +14,8 @@ import (
 )
 
 // Zone represents a Windows DNS server zone with its properties.
+// Windows may return null for optional server lists and string properties; those
+// values are represented as nil slices or empty strings.
 type Zone struct {
 	NotifyServers                     []netip.Addr `json:"NotifyServers"`
 	SecondaryServers                  []netip.Addr `json:"SecondaryServers"`

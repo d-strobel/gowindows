@@ -16,15 +16,16 @@ type RecordPTR struct {
 	DistinguishedName string
 	Name              string
 	PTR               string
-	Timestamp         time.Time
-	TimeToLive        time.Duration
+	// Timestamp is nil for static records that do not age.
+	Timestamp  *time.Time
+	TimeToLive time.Duration
 }
 
 // convertOutput converts the unmarshaled JSON output from the recordObject to a RecordPTR object.
 func (r *RecordPTR) convertOutput(o recordObject) {
 	r.DistinguishedName = o.DistinguishedName
 	r.Name = o.Name
-	r.Timestamp = o.Timestamp.Time
+	r.Timestamp = o.Timestamp.TimePtr()
 	r.TimeToLive = o.TimeToLive.Duration
 	r.PTR = o.RecordData.CimInstanceProperties["PtrDomainName"]
 }
@@ -158,8 +159,8 @@ type RecordPTRUpdateParams struct {
 	PTR string
 
 	// Specifies the time to live (TTL) of the record in seconds.
-	// Zero leaves it unchanged, a TTL of 0 is not allowed.
-	TimeToLive time.Duration
+	// Nil leaves it unchanged, a TTL of 0 is not allowed.
+	TimeToLive *time.Duration
 }
 
 // pwshCommand returns the PowerShell command to update a PTR-Record.
@@ -169,7 +170,7 @@ func (params RecordPTRUpdateParams) pwshCommand() string {
 
 	// Add logic for handling TTL and PTR update.
 	cmd = append(cmd, ";$n=[ciminstance]::new($r)")
-	if params.TimeToLive != 0 {
+	if params.TimeToLive != nil {
 		// New-TimeSpan only allows int32 values.
 		// https://learn.microsoft.com/de-de/powershell/module/microsoft.powershell.utility/new-timespan?view=powershell-7.4
 		seconds := int32(params.TimeToLive.Round(time.Second).Seconds())
@@ -196,6 +197,9 @@ func (c *Client) RecordPTRUpdate(ctx context.Context, params RecordPTRUpdatePara
 	// Assert needed parameters
 	if params.Name == "" || params.Zone == "" || params.PTR == "" {
 		return r, errors.New("windows.dns.RecordPTRUpdate: record parameters 'Name', 'Zone' and 'PTR' must be set")
+	}
+	if params.TimeToLive != nil && *params.TimeToLive == 0 {
+		return r, errors.New("windows.dns.RecordPTRUpdate: record parameter 'TimeToLive' must not be zero")
 	}
 
 	// Run command

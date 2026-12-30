@@ -26,7 +26,7 @@ var (
 	expectedRecordCNAME = RecordCNAME{
 		DistinguishedName: "DC=test,DC=test.local,cn=MicrosoftDNS,DC=DomainDnsZones,DC=test,DC=local",
 		Name:              "test",
-		Timestamp:         time.Date(1, time.January, 1, 0, 0, 0, 0, time.UTC),
+		Timestamp:         nil,
 		TimeToLive:        time.Second * 3600,
 		CNAME:             "testalias",
 	}
@@ -45,7 +45,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordCNAMEConvertOutput() {
 				RecordCNAME{
 					Name:              "test",
 					DistinguishedName: "DC=test,DC=test.local,cn=MicrosoftDNS,DC=DomainDnsZones,DC=test,DC=local",
-					Timestamp:         time.Date(1, time.January, 1, 0, 0, 0, 0, time.UTC),
+					Timestamp:         nil,
 					TimeToLive:        time.Second * 3600,
 					CNAME:             "testalias",
 				},
@@ -187,7 +187,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordCNAMEUpdatePwshCommand() {
 		}{
 			{
 				"assert without ttl parameter",
-				RecordCNAMEUpdateParams{Name: "test", Zone: "test.local", TimeToLive: time.Second * 3600, CNAME: "testalias"},
+				RecordCNAMEUpdateParams{Name: "test", Zone: "test.local", TimeToLive: new(time.Second * 3600), CNAME: "testalias"},
 				"$r=Get-DnsServerResourceRecord -RRType 'CName' -Node -Name 'test' -ZoneName 'test.local' ;$n=[ciminstance]::new($r) ;$n.TimeToLive=New-TimeSpan -Seconds 3600 ;$n.RecordData.HostNameAlias='testalias' ;Set-DnsServerResourceRecord -OldInputObject $r -NewInputObject $n -ZoneName 'test.local' -PassThru | ConvertTo-Json -Compress",
 			},
 			{
@@ -217,7 +217,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordCNAMEUpdate() {
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "$r=Get-DnsServerResourceRecord -RRType 'CName' -Node -Name 'test' -ZoneName 'test.local' ;$n=[ciminstance]::new($r) ;$n.TimeToLive=New-TimeSpan -Seconds 3600 ;$n.RecordData.HostNameAlias='testalias' ;Set-DnsServerResourceRecord -OldInputObject $r -NewInputObject $n -ZoneName 'test.local' -PassThru | ConvertTo-Json -Compress").
 			Return(connection.CmdResult{StdOut: recordCNAMEJson}, nil)
-		actualRecord, err := c.RecordCNAMEUpdate(ctx, RecordCNAMEUpdateParams{Name: "test", Zone: "test.local", CNAME: "testalias", TimeToLive: time.Second * 3600})
+		actualRecord, err := c.RecordCNAMEUpdate(ctx, RecordCNAMEUpdateParams{Name: "test", Zone: "test.local", CNAME: "testalias", TimeToLive: new(time.Second * 3600)})
 		suite.NoError(err)
 		suite.Equal(expectedRecordCNAME, actualRecord)
 	})

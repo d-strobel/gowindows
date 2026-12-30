@@ -74,7 +74,7 @@ func (suite *DnsAccTestSuite) TestRecordAAAAUpdate() {
 
 	for i, c := range suite.clients {
 		for name, created := range suite.createTestRecordsAAAA(c, i) {
-			r, err := c.RecordAAAAUpdate(ctx, dns.RecordAAAAUpdateParams{Name: name, Zone: testZone, TimeToLive: time.Hour})
+			r, err := c.RecordAAAAUpdate(ctx, dns.RecordAAAAUpdateParams{Name: name, Zone: testZone, TimeToLive: new(time.Hour)})
 			suite.Require().NoError(err)
 			suite.ElementsMatch(created.Addresses, r.Addresses)
 			suite.Equal(time.Hour, r.TimeToLive)

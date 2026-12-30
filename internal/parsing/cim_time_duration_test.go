@@ -45,6 +45,7 @@ func (suite *CimTimeDurationUnitTestSuite) SetupSuite() {
 		Test: "Test String",
 		CimTimeDuration: CimTimeDuration{
 			Duration: 8 * 24 * time.Hour,
+			Valid:    true,
 		},
 	}
 }
@@ -59,7 +60,7 @@ func (suite *CimTimeDurationUnitTestSuite) TestUnmarshalJSON() {
 		cimTime := CimTimeDuration{}
 		expectedTimeDuration, err := time.ParseDuration("1h30m")
 		suite.Require().NoError(err)
-		expectedCimTimeDuration := CimTimeDuration{Duration: expectedTimeDuration}
+		expectedCimTimeDuration := CimTimeDuration{Duration: expectedTimeDuration, Valid: true}
 
 		err = cimTime.UnmarshalJSON([]byte(`{"Days":0,"Hours":1,"Minutes":30,"Seconds":0,"Milliseconds":0}`))
 		suite.NoError(err)
@@ -70,11 +71,26 @@ func (suite *CimTimeDurationUnitTestSuite) TestUnmarshalJSON() {
 		cimTime := CimTimeDuration{}
 		expectedTimeDuration, err := time.ParseDuration("98h30m5s10ms")
 		suite.Require().NoError(err)
-		expectedCimTimeDuration := CimTimeDuration{Duration: expectedTimeDuration}
+		expectedCimTimeDuration := CimTimeDuration{Duration: expectedTimeDuration, Valid: true}
 
 		err = cimTime.UnmarshalJSON([]byte(`{"Days":4,"Hours":2,"Minutes":30,"Seconds":5,"Milliseconds":10}`))
 		suite.NoError(err)
 		suite.Equal(expectedCimTimeDuration, cimTime)
+	})
+
+	suite.Run("should preserve null as not set", func() {
+		cimTime := CimTimeDuration{Duration: time.Hour, Valid: true}
+		err := json.Unmarshal([]byte(`null`), &cimTime)
+		suite.NoError(err)
+		suite.Equal(CimTimeDuration{}, cimTime)
+		suite.Nil(cimTime.DurationPtr())
+	})
+
+	suite.Run("should return a duration pointer when set", func() {
+		cimTime := CimTimeDuration{}
+		err := json.Unmarshal([]byte(`{"Hours":1}`), &cimTime)
+		suite.NoError(err)
+		suite.Equal(time.Hour, *cimTime.DurationPtr())
 	})
 
 	suite.Run("should unmarshal the whole CimTimeDuration correctly", func() {

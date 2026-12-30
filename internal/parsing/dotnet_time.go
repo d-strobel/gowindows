@@ -10,8 +10,10 @@ import (
 // DotnetTime is a custom time type that embeds the time.Time type. It is designed to handle
 // the unmarshalling of dotnet JSON datetime strings in the format "\"/Date(timestamp)/\""
 // when used as a field in a struct that is being unmarshalled from JSON.
+// Valid is false when the JSON value was null or an empty string.
 type DotnetTime struct {
 	time.Time
+	Valid bool
 }
 
 var dotnetTimeRegexp = regexp.MustCompile(`^"\\/Date\((\d+)\)\\/"$`)
@@ -20,8 +22,9 @@ var dotnetTimeRegexp = regexp.MustCompile(`^"\\/Date\((\d+)\)\\/"$`)
 // It parses a JSON-encoded dotnet JSON datetime string and converts it into a DotnetTime object.
 // The input byte slice is expected to represent a dotnet JSON datetime string in the format "\"/Date(timestamp)/\"".
 func (t *DotnetTime) UnmarshalJSON(b []byte) error {
-	// Ignore null, like in the main JSON package
+	// Preserve null and empty values as not set, like in the main JSON package.
 	if string(b) == "null" || string(b) == `""` {
+		*t = DotnetTime{}
 		return nil
 	}
 
@@ -40,7 +43,16 @@ func (t *DotnetTime) UnmarshalJSON(b []byte) error {
 
 	// Unmarshal unix time into DotnetTime object
 	unixTime := time.Unix(seconds, 0).UTC()
-	*t = DotnetTime{unixTime}
+	*t = DotnetTime{Time: unixTime, Valid: true}
 
 	return nil
+}
+
+// TimePtr returns a pointer to the parsed time, or nil if the JSON value was not set.
+func (t DotnetTime) TimePtr() *time.Time {
+	if !t.Valid {
+		return nil
+	}
+	v := t.Time
+	return &v
 }

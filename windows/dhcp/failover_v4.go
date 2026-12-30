@@ -13,6 +13,13 @@ import (
 	"github.com/d-strobel/gowindows/v2/winerror"
 )
 
+const (
+	defaultFailoverLoadBalancePercent uint32 = 50
+	defaultFailoverMaxClientLeadTime         = time.Hour
+	defaultFailoverReservePercent     uint32 = 5
+	defaultFailoverServerRole                = "Active"
+)
+
 // FailoverV4 represents an IPv4 failover object.
 type FailoverV4 struct {
 	Name                string        `json:"Name"`
@@ -26,11 +33,14 @@ type FailoverV4 struct {
 	LoadBalancePercent  uint32        `json:"LoadBalancePercent"`
 	MaxClientLeadTime   time.Duration `json:"MaxClientLeadTime"`
 	Mode                string        `json:"Mode"`
-	ReservePercent      uint32        `json:"ReservePercent"`
-	ServerRole          string        `json:"ServerRole"`
-	ServerType          string        `json:"ServerType"`
-	State               string        `json:"State"`
-	StateSwitchInterval time.Duration `json:"StateSwitchInterval"`
+	// ReservePercent is nil in LoadBalance mode.
+	ReservePercent *uint32 `json:"ReservePercent"`
+	// ServerRole is nil in LoadBalance mode.
+	ServerRole *string `json:"ServerRole"`
+	ServerType string  `json:"ServerType"`
+	State      string  `json:"State"`
+	// StateSwitchInterval is nil if no state switch interval is set.
+	StateSwitchInterval *time.Duration `json:"StateSwitchInterval"`
 }
 
 // failoverV4Object contains the unmarshaled json of the powershell FailoverV4 object.
@@ -50,7 +60,7 @@ func (o failoverV4Object) convert() FailoverV4 {
 	v.PrimaryServerIp = o.PrimaryServerIp.Address
 	v.SecondaryServerIp = o.SecondaryServerIp.Address
 	v.MaxClientLeadTime = o.MaxClientLeadTime.Duration
-	v.StateSwitchInterval = o.StateSwitchInterval.Duration
+	v.StateSwitchInterval = o.StateSwitchInterval.DurationPtr()
 	return v
 }
 
@@ -96,12 +106,12 @@ type FailoverV4CreateParams struct {
 	// specified in the ComputerName parameter. The remaining requests would be served
 	// by the partner DHCP server service.
 	//
-	// The default value is 50%.
+	// Defaults to 50%.
 	LoadBalancePercent uint32
 
 	// Specifies the maximum client lead time for the failover relationship.
 	//
-	// The default value is 1 hour.
+	// Defaults to 1 hour.
 	MaxClientLeadTime time.Duration
 
 	// Specifies the name of the failover relationship to create.
@@ -120,7 +130,7 @@ type FailoverV4CreateParams struct {
 	// In the case of a failover, the IPv4 address from this reserved pool on the
 	// standby DHCP server service will be leased to new DHCP clients.
 	//
-	//The default value is 5.
+	// Defaults to 5.
 	ReservePercent uint32
 
 	// Specifies the scope identifiers, in IPv4 address format,
@@ -131,16 +141,17 @@ type FailoverV4CreateParams struct {
 	//
 	// The acceptable values for this parameter are: Active or Standby.
 	//
-	// The default value is Active for the local DHCP server service,
-	// such as the partner DHCP server service that is specified will be a standby DHCP server service.
+	// Defaults to Active for the local DHCP server service,
+	// such that the partner DHCP server service that is specified will be a standby DHCP server service.
 	ServerRole string
 
 	// Specifies the shared secret to be used for message digest authentication.
-	// If not specified, the message digest authentication is turned off.
+	// Empty disables message digest authentication.
 	SharedSecret string
 
 	// Specifies the time interval for which the DHCP server service operates
 	// in the COMMUNICATION INTERRUPTED state before transitioning to the PARTNER DOWN state.
+	// It is only set when non-zero; zero leaves automatic state transition disabled.
 	StateSwitchInterval time.Duration
 }
 
@@ -168,22 +179,35 @@ func (params FailoverV4CreateParams) pwshCommand() string {
 	}
 	cmd = append(cmd, fmt.Sprintf("-ScopeId @(%s)", strings.Join(scopeList, ",")))
 
-	// Add optional parameters.
-	if params.LoadBalancePercent != 0 {
-		cmd = append(cmd, fmt.Sprintf("-LoadBalancePercent %d", params.LoadBalancePercent))
+	// Add optional parameters with explicit library defaults.
+	hotStandby := params.ReservePercent != 0 || params.ServerRole != ""
+	if hotStandby {
+		reservePercent := params.ReservePercent
+		if reservePercent == 0 {
+			reservePercent = defaultFailoverReservePercent
+		}
+		serverRole := params.ServerRole
+		if serverRole == "" {
+			serverRole = defaultFailoverServerRole
+		}
+		cmd = append(cmd, fmt.Sprintf("-ReservePercent %d", reservePercent))
+		cmd = append(cmd, fmt.Sprintf("-ServerRole %s", parsing.QuotePwshString(serverRole)))
+	} else {
+		loadBalancePercent := params.LoadBalancePercent
+		if loadBalancePercent == 0 {
+			loadBalancePercent = defaultFailoverLoadBalancePercent
+		}
+		cmd = append(cmd, fmt.Sprintf("-LoadBalancePercent %d", loadBalancePercent))
 	}
 
-	if params.MaxClientLeadTime != 0 {
-		cmd = append(cmd, fmt.Sprintf("-MaxClientLeadTime %s", parsing.PwshTimespanString(params.MaxClientLeadTime)))
+	maxClientLeadTime := params.MaxClientLeadTime
+	if maxClientLeadTime == 0 {
+		maxClientLeadTime = defaultFailoverMaxClientLeadTime
 	}
+	cmd = append(cmd, fmt.Sprintf("-MaxClientLeadTime %s", parsing.PwshTimespanString(maxClientLeadTime)))
 
-	if params.ReservePercent != 0 {
-		cmd = append(cmd, fmt.Sprintf("-ReservePercent %d", params.ReservePercent))
-	}
-
-	if params.ServerRole != "" {
-		cmd = append(cmd, fmt.Sprintf("-ServerRole %s", parsing.QuotePwshString(params.ServerRole)))
-	}
+	autoStateTransition := params.StateSwitchInterval != 0
+	cmd = append(cmd, fmt.Sprintf("-AutoStateTransition $%t", autoStateTransition))
 
 	if params.SharedSecret != "" {
 		// -Force suppresses the confirmation for the secret, which fails in a non-interactive session.
@@ -228,7 +252,7 @@ func (c *Client) FailoverV4Create(ctx context.Context, params FailoverV4CreatePa
 }
 
 // FailoverV4UpdateParams represents the parameters for the FailoverV4Update function.
-// Only the fields that are set are changed: nil pointers and zero values are left unchanged.
+// Only the fields that are set are changed: nil leaves a field unchanged.
 type FailoverV4UpdateParams struct {
 	// Specifies whether the DHCP server service automatically transitions from the
 	// COMMUNICATION INTERRUPTED state to the PARTNER DOWN state after StateSwitchInterval.
@@ -239,12 +263,12 @@ type FailoverV4UpdateParams struct {
 	LoadBalancePercent *uint32
 
 	// Specifies the maximum client lead time for the failover relationship.
-	MaxClientLeadTime time.Duration
+	MaxClientLeadTime *time.Duration
 
 	// Specifies the mode of the failover relationship.
 	//
 	// The acceptable values for this parameter are: LoadBalance or HotStandby.
-	Mode string
+	Mode *string
 
 	// Specifies the name of the failover relationship to update.
 	Name string
@@ -254,11 +278,11 @@ type FailoverV4UpdateParams struct {
 	ReservePercent *uint32
 
 	// Specifies the shared secret to be used for message digest authentication.
-	SharedSecret string
+	SharedSecret *string
 
 	// Specifies the time interval for which the DHCP server service operates
 	// in the COMMUNICATION INTERRUPTED state before transitioning to the PARTNER DOWN state.
-	StateSwitchInterval time.Duration
+	StateSwitchInterval *time.Duration
 }
 
 // pwshCommand returns the PowerShell command to update an IPv4 Failover.
@@ -271,8 +295,8 @@ func (params FailoverV4UpdateParams) pwshCommand() string {
 	}
 
 	// Add optional parameters
-	if params.Mode != "" {
-		cmd = append(cmd, fmt.Sprintf("-Mode %s", parsing.QuotePwshString(params.Mode)))
+	if params.Mode != nil {
+		cmd = append(cmd, fmt.Sprintf("-Mode %s", parsing.QuotePwshString(*params.Mode)))
 	}
 
 	if params.AutoStateTransition != nil {
@@ -283,24 +307,24 @@ func (params FailoverV4UpdateParams) pwshCommand() string {
 		cmd = append(cmd, fmt.Sprintf("-LoadBalancePercent %d", *params.LoadBalancePercent))
 	}
 
-	if params.MaxClientLeadTime != 0 {
-		cmd = append(cmd, fmt.Sprintf("-MaxClientLeadTime %s", parsing.PwshTimespanString(params.MaxClientLeadTime)))
+	if params.MaxClientLeadTime != nil {
+		cmd = append(cmd, fmt.Sprintf("-MaxClientLeadTime %s", parsing.PwshTimespanString(*params.MaxClientLeadTime)))
 	}
 
 	if params.ReservePercent != nil {
 		cmd = append(cmd, fmt.Sprintf("-ReservePercent %d", *params.ReservePercent))
 	}
 
-	if params.SharedSecret != "" {
-		cmd = append(cmd, fmt.Sprintf("-SharedSecret %s", parsing.QuotePwshString(params.SharedSecret)))
+	if params.SharedSecret != nil {
+		cmd = append(cmd, fmt.Sprintf("-SharedSecret %s", parsing.QuotePwshString(*params.SharedSecret)))
 	}
 
-	if params.StateSwitchInterval != 0 {
-		cmd = append(cmd, fmt.Sprintf("-StateSwitchInterval %s", parsing.PwshTimespanString(params.StateSwitchInterval)))
+	if params.StateSwitchInterval != nil {
+		cmd = append(cmd, fmt.Sprintf("-StateSwitchInterval %s", parsing.PwshTimespanString(*params.StateSwitchInterval)))
 	}
 
 	// -Force suppresses the confirmation for a new secret or mode, which fails in a non-interactive session.
-	if params.SharedSecret != "" || params.Mode != "" {
+	if params.SharedSecret != nil || params.Mode != nil {
 		cmd = append(cmd, "-Force")
 	}
 
@@ -325,7 +349,7 @@ func (c *Client) FailoverV4Update(ctx context.Context, params FailoverV4UpdatePa
 		return f, errors.New("windows.dhcp.FailoverV4Update: at least one optional failover parameter must be set")
 	}
 
-	if params.Mode != "" && params.Mode != "LoadBalance" && params.Mode != "HotStandby" {
+	if params.Mode != nil && *params.Mode != "LoadBalance" && *params.Mode != "HotStandby" {
 		return f, errors.New("windows.dhcp.FailoverV4Update: failover parameter 'Mode' must be one of the following values: 'LoadBalance', 'HotStandby'")
 	}
 
@@ -333,10 +357,12 @@ func (c *Client) FailoverV4Update(ctx context.Context, params FailoverV4UpdatePa
 	cmd := params.pwshCommand()
 	if err := run(ctx, c, cmd, &o); err != nil {
 		redacted := params
-		if redacted.SharedSecret != "" {
-			redacted.SharedSecret = pwsh.RedactedSecret
+		var secret string
+		if redacted.SharedSecret != nil {
+			secret = *redacted.SharedSecret
+			redacted.SharedSecret = new(pwsh.RedactedSecret)
 		}
-		return f, winerror.Errorf(redacted.pwshCommand(), "windows.dhcp.FailoverV4Update: %w", pwsh.RedactSecret(err, params.SharedSecret))
+		return f, winerror.Errorf(redacted.pwshCommand(), "windows.dhcp.FailoverV4Update: %w", pwsh.RedactSecret(err, secret))
 	}
 
 	f = o.convert()

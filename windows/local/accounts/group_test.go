@@ -186,7 +186,7 @@ func (suite *LocalUnitTestSuite) TestGroupCreatePwshCommand() {
 			{
 				"assert without description parameter",
 				GroupCreateParams{Name: "Test"},
-				"New-LocalGroup -Name 'Test' | ConvertTo-Json -Compress",
+				"New-LocalGroup -Name 'Test' -Description '' | ConvertTo-Json -Compress",
 			},
 			{
 				"assert with name and description parameter",
@@ -229,7 +229,7 @@ func (suite *LocalUnitTestSuite) TestGroupCreate() {
 			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
-			RunWithPowershell(ctx, "New-LocalGroup -Name 'Test' | ConvertTo-Json -Compress").
+			RunWithPowershell(ctx, "New-LocalGroup -Name 'Test' -Description '' | ConvertTo-Json -Compress").
 			Return(connection.CmdResult{}, errors.New("test-error"))
 		_, err := c.GroupCreate(ctx, GroupCreateParams{Name: "Test"})
 		suite.EqualError(err, "windows.local.accounts.GroupCreate: test-error")
@@ -284,7 +284,7 @@ func (suite *LocalUnitTestSuite) TestGroupUpdate() {
 			{
 				"assert error without description",
 				GroupUpdateParams{Name: "Test"},
-				"windows.local.accounts.GroupUpdate: group parameter 'Description' must be set",
+				"windows.local.accounts.GroupUpdate: at least one optional group parameter must be set",
 			},
 			{
 				"assert error with empty parameters",

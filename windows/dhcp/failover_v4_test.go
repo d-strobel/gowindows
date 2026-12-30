@@ -31,11 +31,11 @@ var (
 		LoadBalancePercent:  50,
 		MaxClientLeadTime:   time.Hour,
 		Mode:                "LoadBalance",
-		ReservePercent:      0,
-		ServerRole:          "",
+		ReservePercent:      nil,
+		ServerRole:          nil,
 		ServerType:          "PrimaryServer",
 		State:               "Normal",
-		StateSwitchInterval: 0,
+		StateSwitchInterval: nil,
 	}
 )
 
@@ -45,6 +45,20 @@ func (suite *DhcpServerUnitTestSuite) TestFailoverV4UnmarshalJSON() {
 	err := json.Unmarshal([]byte(failoverV4Json), &o)
 	suite.NoError(err)
 	suite.Equal(expectedFailoverV4, o.convert())
+}
+
+func (suite *DhcpServerUnitTestSuite) TestFailoverV4UnmarshalJSONOptionalValues() {
+	var o failoverV4Object
+	err := json.Unmarshal([]byte(`{"ReservePercent":20,"ServerRole":"PrimaryServer","StateSwitchInterval":{"Days":0,"Hours":4,"Minutes":0,"Seconds":0,"Milliseconds":0}}`), &o)
+	suite.Require().NoError(err)
+
+	f := o.convert()
+	suite.Require().NotNil(f.ReservePercent)
+	suite.Equal(uint32(20), *f.ReservePercent)
+	suite.Require().NotNil(f.ServerRole)
+	suite.Equal("PrimaryServer", *f.ServerRole)
+	suite.Require().NotNil(f.StateSwitchInterval)
+	suite.Equal(4*time.Hour, *f.StateSwitchInterval)
 }
 
 func (suite *DhcpServerUnitTestSuite) TestFailoverV4ReadPwshCommand() {
@@ -118,7 +132,7 @@ func (suite *DhcpServerUnitTestSuite) TestFailoverV4CreatePwshCommand() {
 				},
 				PartnerServerName: "dhcp-n-p-01.test.local",
 			},
-			"Add-DhcpServerv4Failover -PassThru -Confirm:$false -Name 'test-failover' -PartnerServer 'dhcp-n-p-01.test.local' -ScopeId @('192.168.10.0') | ConvertTo-Json -Compress",
+			"Add-DhcpServerv4Failover -PassThru -Confirm:$false -Name 'test-failover' -PartnerServer 'dhcp-n-p-01.test.local' -ScopeId @('192.168.10.0') -LoadBalancePercent 50 -MaxClientLeadTime $(New-TimeSpan -Days 0 -Hours 1 -Minutes 0 -Seconds 0) -AutoStateTransition $false | ConvertTo-Json -Compress",
 		},
 		{
 			"Test with neccessary parameters (PartnerServerIp)",
@@ -129,10 +143,10 @@ func (suite *DhcpServerUnitTestSuite) TestFailoverV4CreatePwshCommand() {
 				},
 				PartnerServerIp: netip.MustParseAddr("192.168.5.2"),
 			},
-			"Add-DhcpServerv4Failover -PassThru -Confirm:$false -Name 'test-failover' -PartnerServer '192.168.5.2' -ScopeId @('192.168.10.0') | ConvertTo-Json -Compress",
+			"Add-DhcpServerv4Failover -PassThru -Confirm:$false -Name 'test-failover' -PartnerServer '192.168.5.2' -ScopeId @('192.168.10.0') -LoadBalancePercent 50 -MaxClientLeadTime $(New-TimeSpan -Days 0 -Hours 1 -Minutes 0 -Seconds 0) -AutoStateTransition $false | ConvertTo-Json -Compress",
 		},
 		{
-			"Test with additional parameters",
+			"Test with additional LoadBalance parameters",
 			FailoverV4CreateParams{
 				Name: "test-failover",
 				ScopeIds: []netip.Addr{
@@ -142,15 +156,38 @@ func (suite *DhcpServerUnitTestSuite) TestFailoverV4CreatePwshCommand() {
 				PartnerServerIp:     netip.MustParseAddr("192.168.5.2"),
 				LoadBalancePercent:  60,
 				MaxClientLeadTime:   time.Hour*20 + time.Minute*20,
-				ReservePercent:      20,
-				ServerRole:          "PrimaryServer",
 				SharedSecret:        "testsharedsecret",
 				StateSwitchInterval: time.Hour*4 + time.Minute*30 + time.Second*10,
 			},
-			"Add-DhcpServerv4Failover -PassThru -Confirm:$false -Name 'test-failover' -PartnerServer '192.168.5.2' -ScopeId @('192.168.10.0','192.168.20.0') -LoadBalancePercent 60 -MaxClientLeadTime $(New-TimeSpan -Days 0 -Hours 20 -Minutes 20 -Seconds 0) -ReservePercent 20 -ServerRole 'PrimaryServer' -SharedSecret 'testsharedsecret' -Force -StateSwitchInterval $(New-TimeSpan -Days 0 -Hours 4 -Minutes 30 -Seconds 10) | ConvertTo-Json -Compress",
+			"Add-DhcpServerv4Failover -PassThru -Confirm:$false -Name 'test-failover' -PartnerServer '192.168.5.2' -ScopeId @('192.168.10.0','192.168.20.0') -LoadBalancePercent 60 -MaxClientLeadTime $(New-TimeSpan -Days 0 -Hours 20 -Minutes 20 -Seconds 0) -AutoStateTransition $true -SharedSecret 'testsharedsecret' -Force -StateSwitchInterval $(New-TimeSpan -Days 0 -Hours 4 -Minutes 30 -Seconds 10) | ConvertTo-Json -Compress",
+		},
+		{
+			"Test with HotStandby parameters",
+			FailoverV4CreateParams{
+				Name: "test-failover",
+				ScopeIds: []netip.Addr{
+					netip.MustParseAddr("192.168.10.0"),
+				},
+				PartnerServerIp:   netip.MustParseAddr("192.168.5.2"),
+				MaxClientLeadTime: 2 * time.Hour,
+				ReservePercent:    20,
+				ServerRole:        "Standby",
+			},
+			"Add-DhcpServerv4Failover -PassThru -Confirm:$false -Name 'test-failover' -PartnerServer '192.168.5.2' -ScopeId @('192.168.10.0') -ReservePercent 20 -ServerRole 'Standby' -MaxClientLeadTime $(New-TimeSpan -Days 0 -Hours 2 -Minutes 0 -Seconds 0) -AutoStateTransition $false | ConvertTo-Json -Compress",
+		},
+		{
+			"Test with HotStandby defaults",
+			FailoverV4CreateParams{
+				Name: "test-failover",
+				ScopeIds: []netip.Addr{
+					netip.MustParseAddr("192.168.10.0"),
+				},
+				PartnerServerIp: netip.MustParseAddr("192.168.5.2"),
+				ServerRole:      "Standby",
+			},
+			"Add-DhcpServerv4Failover -PassThru -Confirm:$false -Name 'test-failover' -PartnerServer '192.168.5.2' -ScopeId @('192.168.10.0') -ReservePercent 5 -ServerRole 'Standby' -MaxClientLeadTime $(New-TimeSpan -Days 0 -Hours 1 -Minutes 0 -Seconds 0) -AutoStateTransition $false | ConvertTo-Json -Compress",
 		},
 	}
-
 	for _, tc := range tcs {
 		suite.T().Logf("test case: %s", tc.description)
 		actualCmd := tc.inputParameters.pwshCommand()
@@ -168,7 +205,7 @@ func (suite *DhcpServerUnitTestSuite) TestFailoverV4Create() {
 			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		mockConn.EXPECT().
-			RunWithPowershell(ctx, "Add-DhcpServerv4Failover -PassThru -Confirm:$false -Name 'dhcp-master<-->dhcp-node' -PartnerServer '192.168.5.2' -ScopeId @('192.168.10.0','192.168.20.0') | ConvertTo-Json -Compress").
+			RunWithPowershell(ctx, "Add-DhcpServerv4Failover -PassThru -Confirm:$false -Name 'dhcp-master<-->dhcp-node' -PartnerServer '192.168.5.2' -ScopeId @('192.168.10.0','192.168.20.0') -LoadBalancePercent 50 -MaxClientLeadTime $(New-TimeSpan -Days 0 -Hours 1 -Minutes 0 -Seconds 0) -AutoStateTransition $false | ConvertTo-Json -Compress").
 			Return(connection.CmdResult{StdOut: failoverV4Json}, nil)
 		actualFailoverV4, err := c.FailoverV4Create(ctx, FailoverV4CreateParams{
 			Name:            "dhcp-master<-->dhcp-node",
@@ -268,11 +305,11 @@ func (suite *DhcpServerUnitTestSuite) TestFailoverV4UpdatePwshCommand() {
 			"should set all other parameters",
 			FailoverV4UpdateParams{
 				Name:                "test-failover",
-				Mode:                "HotStandby",
-				MaxClientLeadTime:   time.Hour,
+				Mode:                new("HotStandby"),
+				MaxClientLeadTime:   new(time.Hour),
 				ReservePercent:      &zero,
-				SharedSecret:        "secret",
-				StateSwitchInterval: 2 * time.Hour,
+				SharedSecret:        new("secret"),
+				StateSwitchInterval: new(2 * time.Hour),
 			},
 			"Set-DhcpServerv4Failover -PassThru -Confirm:$false -Name 'test-failover' -Mode 'HotStandby' -MaxClientLeadTime $(New-TimeSpan -Days 0 -Hours 1 -Minutes 0 -Seconds 0) -ReservePercent 0 -SharedSecret 'secret' -StateSwitchInterval $(New-TimeSpan -Days 0 -Hours 2 -Minutes 0 -Seconds 0) -Force | ConvertTo-Json -Compress",
 		},
@@ -296,7 +333,7 @@ func (suite *DhcpServerUnitTestSuite) TestFailoverV4Update() {
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "Set-DhcpServerv4Failover -PassThru -Confirm:$false -Name 'test' -Mode 'LoadBalance' -Force | ConvertTo-Json -Compress").
 			Return(connection.CmdResult{StdOut: failoverV4Json}, nil)
-		actualFailoverV4, err := c.FailoverV4Update(ctx, FailoverV4UpdateParams{Name: "test", Mode: "LoadBalance"})
+		actualFailoverV4, err := c.FailoverV4Update(ctx, FailoverV4UpdateParams{Name: "test", Mode: new("LoadBalance")})
 		suite.NoError(err)
 		suite.Equal(expectedFailoverV4, actualFailoverV4)
 	})
@@ -311,7 +348,7 @@ func (suite *DhcpServerUnitTestSuite) TestFailoverV4Update() {
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, mock.Anything).
 			Return(connection.CmdResult{StdErr: "Set-DhcpServerv4Failover -SharedSecret 'top-secret' failed"}, nil)
-		_, err := c.FailoverV4Update(ctx, FailoverV4UpdateParams{Name: "test", SharedSecret: "top-secret"})
+		_, err := c.FailoverV4Update(ctx, FailoverV4UpdateParams{Name: "test", SharedSecret: new("top-secret")})
 
 		var winErr *winerror.WinError
 		suite.Require().ErrorAs(err, &winErr)
@@ -337,7 +374,7 @@ func (suite *DhcpServerUnitTestSuite) TestFailoverV4Update() {
 			},
 			{
 				"assert with invalid Mode",
-				FailoverV4UpdateParams{Name: "test", Mode: "Invalid"},
+				FailoverV4UpdateParams{Name: "test", Mode: new("Invalid")},
 				"windows.dhcp.FailoverV4Update: failover parameter 'Mode' must be one of the following values: 'LoadBalance', 'HotStandby'",
 			},
 		}

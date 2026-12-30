@@ -87,25 +87,27 @@ func (suite *DhcpAccTestSuite) TestFailoverV4Create() {
 		Name:                name,
 		AutoStateTransition: &autoStateTransition,
 		LoadBalancePercent:  &loadBalancePercent,
-		MaxClientLeadTime:   2 * time.Hour,
-		StateSwitchInterval: 3 * time.Hour,
-		SharedSecret:        "gowindows-secret-updated",
+		MaxClientLeadTime:   new(2 * time.Hour),
+		StateSwitchInterval: new(3 * time.Hour),
+		SharedSecret:        new("gowindows-secret-updated"),
 	})
 	suite.Require().NoError(err)
 	suite.True(updated.AutoStateTransition)
 	suite.Equal(loadBalancePercent, updated.LoadBalancePercent)
 	suite.Equal(2*time.Hour, updated.MaxClientLeadTime)
-	suite.Equal(3*time.Hour, updated.StateSwitchInterval)
+	suite.Require().NotNil(updated.StateSwitchInterval)
+	suite.Equal(3*time.Hour, *updated.StateSwitchInterval)
 
 	reservePercent := uint32(10)
 	updated, err = suite.standalone.FailoverV4Update(ctx, dhcp.FailoverV4UpdateParams{
 		Name:           name,
-		Mode:           "HotStandby",
+		Mode:           new("HotStandby"),
 		ReservePercent: &reservePercent,
 	})
 	suite.Require().NoError(err)
 	suite.Equal("HotStandby", updated.Mode)
-	suite.Equal(reservePercent, updated.ReservePercent)
+	suite.Require().NotNil(updated.ReservePercent)
+	suite.Equal(reservePercent, *updated.ReservePercent)
 
 	read, err = suite.standalone.FailoverV4Read(ctx, dhcp.FailoverV4ReadParams{Name: name})
 	suite.Require().NoError(err)

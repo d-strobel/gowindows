@@ -16,15 +16,16 @@ type RecordCNAME struct {
 	DistinguishedName string
 	Name              string
 	CNAME             string
-	Timestamp         time.Time
-	TimeToLive        time.Duration
+	// Timestamp is nil for static records that do not age.
+	Timestamp  *time.Time
+	TimeToLive time.Duration
 }
 
 // convertOutput converts the unmarshaled JSON output from the recordObject to a RecordCNAME object.
 func (r *RecordCNAME) convertOutput(o recordObject) {
 	r.DistinguishedName = o.DistinguishedName
 	r.Name = o.Name
-	r.Timestamp = o.Timestamp.Time
+	r.Timestamp = o.Timestamp.TimePtr()
 	r.TimeToLive = o.TimeToLive.Duration
 	r.CNAME = o.RecordData.CimInstanceProperties["HostNameAlias"]
 }
@@ -153,8 +154,8 @@ type RecordCNAMEUpdateParams struct {
 	CNAME string
 
 	// Specifies the time to live (TTL) of the record in seconds.
-	// Zero leaves it unchanged, a TTL of 0 is not allowed.
-	TimeToLive time.Duration
+	// Nil leaves it unchanged, a TTL of 0 is not allowed.
+	TimeToLive *time.Duration
 }
 
 // pwshCommand returns the PowerShell command to update a CName-Record.
@@ -166,7 +167,7 @@ func (params RecordCNAMEUpdateParams) pwshCommand() string {
 
 	// Add logic for handling TTL and CName update.
 	cmd = append(cmd, ";$n=[ciminstance]::new($r)")
-	if params.TimeToLive != 0 {
+	if params.TimeToLive != nil {
 		// New-TimeSpan only allows int32 values.
 		// https://learn.microsoft.com/de-de/powershell/module/microsoft.powershell.utility/new-timespan?view=powershell-7.4
 		seconds := int32(params.TimeToLive.Round(time.Second).Seconds())
@@ -191,6 +192,9 @@ func (c *Client) RecordCNAMEUpdate(ctx context.Context, params RecordCNAMEUpdate
 	// Assert needed parameters
 	if params.Name == "" || params.Zone == "" || params.CNAME == "" {
 		return r, errors.New("windows.dns.RecordCNAMEUpdate: record parameters 'Name', 'Zone' and 'CNAME' must be set")
+	}
+	if params.TimeToLive != nil && *params.TimeToLive == 0 {
+		return r, errors.New("windows.dns.RecordCNAMEUpdate: record parameter 'TimeToLive' must not be zero")
 	}
 
 	// Run command

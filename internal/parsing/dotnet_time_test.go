@@ -23,6 +23,7 @@ type TestUnmarshalObject struct {
 	Name    string     `json:"Name"`
 	Created DotnetTime `json:"Created"`
 	Updated DotnetTime `json:"Updated"`
+	Missing DotnetTime `json:"Missing"`
 }
 
 func (suite *DotnetTimeUnitTestSuite) SetupSuite() {
@@ -37,8 +38,8 @@ func (suite *DotnetTimeUnitTestSuite) SetupSuite() {
 	`
 	suite.expectedUnmarshaledJSON = TestUnmarshalObject{
 		Name:    "tester",
-		Created: DotnetTime{Time: suite.expectedDatetime},
-		Updated: DotnetTime{Time: suite.expectedDatetime},
+		Created: DotnetTime{Time: suite.expectedDatetime, Valid: true},
+		Updated: DotnetTime{Time: suite.expectedDatetime, Valid: true},
 	}
 }
 
@@ -50,7 +51,7 @@ func (suite *DotnetTimeUnitTestSuite) TestUnmarshalJSON() {
 
 	suite.Run("should unmarshal the dotnet timestring to DotnetTime object", func() {
 		winTime := DotnetTime{}
-		expectedDotnetTime := DotnetTime{Time: suite.expectedDatetime}
+		expectedDotnetTime := DotnetTime{Time: suite.expectedDatetime, Valid: true}
 		err := winTime.UnmarshalJSON([]byte(suite.dotNetDatetime))
 		suite.NoError(err)
 		suite.Equal(expectedDotnetTime, winTime)
@@ -60,6 +61,22 @@ func (suite *DotnetTimeUnitTestSuite) TestUnmarshalJSON() {
 		winTime := DotnetTime{}
 		err := winTime.UnmarshalJSON([]byte("2023-20-10"))
 		suite.ErrorContains(err, "parsing.UnmarshalJSON(DotnetTime): input string is not a dotnet JSON datetime")
+	})
+
+	suite.Run("should preserve null and empty strings as not set", func() {
+		for _, input := range []string{`null`, `""`} {
+			winTime := DotnetTime{Time: suite.expectedDatetime, Valid: true}
+			err := winTime.UnmarshalJSON([]byte(input))
+			suite.NoError(err)
+			suite.Equal(DotnetTime{}, winTime)
+			suite.Nil(winTime.TimePtr())
+		}
+	})
+
+	suite.Run("should return a time pointer when set", func() {
+		winTime := DotnetTime{}
+		suite.NoError(json.Unmarshal([]byte(suite.dotNetDatetime), &winTime))
+		suite.Equal(&suite.expectedDatetime, winTime.TimePtr())
 	})
 
 	suite.Run("should unmarshal the whole json object correctly", func() {

@@ -17,8 +17,9 @@ type RecordAAAA struct {
 	DistinguishedName string
 	Name              string
 	Addresses         []netip.Addr
-	Timestamp         time.Time
-	TimeToLive        time.Duration
+	// Timestamp is nil for static records that do not age.
+	Timestamp  *time.Time
+	TimeToLive time.Duration
 }
 
 // convertOutput converts the unmarshaled JSON output from the recordObject to a RecordAAAA object.
@@ -30,7 +31,7 @@ func (r *RecordAAAA) convertOutput(o []recordObject) error {
 	// Set the values of the first object to the RecordAAAA object.
 	r.DistinguishedName = o[0].DistinguishedName
 	r.Name = o[0].Name
-	r.Timestamp = o[0].Timestamp.Time
+	r.Timestamp = o[0].Timestamp.TimePtr()
 	r.TimeToLive = o[0].TimeToLive.Duration
 
 	// Set the addresses and the lowest TTL.
@@ -186,7 +187,7 @@ func (c *Client) RecordAAAACreate(ctx context.Context, params RecordAAAACreatePa
 	return r, nil
 }
 
-// RecordAAAAUpdateParams represents parameters for the A-Record update function.
+// RecordAAAAUpdateParams represents parameters for the AAAA-Record update function.
 // Only the TimeToLive can be updated.
 type RecordAAAAUpdateParams struct {
 	// Specifies the name of the Record.
@@ -197,23 +198,26 @@ type RecordAAAAUpdateParams struct {
 
 	// Specifies the time to live (TTL) of the record in seconds.
 	// Must be set, a TTL of 0 is not allowed.
-	TimeToLive time.Duration
+	TimeToLive *time.Duration
 }
 
 // pwshCommand returns the PowerShell command to update an AAAA-Record.
 func (params RecordAAAAUpdateParams) pwshCommand() string {
-	// New-TimeSpan only allows int32 values.
-	// https://learn.microsoft.com/de-de/powershell/module/microsoft.powershell.utility/new-timespan?view=powershell-7.4
-	seconds := int32(params.TimeToLive.Round(time.Second).Seconds())
-
 	// Base command
 	cmd := []string{"$nr=@();Get-DnsServerResourceRecord -RRType 'AAAA' -Node"}
 
 	// Add parameters and logic for handling the TTL update.
 	cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
 	cmd = append(cmd, fmt.Sprintf("-ZoneName %s", parsing.QuotePwshString(params.Zone)))
-	cmd = append(cmd, fmt.Sprintf("| ForEach-Object{$r=$_;$n=[ciminstance]::new($r);$n.TimeToLive=New-TimeSpan -Seconds %d", seconds))
-	cmd = append(cmd, fmt.Sprintf(";$nr+=Set-DnsServerResourceRecord -OldInputObject $r -NewInputObject $n -ZoneName %s -PassThru}", parsing.QuotePwshString(params.Zone)))
+	body := "| ForEach-Object{$r=$_;$n=[ciminstance]::new($r)"
+	if params.TimeToLive != nil {
+		// New-TimeSpan only allows int32 values.
+		// https://learn.microsoft.com/de-de/powershell/module/microsoft.powershell.utility/new-timespan?view=powershell-7.4
+		seconds := int32(params.TimeToLive.Round(time.Second).Seconds())
+		body += fmt.Sprintf(";$n.TimeToLive=New-TimeSpan -Seconds %d", seconds)
+	}
+	body += fmt.Sprintf(" ;$nr+=Set-DnsServerResourceRecord -OldInputObject $r -NewInputObject $n -ZoneName %s -PassThru}", parsing.QuotePwshString(params.Zone))
+	cmd = append(cmd, body)
 	cmd = append(cmd, ";ConvertTo-Json -InputObject @($nr) -Compress")
 
 	// Return the full command.
@@ -227,7 +231,7 @@ func (c *Client) RecordAAAAUpdate(ctx context.Context, params RecordAAAAUpdatePa
 	var o []recordObject
 
 	// Assert needed parameters
-	if params.Name == "" || params.Zone == "" || params.TimeToLive == 0 {
+	if params.Name == "" || params.Zone == "" || params.TimeToLive == nil || *params.TimeToLive == 0 {
 		return r, errors.New("windows.dns.RecordAAAAUpdate: record parameters 'Name', 'Zone' and 'TimeToLive' must be set")
 	}
 

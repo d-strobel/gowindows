@@ -123,7 +123,7 @@ func (suite *DhcpServerUnitTestSuite) TestScopeV4CreatePwshCommand() {
 					EndRange:   netip.MustParseAddr("192.168.10.10"),
 					SubnetMask: netip.MustParseAddr("255.255.255.0"),
 				},
-				"Add-DhcpServerv4Scope -PassThru -Confirm:$false -Name 'test' -StartRange '192.168.10.5' -EndRange '192.168.10.10' -SubnetMask '255.255.255.0' -State 'InActive' | ConvertTo-Json -Compress",
+				"Add-DhcpServerv4Scope -PassThru -Confirm:$false -Name 'test' -StartRange '192.168.10.5' -EndRange '192.168.10.10' -SubnetMask '255.255.255.0' -Description '' -State 'Active' -MaxBootpClients 4294967295 -ActivatePolicies:$true -NapEnable:$false -NapProfile '' -Delay 0 -LeaseDuration $(New-TimeSpan -Days 8 -Hours 0 -Minutes 0 -Seconds 0) -Type 'Dhcp' -SuperscopeName '' | ConvertTo-Json -Compress",
 			},
 			{
 				"assert correct command with additional parameters",
@@ -133,9 +133,9 @@ func (suite *DhcpServerUnitTestSuite) TestScopeV4CreatePwshCommand() {
 					EndRange:         netip.MustParseAddr("192.168.10.10"),
 					SubnetMask:       netip.MustParseAddr("255.255.255.0"),
 					Description:      "Test description",
-					Enabled:          true,
+					Enabled:          new(true),
 					MaxBootpClients:  10000,
-					ActivatePolicies: true,
+					ActivatePolicies: new(true),
 					NapEnable:        true,
 					NapProfile:       "testNap",
 					Delay:            10,
@@ -143,10 +143,21 @@ func (suite *DhcpServerUnitTestSuite) TestScopeV4CreatePwshCommand() {
 					Type:             "Dhcp",
 					Superscope:       "testSuperscope",
 				},
-				"Add-DhcpServerv4Scope -PassThru -Confirm:$false -Name 'test' -StartRange '192.168.10.5' -EndRange '192.168.10.10' -SubnetMask '255.255.255.0' -Description 'Test description' -State 'Active' -MaxBootpClients 10000 -ActivatePolicies -NapEnable -NapProfile 'testNap' -Delay 10 -LeaseDuration $(New-TimeSpan -Days 1 -Hours 3 -Minutes 30 -Seconds 10) -Type 'Dhcp' -SuperscopeName 'testSuperscope' | ConvertTo-Json -Compress",
+				"Add-DhcpServerv4Scope -PassThru -Confirm:$false -Name 'test' -StartRange '192.168.10.5' -EndRange '192.168.10.10' -SubnetMask '255.255.255.0' -Description 'Test description' -State 'Active' -MaxBootpClients 10000 -ActivatePolicies:$true -NapEnable:$true -NapProfile 'testNap' -Delay 10 -LeaseDuration $(New-TimeSpan -Days 1 -Hours 3 -Minutes 30 -Seconds 10) -Type 'Dhcp' -SuperscopeName 'testSuperscope' | ConvertTo-Json -Compress",
+			},
+			{
+				"assert that explicit false values are passed",
+				ScopeV4CreateParams{
+					Name:             "test",
+					StartRange:       netip.MustParseAddr("192.168.10.5"),
+					EndRange:         netip.MustParseAddr("192.168.10.10"),
+					SubnetMask:       netip.MustParseAddr("255.255.255.0"),
+					Enabled:          new(false),
+					ActivatePolicies: new(false),
+				},
+				"Add-DhcpServerv4Scope -PassThru -Confirm:$false -Name 'test' -StartRange '192.168.10.5' -EndRange '192.168.10.10' -SubnetMask '255.255.255.0' -Description '' -State 'InActive' -MaxBootpClients 4294967295 -ActivatePolicies:$false -NapEnable:$false -NapProfile '' -Delay 0 -LeaseDuration $(New-TimeSpan -Days 8 -Hours 0 -Minutes 0 -Seconds 0) -Type 'Dhcp' -SuperscopeName '' | ConvertTo-Json -Compress",
 			},
 		}
-
 		for _, tc := range tcs {
 			suite.T().Logf("test case: %s", tc.description)
 			actualCmd := tc.inputParameters.pwshCommand()
@@ -165,7 +176,7 @@ func (suite *DhcpServerUnitTestSuite) TestScopeV4Create() {
 			decodeCLIXMLErr: func(s string) (string, error) { return "", nil },
 		}
 		mockConn.EXPECT().
-			RunWithPowershell(ctx, "Add-DhcpServerv4Scope -PassThru -Confirm:$false -Name 'test' -StartRange '192.168.10.5' -EndRange '192.168.10.10' -SubnetMask '255.255.255.0' -State 'InActive' | ConvertTo-Json -Compress").
+			RunWithPowershell(ctx, "Add-DhcpServerv4Scope -PassThru -Confirm:$false -Name 'test' -StartRange '192.168.10.5' -EndRange '192.168.10.10' -SubnetMask '255.255.255.0' -Description '' -State 'Active' -MaxBootpClients 4294967295 -ActivatePolicies:$true -NapEnable:$false -NapProfile '' -Delay 0 -LeaseDuration $(New-TimeSpan -Days 8 -Hours 0 -Minutes 0 -Seconds 0) -Type 'Dhcp' -SuperscopeName '' | ConvertTo-Json -Compress").
 			Return(connection.CmdResult{StdOut: scopeV4Json}, nil)
 		actualScopeV4, err := c.ScopeV4Create(ctx, ScopeV4CreateParams{
 			Name:       "test",
@@ -239,9 +250,9 @@ func (suite *DhcpServerUnitTestSuite) TestScopeV4UpdatePwshCommand() {
 				"assert correct command with additional parameters",
 				ScopeV4UpdateParams{
 					ScopeId:          netip.MustParseAddr("192.168.10.0"),
-					Name:             "test",
-					StartRange:       netip.MustParseAddr("192.168.10.5"),
-					EndRange:         netip.MustParseAddr("192.168.10.10"),
+					Name:             new("test"),
+					StartRange:       new(netip.MustParseAddr("192.168.10.5")),
+					EndRange:         new(netip.MustParseAddr("192.168.10.10")),
 					Description:      new("Test description"),
 					Enabled:          new(true),
 					MaxBootpClients:  new(uint32(10000)),
@@ -249,8 +260,8 @@ func (suite *DhcpServerUnitTestSuite) TestScopeV4UpdatePwshCommand() {
 					NapEnable:        new(true),
 					NapProfile:       new("testNap"),
 					Delay:            new(uint16(10)),
-					LeaseDuration:    time.Duration(27*time.Hour + 30*time.Minute + 10*time.Second),
-					Type:             "Dhcp",
+					LeaseDuration:    new(time.Duration(27*time.Hour + 30*time.Minute + 10*time.Second)),
+					Type:             new("Dhcp"),
 					Superscope:       new("testSuperscope"),
 				},
 				"Set-DhcpServerv4Scope -PassThru -Confirm:$false -ScopeId '192.168.10.0' -Name 'test' -StartRange '192.168.10.5' -EndRange '192.168.10.10' -Description 'Test description' -State 'Active' -MaxBootpClients 10000 -ActivatePolicies:$true -NapEnable:$true -NapProfile 'testNap' -Delay 10 -LeaseDuration $(New-TimeSpan -Days 1 -Hours 3 -Minutes 30 -Seconds 10) -Type 'Dhcp' -SuperscopeName 'testSuperscope' | ConvertTo-Json -Compress",
@@ -293,9 +304,9 @@ func (suite *DhcpServerUnitTestSuite) TestScopeV4Update() {
 			Return(connection.CmdResult{StdOut: scopeV4Json}, nil)
 		actualScopeV4, err := c.ScopeV4Update(ctx, ScopeV4UpdateParams{
 			ScopeId:    netip.MustParseAddr("192.168.10.0"),
-			Name:       "test",
-			StartRange: netip.MustParseAddr("192.168.10.5"),
-			EndRange:   netip.MustParseAddr("192.168.10.10"),
+			Name:       new("test"),
+			StartRange: new(netip.MustParseAddr("192.168.10.5")),
+			EndRange:   new(netip.MustParseAddr("192.168.10.10")),
 		})
 		suite.NoError(err)
 		suite.Equal(expectedScopeV4, actualScopeV4)
@@ -319,17 +330,17 @@ func (suite *DhcpServerUnitTestSuite) TestScopeV4Update() {
 			},
 			{
 				"assert error with StartRange only",
-				ScopeV4UpdateParams{ScopeId: netip.MustParseAddr("192.168.10.0"), StartRange: netip.MustParseAddr("192.168.10.10")},
+				ScopeV4UpdateParams{ScopeId: netip.MustParseAddr("192.168.10.0"), StartRange: new(netip.MustParseAddr("192.168.10.10"))},
 				"windows.dhcp.ScopeV4Update: scope parameter 'StartRange' and 'EndRange' must be set together",
 			},
 			{
 				"assert error with IPv6 range",
-				ScopeV4UpdateParams{ScopeId: netip.MustParseAddr("192.168.10.0"), Name: "test", StartRange: netip.MustParseAddr("fd00::1"), EndRange: netip.MustParseAddr("fd00::2")},
+				ScopeV4UpdateParams{ScopeId: netip.MustParseAddr("192.168.10.0"), Name: new("test"), StartRange: new(netip.MustParseAddr("fd00::1")), EndRange: new(netip.MustParseAddr("fd00::2"))},
 				"windows.dhcp.ScopeV4Update: scope parameter 'StartRange' and 'EndRange' must be IPv4 addresses",
 			},
 			{
 				"assert error with EndRange only",
-				ScopeV4UpdateParams{ScopeId: netip.MustParseAddr("192.168.10.0"), EndRange: netip.MustParseAddr("192.168.10.10")},
+				ScopeV4UpdateParams{ScopeId: netip.MustParseAddr("192.168.10.0"), EndRange: new(netip.MustParseAddr("192.168.10.10"))},
 				"windows.dhcp.ScopeV4Update: scope parameter 'StartRange' and 'EndRange' must be set together",
 			},
 		}

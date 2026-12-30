@@ -33,6 +33,7 @@ func (suite *LocalAccTestSuite) TestUserRead() {
 		suite.Equal("Administrator", u.Name)
 		suite.Equal("Built-in account for administering the computer/domain", u.Description)
 		suite.True(u.PasswordRequired)
+		suite.Require().NotNil(u.PasswordLastSet)
 		suite.False(u.PasswordLastSet.IsZero())
 		// The built-in Administrator always has the well-known RID 500.
 		suite.Regexp(`^S-1-5-21-[\d-]+-500$`, u.SID)
@@ -83,15 +84,16 @@ func (suite *LocalAccTestSuite) TestUserCreate() {
 			Password:             "Start123!!!",
 			PasswordNeverExpires: true,
 			AccountExpires:       accountExpires,
-			Enabled:              true,
+			Enabled:              new(true),
 		}
 		u := suite.createTestUser(c, params)
 		suite.Equal(params.Name, u.Name)
 		suite.Equal(params.Description, u.Description)
 		suite.Equal(params.FullName, u.FullName)
-		suite.True(u.PasswordExpires.IsZero())
-		suite.Equal(accountExpires, u.AccountExpires)
-		suite.False(u.UserMayChangePassword)
+		suite.Nil(u.PasswordExpires)
+		suite.Require().NotNil(u.AccountExpires)
+		suite.Equal(accountExpires, *u.AccountExpires)
+		suite.True(u.UserMayChangePassword)
 		suite.True(u.Enabled)
 	}
 }
@@ -104,13 +106,13 @@ func (suite *LocalAccTestSuite) TestUserUpdate() {
 
 	for i, c := range suite.clients {
 		name := fmt.Sprintf("gowindows-update-%d", i)
-		suite.createTestUser(c, accounts.UserCreateParams{Name: name, Password: "Start123!!!", Enabled: true})
+		suite.createTestUser(c, accounts.UserCreateParams{Name: name, Password: "Start123!!!", Enabled: new(true)})
 
 		params := accounts.UserUpdateParams{
 			Name:           name,
 			Description:    new("Updated - This is a test user"),
 			FullName:       new(fmt.Sprintf("Updated-Full-Test-User-%d", i)),
-			Password:       "Start123!!!3",
+			Password:       new("Start123!!!3"),
 			AccountExpires: &accountExpires,
 			Enabled:        new(false),
 		}
@@ -118,7 +120,8 @@ func (suite *LocalAccTestSuite) TestUserUpdate() {
 		suite.Require().NoError(err)
 		suite.Equal(*params.Description, u.Description)
 		suite.Equal(*params.FullName, u.FullName)
-		suite.Equal(accountExpires, u.AccountExpires)
+		suite.Require().NotNil(u.AccountExpires)
+		suite.Equal(accountExpires, *u.AccountExpires)
 		suite.False(u.Enabled)
 	}
 }
@@ -139,6 +142,9 @@ func (suite *LocalAccTestSuite) TestUserUpdatePartial() {
 			PasswordNeverExpires: true,
 		})
 
+		_, err := c.UserUpdate(ctx, accounts.UserUpdateParams{Name: name})
+		suite.ErrorContains(err, "at least one optional user parameter must be set")
+
 		// Each case builds on the state left by the previous one.
 		tcs := []struct {
 			description string
@@ -147,13 +153,8 @@ func (suite *LocalAccTestSuite) TestUserUpdatePartial() {
 			change func(u *accounts.User)
 		}{
 			{
-				"only Name changes nothing",
-				accounts.UserUpdateParams{Name: name},
-				func(u *accounts.User) {},
-			},
-			{
 				"only Password",
-				accounts.UserUpdateParams{Name: name, Password: "Start123!!!4"},
+				accounts.UserUpdateParams{Name: name, Password: new("Start123!!!4")},
 				func(u *accounts.User) {},
 			},
 			{
@@ -189,12 +190,12 @@ func (suite *LocalAccTestSuite) TestUserUpdatePartial() {
 			{
 				"only AccountExpires",
 				accounts.UserUpdateParams{Name: name, AccountExpires: &accountExpires},
-				func(u *accounts.User) { u.AccountExpires = accountExpires },
+				func(u *accounts.User) { u.AccountExpires = &accountExpires },
 			},
 			{
 				"AccountNeverExpires",
 				accounts.UserUpdateParams{Name: name, AccountNeverExpires: true},
-				func(u *accounts.User) { u.AccountExpires = time.Time{} },
+				func(u *accounts.User) { u.AccountExpires = nil },
 			},
 			{
 				"UserMayChangePassword on",
@@ -223,6 +224,11 @@ func (suite *LocalAccTestSuite) TestUserUpdatePartial() {
 				before, err := c.UserRead(ctx, accounts.UserReadParams{Name: name})
 				suite.Require().NoError(err)
 
+				// PasswordLastSet has a one second resolution in the returned JSON.
+				if tc.params.Password != nil {
+					time.Sleep(time.Second)
+				}
+
 				updated, err := c.UserUpdate(ctx, tc.params)
 				suite.Require().NoError(err)
 
@@ -234,13 +240,15 @@ func (suite *LocalAccTestSuite) TestUserUpdatePartial() {
 
 				// PasswordNeverExpires is only visible through PasswordExpires.
 				if tc.params.PasswordNeverExpires != nil {
-					suite.Equal(*tc.params.PasswordNeverExpires, after.PasswordExpires.IsZero())
+					suite.Equal(*tc.params.PasswordNeverExpires, after.PasswordExpires == nil)
 					expected.PasswordExpires = after.PasswordExpires
 				}
 
 				// Setting a password moves the password related timestamps.
-				if tc.params.Password != "" {
-					suite.True(after.PasswordLastSet.After(before.PasswordLastSet))
+				if tc.params.Password != nil {
+					suite.Require().NotNil(before.PasswordLastSet)
+					suite.Require().NotNil(after.PasswordLastSet)
+					suite.True(after.PasswordLastSet.After(*before.PasswordLastSet))
 					expected.PasswordLastSet = after.PasswordLastSet
 					expected.PasswordChangeableDate = after.PasswordChangeableDate
 					expected.PasswordExpires = after.PasswordExpires

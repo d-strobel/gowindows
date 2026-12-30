@@ -20,60 +20,60 @@ const (
 
 var (
 	expectedAdminUser = User{
-		AccountExpires:         time.Time{},
+		AccountExpires:         nil,
 		Description:            "Built-in account for administering the computer/domain",
 		Enabled:                true,
 		FullName:               "",
-		PasswordChangeableDate: time.Date(2023, time.November, 30, 21, 25, 5, 0, time.UTC),
-		PasswordExpires:        time.Time{},
+		PasswordChangeableDate: new(time.Date(2023, time.November, 30, 21, 25, 5, 0, time.UTC)),
+		PasswordExpires:        nil,
 		UserMayChangePassword:  true,
 		PasswordRequired:       true,
-		PasswordLastSet:        time.Date(2023, time.November, 30, 21, 25, 5, 0, time.UTC),
-		LastLogon:              time.Time{},
+		PasswordLastSet:        new(time.Date(2023, time.November, 30, 21, 25, 5, 0, time.UTC)),
+		LastLogon:              nil,
 		Name:                   "Administrator",
 		SID:                    "S-1-5-21-153895498-367353507-3704405138-500",
 	}
 	expectedUserList = []User{
 		{
-			AccountExpires:         time.Time{},
+			AccountExpires:         nil,
 			Description:            "Built-in account for administering the computer/domain",
 			Enabled:                true,
 			FullName:               "",
-			PasswordChangeableDate: time.Date(2023, time.November, 30, 21, 25, 5, 0, time.UTC),
-			PasswordExpires:        time.Time{},
+			PasswordChangeableDate: new(time.Date(2023, time.November, 30, 21, 25, 5, 0, time.UTC)),
+			PasswordExpires:        nil,
 			UserMayChangePassword:  true,
 			PasswordRequired:       true,
-			PasswordLastSet:        time.Date(2023, time.November, 30, 21, 25, 5, 0, time.UTC),
-			LastLogon:              time.Time{},
+			PasswordLastSet:        new(time.Date(2023, time.November, 30, 21, 25, 5, 0, time.UTC)),
+			LastLogon:              nil,
 			Name:                   "Administrator",
 			SID:                    "S-1-5-21-153895498-367353507-3704405138-500",
 		},
 		{
-			AccountExpires:         time.Time{},
+			AccountExpires:         nil,
 			Description:            "Built-in account for guest access to the computer/domain",
 			Enabled:                false,
 			FullName:               "",
-			PasswordChangeableDate: time.Time{},
-			PasswordExpires:        time.Time{},
+			PasswordChangeableDate: nil,
+			PasswordExpires:        nil,
 			UserMayChangePassword:  false,
 			PasswordRequired:       false,
-			PasswordLastSet:        time.Time{},
-			LastLogon:              time.Time{},
+			PasswordLastSet:        nil,
+			LastLogon:              nil,
 			Name:                   "Guest",
 			SID:                    "S-1-5-21-153895498-367353507-3704405138-501",
 		},
 	}
 	expectedTestUser = User{
-		AccountExpires:         time.Date(2025, time.November, 10, 16, 0, 0, 0, time.UTC),
+		AccountExpires:         new(time.Date(2025, time.November, 10, 16, 0, 0, 0, time.UTC)),
 		Description:            "This is a test user",
 		Enabled:                true,
 		FullName:               "Full-Test-User",
-		PasswordChangeableDate: time.Time{},
-		PasswordExpires:        time.Time{},
+		PasswordChangeableDate: nil,
+		PasswordExpires:        nil,
 		UserMayChangePassword:  true,
 		PasswordRequired:       false,
-		PasswordLastSet:        time.Time{},
-		LastLogon:              time.Time{},
+		PasswordLastSet:        nil,
+		LastLogon:              nil,
 		Name:                   "Test-User",
 		SID:                    "S-1-5-21-153895498-367353507-3704405138-1016",
 	}
@@ -222,45 +222,59 @@ func (suite *LocalUnitTestSuite) TestUserCreatePwshCommand() {
 			{
 				"assert user with Name",
 				UserCreateParams{Name: "Tester"},
-				"New-LocalUser -Name 'Tester' -AccountNeverExpires -Disabled -NoPassword -UserMayNotChangePassword | ConvertTo-Json -Compress",
+				"New-LocalUser -Name 'Tester' -Description '' -AccountNeverExpires -Disabled:$false -FullName '' -NoPassword -UserMayNotChangePassword:$false | ConvertTo-Json -Compress",
 			},
 			{
 				"assert user with Name + Description",
 				UserCreateParams{Name: "Tester", Description: "This is a test user"},
-				"New-LocalUser -Name 'Tester' -Description 'This is a test user' -AccountNeverExpires -Disabled -NoPassword -UserMayNotChangePassword | ConvertTo-Json -Compress",
+				"New-LocalUser -Name 'Tester' -Description 'This is a test user' -AccountNeverExpires -Disabled:$false -FullName '' -NoPassword -UserMayNotChangePassword:$false | ConvertTo-Json -Compress",
 			},
 			{
 				"assert user with Name + AccountExpires",
 				UserCreateParams{Name: "Tester", AccountExpires: time.Date(3024, time.April, 10, 15, 0, 0, 0, time.UTC)},
-				"New-LocalUser -Name 'Tester' -AccountExpires $(Get-Date '3024-04-10T15:00:00Z') -Disabled -NoPassword -UserMayNotChangePassword | ConvertTo-Json -Compress",
+				"New-LocalUser -Name 'Tester' -Description '' -AccountExpires $(Get-Date '3024-04-10T15:00:00Z') -Disabled:$false -FullName '' -NoPassword -UserMayNotChangePassword:$false | ConvertTo-Json -Compress",
 			},
 			{
 				"assert user with Name + Enabled",
-				UserCreateParams{Name: "Tester", Enabled: true},
-				"New-LocalUser -Name 'Tester' -AccountNeverExpires -Disabled:$false -NoPassword -UserMayNotChangePassword | ConvertTo-Json -Compress",
+				UserCreateParams{Name: "Tester", Enabled: new(true)},
+				"New-LocalUser -Name 'Tester' -Description '' -AccountNeverExpires -Disabled:$false -FullName '' -NoPassword -UserMayNotChangePassword:$false | ConvertTo-Json -Compress",
+			},
+			{
+				"assert user with Name + Disabled",
+				UserCreateParams{Name: "Tester", Enabled: new(false)},
+				"New-LocalUser -Name 'Tester' -Description '' -AccountNeverExpires -Disabled -FullName '' -NoPassword -UserMayNotChangePassword:$false | ConvertTo-Json -Compress",
 			},
 			{
 				"assert user with Name + FullName",
 				UserCreateParams{Name: "Tester", FullName: "Tester1"},
-				"New-LocalUser -Name 'Tester' -AccountNeverExpires -Disabled -FullName 'Tester1' -NoPassword -UserMayNotChangePassword | ConvertTo-Json -Compress",
+				"New-LocalUser -Name 'Tester' -Description '' -AccountNeverExpires -Disabled:$false -FullName 'Tester1' -NoPassword -UserMayNotChangePassword:$false | ConvertTo-Json -Compress",
 			},
 			{
 				"assert user with Name + Password",
 				UserCreateParams{Name: "Tester", Password: "Start123!!!"},
-				"New-LocalUser -Name 'Tester' -AccountNeverExpires -Disabled -Password $(ConvertTo-SecureString -String 'Start123!!!' -AsPlainText -Force) -PasswordNeverExpires:$false -UserMayNotChangePassword | ConvertTo-Json -Compress",
+				"New-LocalUser -Name 'Tester' -Description '' -AccountNeverExpires -Disabled:$false -FullName '' -Password $(ConvertTo-SecureString -String 'Start123!!!' -AsPlainText -Force) -PasswordNeverExpires:$false -UserMayNotChangePassword:$false | ConvertTo-Json -Compress",
 			},
 			{
-				"assert user with Name + PasswordNeverExpires + UserMayNotChangePassword",
-				UserCreateParams{Name: "Tester", PasswordNeverExpires: true, UserMayChangePassword: true},
-				"New-LocalUser -Name 'Tester' -AccountNeverExpires -Disabled -NoPassword -UserMayNotChangePassword:$false | ConvertTo-Json -Compress",
+				"assert user with Name + PasswordNeverExpires",
+				UserCreateParams{Name: "Tester", PasswordNeverExpires: true},
+				"New-LocalUser -Name 'Tester' -Description '' -AccountNeverExpires -Disabled:$false -FullName '' -NoPassword -UserMayNotChangePassword:$false | ConvertTo-Json -Compress",
+			},
+			{
+				"assert user with Name + UserMayChangePassword",
+				UserCreateParams{Name: "Tester", UserMayChangePassword: new(true)},
+				"New-LocalUser -Name 'Tester' -Description '' -AccountNeverExpires -Disabled:$false -FullName '' -NoPassword -UserMayNotChangePassword:$false | ConvertTo-Json -Compress",
+			},
+			{
+				"assert user with Name + UserMayNotChangePassword",
+				UserCreateParams{Name: "Tester", UserMayChangePassword: new(false)},
+				"New-LocalUser -Name 'Tester' -Description '' -AccountNeverExpires -Disabled:$false -FullName '' -NoPassword -UserMayNotChangePassword | ConvertTo-Json -Compress",
 			},
 			{
 				"assert malicious Name and Password are escaped as single literals",
 				UserCreateParams{Name: "x'; Remove-Item C:\\ -Recurse -Force; '", Password: "p'w\u2019d"},
-				"New-LocalUser -Name 'x''; Remove-Item C:\\ -Recurse -Force; ''' -AccountNeverExpires -Disabled -Password $(ConvertTo-SecureString -String 'p''w\u2019\u2019d' -AsPlainText -Force) -PasswordNeverExpires:$false -UserMayNotChangePassword | ConvertTo-Json -Compress",
+				"New-LocalUser -Name 'x''; Remove-Item C:\\ -Recurse -Force; ''' -Description '' -AccountNeverExpires -Disabled:$false -FullName '' -Password $(ConvertTo-SecureString -String 'p''w\u2019\u2019d' -AsPlainText -Force) -PasswordNeverExpires:$false -UserMayNotChangePassword:$false | ConvertTo-Json -Compress",
 			},
 		}
-
 		for _, tc := range tcs {
 			suite.T().Logf("test case: %s", tc.description)
 			actualCmd := tc.inputParameters.pwshCommand()
@@ -285,8 +299,8 @@ func (suite *LocalUnitTestSuite) TestUserCreate() {
 			Name:                  "Test-User",
 			Description:           "This is a test user",
 			FullName:              "Full-Test-User",
-			Enabled:               true,
-			UserMayChangePassword: true,
+			Enabled:               new(true),
+			UserMayChangePassword: new(true),
 			AccountExpires:        time.Date(3000, time.November, 10, 16, 0, 0, 0, time.UTC),
 		})
 		suite.NoError(err)
@@ -304,11 +318,11 @@ func (suite *LocalUnitTestSuite) TestUserCreateRedactsPassword() {
 			decodeCLIXMLErr: func(s string) (string, error) { return s, nil },
 		}
 		mockConn.EXPECT().
-			RunWithPowershell(ctx, "New-LocalUser -Name 'Tester' -AccountNeverExpires -Disabled -Password $(ConvertTo-SecureString -String 'S3cr''et' -AsPlainText -Force) -PasswordNeverExpires:$false -UserMayNotChangePassword | ConvertTo-Json -Compress").
+			RunWithPowershell(ctx, "New-LocalUser -Name 'Tester' -Description '' -AccountNeverExpires -Disabled:$false -FullName '' -Password $(ConvertTo-SecureString -String 'S3cr''et' -AsPlainText -Force) -PasswordNeverExpires:$false -UserMayNotChangePassword:$false | ConvertTo-Json -Compress").
 			Return(connection.CmdResult{StdErr: "+ ... -String 'S3cr''et' -AsPlainText ... failed"}, nil)
 		_, err := c.UserCreate(ctx, UserCreateParams{Name: "Tester", Password: "S3cr'et"})
 		suite.EqualError(err, "windows.local.accounts.UserCreate: + ... -String '***' -AsPlainText ... failed")
-		suite.Equal("New-LocalUser -Name 'Tester' -AccountNeverExpires -Disabled -Password $(ConvertTo-SecureString -String '***' -AsPlainText -Force) -PasswordNeverExpires:$false -UserMayNotChangePassword | ConvertTo-Json -Compress", winerror.UnwrapCommand(err))
+		suite.Equal("New-LocalUser -Name 'Tester' -Description '' -AccountNeverExpires -Disabled:$false -FullName '' -Password $(ConvertTo-SecureString -String '***' -AsPlainText -Force) -PasswordNeverExpires:$false -UserMayNotChangePassword:$false | ConvertTo-Json -Compress", winerror.UnwrapCommand(err))
 	})
 }
 
@@ -335,7 +349,7 @@ func (suite *LocalUnitTestSuite) TestUserUpdatePwshCommand() {
 			},
 			{
 				"assert user with Name + Password changes nothing else",
-				UserUpdateParams{Name: "Tester", Password: "Start123!!!"},
+				UserUpdateParams{Name: "Tester", Password: new("Start123!!!")},
 				"Set-LocalUser -Name 'Tester' -Password $(ConvertTo-SecureString -String 'Start123!!!' -AsPlainText -Force) ;Get-LocalUser -Name 'Tester' | ConvertTo-Json -Compress",
 			},
 			{
@@ -401,6 +415,21 @@ func (suite *LocalUnitTestSuite) TestUserUpdate() {
 				"windows.local.accounts.UserUpdate: user parameter 'Name' or 'SID' must be set",
 			},
 			{
+				"assert error without optional parameters",
+				UserUpdateParams{Name: "Tester"},
+				"windows.local.accounts.UserUpdate: at least one optional user parameter must be set",
+			},
+			{
+				"assert error with action flag false only",
+				UserUpdateParams{Name: "Tester", AccountNeverExpires: false},
+				"windows.local.accounts.UserUpdate: at least one optional user parameter must be set",
+			},
+			{
+				"assert error with empty password",
+				UserUpdateParams{Name: "Tester", Password: new("")},
+				"windows.local.accounts.UserUpdate: user parameter 'Password' must not be empty",
+			},
+			{
 				"assert error with AccountExpires in the past",
 				UserUpdateParams{Name: "Tester", AccountExpires: new(time.Date(2000, time.January, 1, 0, 0, 0, 0, time.UTC))},
 				"windows.local.accounts.UserUpdate: user parameter 'AccountExpires' must be in the future",
@@ -439,7 +468,7 @@ func (suite *LocalUnitTestSuite) TestUserUpdateRedactsPassword() {
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "Set-LocalUser -Name 'Tester' -Password $(ConvertTo-SecureString -String 'S3cret' -AsPlainText -Force) ;Get-LocalUser -Name 'Tester' | ConvertTo-Json -Compress").
 			Return(connection.CmdResult{StdErr: "-String 'S3cret' failed"}, nil)
-		_, err := c.UserUpdate(ctx, UserUpdateParams{Name: "Tester", Password: "S3cret"})
+		_, err := c.UserUpdate(ctx, UserUpdateParams{Name: "Tester", Password: new("S3cret")})
 		suite.EqualError(err, "windows.local.accounts.UserUpdate: -String '***' failed")
 		suite.NotContains(winerror.UnwrapCommand(err), "S3cret")
 	})
@@ -461,6 +490,11 @@ func (suite *LocalUnitTestSuite) TestUserDeletePwshCommand() {
 			{
 				"assert user with SID",
 				UserDeleteParams{SID: "S-1000"},
+				"Remove-LocalUser -SID 'S-1000'",
+			},
+			{
+				"assert user with Name and SID prefers SID",
+				UserDeleteParams{Name: "Tester", SID: "S-1000"},
 				"Remove-LocalUser -SID 'S-1000'",
 			},
 		}
@@ -513,7 +547,7 @@ func (suite *LocalUnitTestSuite) TestUserUpdateKeepsErrorChain() {
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "Set-LocalUser -Name 'Tester' -Password $(ConvertTo-SecureString -String 'S3cret' -AsPlainText -Force) ;Get-LocalUser -Name 'Tester' | ConvertTo-Json -Compress").
 			Return(connection.CmdResult{}, context.DeadlineExceeded)
-		_, err := c.UserUpdate(ctx, UserUpdateParams{Name: "Tester", Password: "S3cret"})
+		_, err := c.UserUpdate(ctx, UserUpdateParams{Name: "Tester", Password: new("S3cret")})
 		suite.ErrorIs(err, context.DeadlineExceeded)
 	})
 }

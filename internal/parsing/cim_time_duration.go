@@ -8,8 +8,10 @@ import (
 
 // CimTimeDuration is a custom time type that embeds the time.Duration type.
 // It is designed to handle the unmarshalling of CimInstance time-span json blocks.
+// Valid is false when the JSON value was null.
 type CimTimeDuration struct {
 	time.Duration
+	Valid bool
 }
 
 // cimTimeDurationObject is a struct that represents the unmarshalled
@@ -26,6 +28,12 @@ type cimTimeDurationObject struct {
 // UnmarshalJSON implements the json.Unmarshaler interface for the CimTimeDuration type.
 // It parses a JSON-encoded CimInstance time duration JSON block and converts it into a CimTimeDuration object.
 func (t *CimTimeDuration) UnmarshalJSON(b []byte) error {
+	// Preserve null as not set.
+	if string(b) == "null" {
+		*t = CimTimeDuration{}
+		return nil
+	}
+
 	var d cimTimeDurationObject
 
 	// Unmarshal the json block into the cimTimeDurationObject struct.
@@ -52,7 +60,16 @@ func (t *CimTimeDuration) UnmarshalJSON(b []byte) error {
 	}
 
 	// Set the time.Duration object to the CimTimeDuration object.
-	t.Duration = duration
+	*t = CimTimeDuration{Duration: duration, Valid: true}
 
 	return nil
+}
+
+// DurationPtr returns a pointer to the parsed duration, or nil if the JSON value was not set.
+func (t CimTimeDuration) DurationPtr() *time.Duration {
+	if !t.Valid {
+		return nil
+	}
+	v := t.Duration
+	return &v
 }

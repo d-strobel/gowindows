@@ -26,7 +26,7 @@ var (
 	expectedRecordPTR = RecordPTR{
 		DistinguishedName: "DC=1,DC=10.168.192.in-addr.arpa,cn=MicrosoftDNS,DC=DomainDnsZones,DC=test,DC=local",
 		Name:              "1",
-		Timestamp:         time.Date(1, time.January, 1, 0, 0, 0, 0, time.UTC),
+		Timestamp:         nil,
 		TimeToLive:        time.Second * 3600,
 		PTR:               "testptr.test.local.",
 	}
@@ -45,7 +45,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordPTRConvertOutput() {
 				RecordPTR{
 					Name:              "1",
 					DistinguishedName: "DC=1,DC=10.168.192.in-addr.arpa,cn=MicrosoftDNS,DC=DomainDnsZones,DC=test,DC=local",
-					Timestamp:         time.Date(1, time.January, 1, 0, 0, 0, 0, time.UTC),
+					Timestamp:         nil,
 					TimeToLive:        time.Second * 3600,
 					PTR:               "testptr.test.local.",
 				},
@@ -186,7 +186,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordPTRUpdatePwshCommand() {
 		}{
 			{
 				"assert with ttl parameter",
-				RecordPTRUpdateParams{Name: "1", Zone: "10.168.192.in-addr.arpa", TimeToLive: time.Second * 3600, PTR: "testptr.test.local."},
+				RecordPTRUpdateParams{Name: "1", Zone: "10.168.192.in-addr.arpa", TimeToLive: new(time.Second * 3600), PTR: "testptr.test.local."},
 				"$r=@(Get-DnsServerResourceRecord -RRType 'PTR' -Node -Name '1' -ZoneName '10.168.192.in-addr.arpa') ;if($r.Count -gt 1){Write-Error -Category InvalidResult -ErrorId 'MultiplePTRRecords' -Message 'multiple PTR records found'} ;$r=$r[0] ;$n=[ciminstance]::new($r) ;$n.TimeToLive=New-TimeSpan -Seconds 3600 ;$n.RecordData.PtrDomainName='testptr.test.local.' ;Set-DnsServerResourceRecord -OldInputObject $r -NewInputObject $n -ZoneName '10.168.192.in-addr.arpa' -PassThru | ConvertTo-Json -Compress",
 			},
 			{
@@ -216,7 +216,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordPTRUpdate() {
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "$r=@(Get-DnsServerResourceRecord -RRType 'PTR' -Node -Name '1' -ZoneName '10.168.192.in-addr.arpa') ;if($r.Count -gt 1){Write-Error -Category InvalidResult -ErrorId 'MultiplePTRRecords' -Message 'multiple PTR records found'} ;$r=$r[0] ;$n=[ciminstance]::new($r) ;$n.TimeToLive=New-TimeSpan -Seconds 3600 ;$n.RecordData.PtrDomainName='testptr.test.local.' ;Set-DnsServerResourceRecord -OldInputObject $r -NewInputObject $n -ZoneName '10.168.192.in-addr.arpa' -PassThru | ConvertTo-Json -Compress").
 			Return(connection.CmdResult{StdOut: recordPTRJson}, nil)
-		actualRecord, err := c.RecordPTRUpdate(ctx, RecordPTRUpdateParams{Name: "1", Zone: "10.168.192.in-addr.arpa", TimeToLive: time.Second * 3600, PTR: "testptr.test.local."})
+		actualRecord, err := c.RecordPTRUpdate(ctx, RecordPTRUpdateParams{Name: "1", Zone: "10.168.192.in-addr.arpa", TimeToLive: new(time.Second * 3600), PTR: "testptr.test.local."})
 		suite.NoError(err)
 		suite.Equal(expectedRecordPTR, actualRecord)
 	})

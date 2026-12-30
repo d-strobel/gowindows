@@ -115,7 +115,7 @@ type GroupCreateParams struct {
 	Name string
 
 	// Specifies a comment for the group.
-	// The maximum length is 48 characters.
+	// The maximum length is 48 characters. Defaults to an empty string.
 	Description string
 }
 
@@ -126,10 +126,7 @@ func (params GroupCreateParams) pwshCommand() string {
 
 	// Add parameters
 	cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
-
-	if params.Description != "" {
-		cmd = append(cmd, fmt.Sprintf("-Description %s", parsing.QuotePwshString(params.Description)))
-	}
+	cmd = append(cmd, fmt.Sprintf("-Description %s", parsing.QuotePwshString(params.Description)))
 
 	cmd = append(cmd, "| ConvertTo-Json -Compress")
 	return strings.Join(cmd, " ")
@@ -163,8 +160,7 @@ type GroupUpdateParams struct {
 	Name string
 
 	// Specifies a comment for the group.
-	// It is the only property that can be updated, so it must be set.
-	// An empty string clears it.
+	// Nil means no update is requested, an empty string clears it.
 	Description *string
 
 	// Specifies the security ID (SID) of the security group.
@@ -206,7 +202,7 @@ func (c *Client) GroupUpdate(ctx context.Context, params GroupUpdateParams) (Gro
 		return g, errors.New("windows.local.accounts.GroupUpdate: group parameter 'Name' or 'SID' must be set")
 	}
 	if params.Description == nil {
-		return g, errors.New("windows.local.accounts.GroupUpdate: group parameter 'Description' must be set")
+		return g, errors.New("windows.local.accounts.GroupUpdate: at least one optional group parameter must be set")
 	}
 
 	// Run command

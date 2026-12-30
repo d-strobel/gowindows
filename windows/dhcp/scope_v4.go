@@ -12,6 +12,12 @@ import (
 	"github.com/d-strobel/gowindows/v2/winerror"
 )
 
+const (
+	defaultScopeLeaseDuration   = 8 * 24 * time.Hour
+	defaultScopeMaxBootpClients = 1<<32 - 1
+	defaultScopeType            = "Dhcp"
+)
+
 // ScopeV4 represents an IPv4 DHCP scope.
 type ScopeV4 struct {
 	Name             string        `json:"Name"`
@@ -88,29 +94,34 @@ func (c *Client) ScopeV4Read(ctx context.Context, params ScopeV4ReadParams) (Sco
 // ScopeV4CreateParams represents parameters for the scope create function.
 type ScopeV4CreateParams struct {
 	// Specifies the enabled state of the policy enforcement on the scope that is added.
-	ActivatePolicies bool
+	// Nil uses the library default, which is true.
+	ActivatePolicies *bool
 
 	// Specifies the number of milliseconds by which the DHCP server service should wait before
 	// responding to the client requests. Specify this parameter if the scope is part of a split
 	// scope deployment and this DHCP server service should act as a secondary DHCP server service
-	// for the scope being added.
+	// for the scope being added. Defaults to 0.
 	Delay uint16
 
 	// Specifies the description string for the IPv4 scope that is added.
+	// Defaults to an empty string.
 	Description string
 
 	// Specify if the scope is enabled.
-	Enabled bool
+	// Nil uses the library default, which is active.
+	Enabled *bool
 
 	// Specifies the ending IP address of the range in the subnet from which IP addresses should
 	// be leased by the DHCP server service.
 	EndRange netip.Addr
 
 	// Specifies the time interval for which an IP address should be leased to a client in this scope.
+	// Defaults to 8 days.
 	LeaseDuration time.Duration
 
 	// Specifies, if the scope type is specified as Both to allow for both DHCP and BootP clients,
 	// the maximum number of BootP clients which should be leased an IP address from this scope.
+	// Defaults to 4294967295.
 	MaxBootpClients uint32
 
 	// Specifies the name of the IPv4 scope that is added.
@@ -119,11 +130,12 @@ type ScopeV4CreateParams struct {
 	// Specifies the enabled state of Network Access Protection (NAP) for this scope.
 	// If NAP is enabled, then the DHCP server service passes the statement of health (SoH) received
 	// from the client to the network policy server (NPS). Based on the NAP profile set,
-	// the NPS determines the network access to grant to the client.
+	// the NPS determines the network access to grant to the client. Defaults to false.
 	NapEnable bool
 
 	// Specifies that the NAP profile should be set only if NAP is enabled on the scope.
 	// The NAP profile refers to the MS Service Class which is a condition used in network policies on NPS.
+	// Defaults to an empty string.
 	NapProfile string
 
 	// Specifies the starting IP address of the range in the subnet from which IP addresses should be leased
@@ -134,6 +146,7 @@ type ScopeV4CreateParams struct {
 	SubnetMask netip.Addr
 
 	// Specifies the name of the superscope to which the scope is added.
+	// Defaults to no superscope (empty string).
 	Superscope string
 
 	// Specifies the type of clients to be serviced by the scope.
@@ -141,7 +154,7 @@ type ScopeV4CreateParams struct {
 	// only BootP client requests, or Both types of clients.
 	//
 	// The acceptable values for this parameter are:
-	// "Dhcp", "Bootp", "Both".
+	// "Dhcp", "Bootp", "Both". Defaults to "Dhcp".
 	Type string
 }
 
@@ -157,48 +170,47 @@ func (params ScopeV4CreateParams) pwshCommand() string {
 		),
 	}
 
-	// Add optional parameters
-	if params.Description != "" {
-		cmd = append(cmd, fmt.Sprintf("-Description %s", parsing.QuotePwshString(params.Description)))
-	}
+	// Add optional parameters with explicit library defaults.
+	cmd = append(cmd, fmt.Sprintf("-Description %s", parsing.QuotePwshString(params.Description)))
 
-	if params.Enabled {
-		cmd = append(cmd, "-State 'Active'")
-	} else {
-		cmd = append(cmd, "-State 'InActive'")
+	enabled := true
+	if params.Enabled != nil {
+		enabled = *params.Enabled
 	}
+	state := "InActive"
+	if enabled {
+		state = "Active"
+	}
+	cmd = append(cmd, fmt.Sprintf("-State '%s'", state))
 
-	if params.MaxBootpClients != 0 {
-		cmd = append(cmd, fmt.Sprintf("-MaxBootpClients %d", params.MaxBootpClients))
+	maxBootpClients := params.MaxBootpClients
+	if maxBootpClients == 0 {
+		maxBootpClients = defaultScopeMaxBootpClients
 	}
+	cmd = append(cmd, fmt.Sprintf("-MaxBootpClients %d", maxBootpClients))
 
-	if params.ActivatePolicies {
-		cmd = append(cmd, "-ActivatePolicies")
+	activatePolicies := true
+	if params.ActivatePolicies != nil {
+		activatePolicies = *params.ActivatePolicies
 	}
+	cmd = append(cmd, fmt.Sprintf("-ActivatePolicies:$%t", activatePolicies))
 
-	if params.NapEnable {
-		cmd = append(cmd, "-NapEnable")
-	}
+	cmd = append(cmd, fmt.Sprintf("-NapEnable:$%t", params.NapEnable))
+	cmd = append(cmd, fmt.Sprintf("-NapProfile %s", parsing.QuotePwshString(params.NapProfile)))
+	cmd = append(cmd, fmt.Sprintf("-Delay %d", params.Delay))
 
-	if params.NapProfile != "" {
-		cmd = append(cmd, fmt.Sprintf("-NapProfile %s", parsing.QuotePwshString(params.NapProfile)))
+	leaseDuration := params.LeaseDuration
+	if leaseDuration == 0 {
+		leaseDuration = defaultScopeLeaseDuration
 	}
+	cmd = append(cmd, fmt.Sprintf("-LeaseDuration %s", parsing.PwshTimespanString(leaseDuration)))
 
-	if params.Delay != 0 {
-		cmd = append(cmd, fmt.Sprintf("-Delay %d", params.Delay))
+	scopeType := params.Type
+	if scopeType == "" {
+		scopeType = defaultScopeType
 	}
-
-	if params.LeaseDuration != 0 {
-		cmd = append(cmd, fmt.Sprintf("-LeaseDuration %s", parsing.PwshTimespanString(params.LeaseDuration)))
-	}
-
-	if params.Type != "" {
-		cmd = append(cmd, fmt.Sprintf("-Type %s", parsing.QuotePwshString(params.Type)))
-	}
-
-	if params.Superscope != "" {
-		cmd = append(cmd, fmt.Sprintf("-SuperscopeName %s", parsing.QuotePwshString(params.Superscope)))
-	}
+	cmd = append(cmd, fmt.Sprintf("-Type %s", parsing.QuotePwshString(scopeType)))
+	cmd = append(cmd, fmt.Sprintf("-SuperscopeName %s", parsing.QuotePwshString(params.Superscope)))
 
 	// Convert output to json
 	cmd = append(cmd, "| ConvertTo-Json -Compress")
@@ -240,7 +252,7 @@ func (c *Client) ScopeV4Create(ctx context.Context, params ScopeV4CreateParams) 
 }
 
 // ScopeV4UpdateParams represents parameters for the scope update function.
-// Only the fields that are set are changed: nil pointers and zero values are left unchanged.
+// Only the fields that are set are changed: nil leaves a field unchanged.
 type ScopeV4UpdateParams struct {
 	// Specifies the enabled state for the policy enforcement on the scope.
 	ActivatePolicies *bool
@@ -258,17 +270,17 @@ type ScopeV4UpdateParams struct {
 
 	// Specifies the ending address of the IPv4 range to set for the scope.
 	// If a new IPv4 range is being set, then the previously set IPv4 range of the scope is discarded.
-	EndRange netip.Addr
+	EndRange *netip.Addr
 
 	// Specifies the duration of the IPv4 address lease to give for the clients of the scope.
-	LeaseDuration time.Duration
+	LeaseDuration *time.Duration
 
 	// Specifies the maximum number of Bootp clients permitted to get an IP address lease from the scope.
 	// This parameter can only be used if the Type parameter value is Both.
 	MaxBootpClients *uint32
 
 	// Specifies the name for the scope.
-	Name string
+	Name *string
 
 	// Specifies the enabled state for network access protection (NAP) for the scope.
 	NapEnable *bool
@@ -285,7 +297,7 @@ type ScopeV4UpdateParams struct {
 
 	// Specifies the starting address of the IPv4 range to set for the scope.
 	// If a new IP range is being set, the previously set IP range of the scope is discarded.
-	StartRange netip.Addr
+	StartRange *netip.Addr
 
 	// Specifies the name of the superscope to which this scope is added.
 	Superscope *string
@@ -296,7 +308,7 @@ type ScopeV4UpdateParams struct {
 	//
 	// The acceptable values for this parameter are:
 	// "Dhcp", "Bootp", "Both".
-	Type string
+	Type *string
 }
 
 // pwshCommand returns the PowerShell command to update a DHCP scope.
@@ -305,15 +317,15 @@ func (params ScopeV4UpdateParams) pwshCommand() string {
 	cmd := []string{fmt.Sprintf("Set-DhcpServerv4Scope -PassThru -Confirm:$false -ScopeId %s", parsing.QuotePwshString(params.ScopeId.String()))}
 
 	// Add optional parameters
-	if params.Name != "" {
-		cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(params.Name)))
+	if params.Name != nil {
+		cmd = append(cmd, fmt.Sprintf("-Name %s", parsing.QuotePwshString(*params.Name)))
 	}
 
-	if params.StartRange.Is4() {
+	if params.StartRange != nil {
 		cmd = append(cmd, fmt.Sprintf("-StartRange %s", parsing.QuotePwshString(params.StartRange.String())))
 	}
 
-	if params.EndRange.Is4() {
+	if params.EndRange != nil {
 		cmd = append(cmd, fmt.Sprintf("-EndRange %s", parsing.QuotePwshString(params.EndRange.String())))
 	}
 
@@ -349,12 +361,12 @@ func (params ScopeV4UpdateParams) pwshCommand() string {
 		cmd = append(cmd, fmt.Sprintf("-Delay %d", *params.Delay))
 	}
 
-	if params.LeaseDuration != 0 {
-		cmd = append(cmd, fmt.Sprintf("-LeaseDuration %s", parsing.PwshTimespanString(params.LeaseDuration)))
+	if params.LeaseDuration != nil {
+		cmd = append(cmd, fmt.Sprintf("-LeaseDuration %s", parsing.PwshTimespanString(*params.LeaseDuration)))
 	}
 
-	if params.Type != "" {
-		cmd = append(cmd, fmt.Sprintf("-Type %s", parsing.QuotePwshString(params.Type)))
+	if params.Type != nil {
+		cmd = append(cmd, fmt.Sprintf("-Type %s", parsing.QuotePwshString(*params.Type)))
 	}
 
 	if params.Superscope != nil {
@@ -385,15 +397,15 @@ func (c *Client) ScopeV4Update(ctx context.Context, params ScopeV4UpdateParams) 
 	}
 
 	// Assert optional parameters
-	if params.Type != "" {
-		if params.Type != "Dhcp" && params.Type != "Bootp" && params.Type != "Both" {
+	if params.Type != nil {
+		if *params.Type != "Dhcp" && *params.Type != "Bootp" && *params.Type != "Both" {
 			return s, errors.New("windows.dhcp.ScopeV4Update: scope parameter 'Type' must be one of the following values: 'Dhcp', 'Bootp', 'Both'")
 		}
 	}
-	if (params.StartRange.IsValid() && !params.StartRange.Is4()) || (params.EndRange.IsValid() && !params.EndRange.Is4()) {
+	if (params.StartRange != nil && !params.StartRange.Is4()) || (params.EndRange != nil && !params.EndRange.Is4()) {
 		return s, errors.New("windows.dhcp.ScopeV4Update: scope parameter 'StartRange' and 'EndRange' must be IPv4 addresses")
 	}
-	if (params.StartRange.Is4() && !params.EndRange.Is4()) || (params.EndRange.Is4() && !params.StartRange.Is4()) {
+	if (params.StartRange != nil) != (params.EndRange != nil) {
 		return s, errors.New("windows.dhcp.ScopeV4Update: scope parameter 'StartRange' and 'EndRange' must be set together")
 	}
 

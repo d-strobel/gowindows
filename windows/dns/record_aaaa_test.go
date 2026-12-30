@@ -27,7 +27,7 @@ var (
 	expectedRecordAAAA = RecordAAAA{
 		DistinguishedName: "DC=test,DC=test.local,cn=MicrosoftDNS,DC=DomainDnsZones,DC=test,DC=local",
 		Name:              "test",
-		Timestamp:         time.Date(1, time.January, 1, 0, 0, 0, 0, time.UTC),
+		Timestamp:         nil,
 		TimeToLive:        time.Second * 3600,
 		Addresses:         []netip.Addr{netip.MustParseAddr("2001:db8::1")},
 	}
@@ -46,7 +46,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordAAAAConvertOutput() {
 				RecordAAAA{
 					Name:              "test",
 					DistinguishedName: "DC=test,DC=test.local,cn=MicrosoftDNS,DC=DomainDnsZones,DC=test,DC=local",
-					Timestamp:         time.Date(1, time.January, 1, 0, 0, 0, 0, time.UTC),
+					Timestamp:         nil,
 					TimeToLive:        time.Second * 3600,
 					Addresses:         []netip.Addr{netip.MustParseAddr("2001:db8::1")},
 				},
@@ -70,7 +70,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordAAAAConvertOutput() {
 				RecordAAAA{
 					Name:              "test",
 					DistinguishedName: "DC=test,DC=test.local,cn=MicrosoftDNS,DC=DomainDnsZones,DC=test,DC=local",
-					Timestamp:         time.Date(1, time.January, 1, 0, 0, 0, 0, time.UTC),
+					Timestamp:         nil,
 					TimeToLive:        time.Second * 60,
 					Addresses:         []netip.Addr{netip.MustParseAddr("2001:db8::1"), netip.MustParseAddr("2001:db8::2")},
 				},
@@ -269,7 +269,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordAAAAUpdatePwshCommand() {
 		}{
 			{
 				"assert without ttl parameter",
-				RecordAAAAUpdateParams{Name: "test", Zone: "test.local", TimeToLive: time.Second * 3600},
+				RecordAAAAUpdateParams{Name: "test", Zone: "test.local", TimeToLive: new(time.Second * 3600)},
 				"$nr=@();Get-DnsServerResourceRecord -RRType 'AAAA' -Node -Name 'test' -ZoneName 'test.local' | ForEach-Object{$r=$_;$n=[ciminstance]::new($r);$n.TimeToLive=New-TimeSpan -Seconds 3600 ;$nr+=Set-DnsServerResourceRecord -OldInputObject $r -NewInputObject $n -ZoneName 'test.local' -PassThru} ;ConvertTo-Json -InputObject @($nr) -Compress",
 			},
 		}
@@ -294,7 +294,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordAAAAUpdate() {
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "$nr=@();Get-DnsServerResourceRecord -RRType 'AAAA' -Node -Name 'test' -ZoneName 'test.local' | ForEach-Object{$r=$_;$n=[ciminstance]::new($r);$n.TimeToLive=New-TimeSpan -Seconds 3600 ;$nr+=Set-DnsServerResourceRecord -OldInputObject $r -NewInputObject $n -ZoneName 'test.local' -PassThru} ;ConvertTo-Json -InputObject @($nr) -Compress").
 			Return(connection.CmdResult{StdOut: recordAAAAJson}, nil)
-		actualRecord, err := c.RecordAAAAUpdate(ctx, RecordAAAAUpdateParams{Name: "test", Zone: "test.local", TimeToLive: time.Second * 3600})
+		actualRecord, err := c.RecordAAAAUpdate(ctx, RecordAAAAUpdateParams{Name: "test", Zone: "test.local", TimeToLive: new(time.Second * 3600)})
 		suite.NoError(err)
 		suite.Equal(expectedRecordAAAA, actualRecord)
 	})

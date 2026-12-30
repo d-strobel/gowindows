@@ -28,7 +28,7 @@ var (
 	expectedRecordA = RecordA{
 		DistinguishedName: "DC=test,DC=test.local,cn=MicrosoftDNS,DC=DomainDnsZones,DC=test,DC=local",
 		Name:              "test",
-		Timestamp:         time.Date(1, time.January, 1, 0, 0, 0, 0, time.UTC),
+		Timestamp:         nil,
 		TimeToLive:        time.Second * 3600,
 		Addresses:         []netip.Addr{netip.MustParseAddr("2.2.2.2")},
 	}
@@ -37,17 +37,42 @@ var (
 // Test the convertOutput method.
 func (suite *DnsServerUnitTestSuite) TestRecordAConvertOutput() {
 	suite.Run("should return the correct command", func() {
+		timestamp := time.Date(2023, time.November, 30, 21, 25, 5, 0, time.UTC)
 		tcs := []struct {
 			description        string
 			expectedRecordA    RecordA
 			inputRecordAObject []recordObject
 		}{
 			{
+				"should preserve a timestamp that is set",
+				RecordA{
+					Name:              "test",
+					DistinguishedName: "DC=test,DC=test.local,cn=MicrosoftDNS,DC=DomainDnsZones,DC=test,DC=local",
+					Timestamp:         &timestamp,
+					TimeToLive:        time.Duration(time.Second * 3600),
+					Addresses:         []netip.Addr{netip.MustParseAddr("2.2.2.2")},
+				},
+				[]recordObject{
+					{
+						DistinguishedName: "DC=test,DC=test.local,cn=MicrosoftDNS,DC=DomainDnsZones,DC=test,DC=local",
+						Name:              "test",
+						RecordType:        "A",
+						Timestamp:         parsing.DotnetTime{Time: timestamp, Valid: true},
+						TimeToLive:        parsing.CimTimeDuration{Duration: time.Second * 3600},
+						RecordData: recordRecordData{
+							CimInstanceProperties: parsing.CimClassKeyVal{
+								"IPv4Address": "2.2.2.2",
+							},
+						},
+					},
+				},
+			},
+			{
 				"should return the correct RecordA object",
 				RecordA{
 					Name:              "test",
 					DistinguishedName: "DC=test,DC=test.local,cn=MicrosoftDNS,DC=DomainDnsZones,DC=test,DC=local",
-					Timestamp:         time.Date(1, time.January, 1, 0, 0, 0, 0, time.UTC),
+					Timestamp:         nil,
 					TimeToLive:        time.Duration(time.Second * 3600),
 					Addresses:         []netip.Addr{netip.MustParseAddr("2.2.2.2")},
 				},
@@ -71,7 +96,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordAConvertOutput() {
 				RecordA{
 					Name:              "test",
 					DistinguishedName: "DC=test,DC=test.local,cn=MicrosoftDNS,DC=DomainDnsZones,DC=test,DC=local",
-					Timestamp:         time.Date(1, time.January, 1, 0, 0, 0, 0, time.UTC),
+					Timestamp:         nil,
 					TimeToLive:        time.Duration(time.Second * 60),
 					Addresses:         []netip.Addr{netip.MustParseAddr("2.2.2.2"), netip.MustParseAddr("3.3.3.3")},
 				},
@@ -301,7 +326,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordAUpdatePwshCommand() {
 		}{
 			{
 				"assert without ttl parameter",
-				RecordAUpdateParams{Name: "test", Zone: "test.local", TimeToLive: time.Second * 3600},
+				RecordAUpdateParams{Name: "test", Zone: "test.local", TimeToLive: new(time.Second * 3600)},
 				"$nr=@();Get-DnsServerResourceRecord -RRType 'A' -Node -Name 'test' -ZoneName 'test.local' | ForEach-Object{$r=$_;$n=[ciminstance]::new($r);$n.TimeToLive=New-TimeSpan -Seconds 3600 ;$nr+=Set-DnsServerResourceRecord -OldInputObject $r -NewInputObject $n -ZoneName 'test.local' -PassThru} ;ConvertTo-Json -InputObject @($nr) -Compress",
 			},
 		}
@@ -327,7 +352,7 @@ func (suite *DnsServerUnitTestSuite) TestRecordAUpdate() {
 		mockConn.EXPECT().
 			RunWithPowershell(ctx, "$nr=@();Get-DnsServerResourceRecord -RRType 'A' -Node -Name 'test' -ZoneName 'test.local' | ForEach-Object{$r=$_;$n=[ciminstance]::new($r);$n.TimeToLive=New-TimeSpan -Seconds 3600 ;$nr+=Set-DnsServerResourceRecord -OldInputObject $r -NewInputObject $n -ZoneName 'test.local' -PassThru} ;ConvertTo-Json -InputObject @($nr) -Compress").
 			Return(connection.CmdResult{StdOut: recordAJson}, nil)
-		actualRecord, err := c.RecordAUpdate(ctx, RecordAUpdateParams{Name: "test", Zone: "test.local", TimeToLive: time.Second * 3600})
+		actualRecord, err := c.RecordAUpdate(ctx, RecordAUpdateParams{Name: "test", Zone: "test.local", TimeToLive: new(time.Second * 3600)})
 		suite.NoError(err)
 		suite.Equal(expectedRecordA, actualRecord)
 	})

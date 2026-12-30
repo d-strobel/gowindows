@@ -19,7 +19,7 @@ func ExampleClient_UserCreate() {
 	_, err := c.UserCreate(context.Background(), accounts.UserCreateParams{
 		Name:     "jdoe",
 		Password: "S3cret!Passw0rd",
-		Enabled:  true,
+		Enabled:  new(true),
 	})
 	if errors.Is(err, winerror.ErrAlreadyExists) {
 		log.Print("user already exists")
